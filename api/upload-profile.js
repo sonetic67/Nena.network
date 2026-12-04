@@ -1,13 +1,17 @@
 // /api/upload-profile   (nur angemeldet, nach Zustimmung zur Vereinbarung)
-//   GET  -> { profile: { text, picture, order }, images: [{ path, group }], collections: ["collection1", ...] }
+//   GET  -> { profile: { text, picture, order, spotlight }, images: [{ path, group }], collections: ["collection1", ...] }
 //           images = alle eigenen Bilder (Galerie, Zeitstrahl, B-Roll, eigenes Profilbild) fuer die Auswahl
-//   POST { text, picture: null | { path } | { sha, receipt }, order: ["collection3", "collection1", ...] }
+//   POST { text, picture: null | { path } | { sha, receipt } | { random: true }, order: ["collection3", "collection1", ...],
+//          spotlight: (weglassen = bleibt wie es ist) | null (entfernen) | { path, days: 3 | 7 | 14 } (neu anpinnen) }
 //        -> speichert profiles/<kuenstler>.json (+ neues Profilbild profiles/<kuenstler>-<id>.jpg)
 //
 // profiles/<kuenstler>.json liest die Kuenstlerseite:
-//   text    = Profiltext oben auf der Seite
-//   picture = Profilbild ("/collection/2/collection1/main.jpg" oder "/profiles/2-1a2b3c4d.jpg")
-//   order   = Reihenfolge "Empfohlen" der eigenen Kollektionen (Standard-Sortierung der Seite)
+//   text      = Profiltext oben auf der Seite
+//   picture   = Profilbild ("/collection/2/collection1/main.jpg" oder "/profiles/2-1a2b3c4d.jpg"),
+//               "random" = bei jedem Aufruf ein anderes eigenes Bild (Galerie oder Zeitstrahl, keine B-Roll)
+//   order     = Reihenfolge "Empfohlen" der eigenen Kollektionen (Standard-Sortierung der Seite)
+//   spotlight = angepinntes Werk oben auf der Seite: { path, days, until } (Kollektion oder Zeitstrahl-Eintrag).
+//               Nach "until" verschwindet es von selbst und muss neu angepinnt werden.
 const {
   send, currentArtist, sameOrigin, overLimit, agreementOk, checkReceipt, cleanText, readRepoFile, repoPaths, commitFiles
 } = require('./_upload');
@@ -21,6 +25,8 @@ function ownImages(paths, artist) {
     [new RegExp(`^collection/${a}/(collection\\d+)/(?:main|\\d+)\\.${IMG}$`, 'i'), (m) => m[1]],
     [new RegExp(`^timeline/[^/]+_${a}\\.${IMG}$`, 'i'), () => 'timeline'],
     [new RegExp(`^timeline/[^/]+_${a}/b\\d+[_-][^/]+\\.${IMG}$`, 'i'), () => 'broll'],
+    // Zeitstrahl-Eintrag als Ordner (mehrere Bilder): nur das Titelbild
+    [new RegExp(`^timeline/[^/]+_${a}/main\\.${IMG}$`, 'i'), () => 'timeline'],
     [new RegExp(`^profiles/${a}-[0-9a-f]{8}\\.${IMG}$`, 'i'), () => 'profile']
   ];
   const out = [];
@@ -36,13 +42,25 @@ function ownImages(paths, artist) {
     || num(x.path) - num(y.path) || y.path.localeCompare(x.path));
 }
 
+const SPOTLIGHT_DAYS = [3, 7, 14];
+
+function cleanSpotlight(s) {
+  if (!s || typeof s !== 'object' || typeof s.path !== 'string' || isNaN(Date.parse(s.until))) return null;
+  return { path: s.path, days: SPOTLIGHT_DAYS.includes(Number(s.days)) ? Number(s.days) : null, until: new Date(Date.parse(s.until)).toISOString() };
+}
+
 async function currentProfile(artist) {
   const raw = await readRepoFile(`profiles/${artist}.json`);
   try {
     const p = raw ? JSON.parse(raw) : {};
-    return { text: typeof p.text === 'string' ? p.text : '', picture: typeof p.picture === 'string' ? p.picture : '', order: Array.isArray(p.order) ? p.order : [] };
+    return {
+      text: typeof p.text === 'string' ? p.text : '',
+      picture: typeof p.picture === 'string' ? p.picture : '',
+      order: Array.isArray(p.order) ? p.order : [],
+      spotlight: cleanSpotlight(p.spotlight)
+    };
   } catch (e) {
-    return { text: '', picture: '', order: [] };
+    return { text: '', picture: '', order: [], spotlight: null };
   }
 }
 
@@ -70,10 +88,12 @@ module.exports = async function handler(req, res) {
     const text = cleanText(body.text, 2000);
     const files = [];
 
-    // Profilbild: eines der eigenen Bilder, ein neu hochgeladenes oder keines
+    // Profilbild: eines der eigenen Bilder, ein neu hochgeladenes, ein zufaelliges oder keines
     let picture = '';
     const pic = body.picture;
-    if (pic && typeof pic.path === 'string') {
+    if (pic && pic.random === true) {
+      picture = 'random';
+    } else if (pic && typeof pic.path === 'string') {
       const path = pic.path.replace(/^\/+/, '');
       if (!images.some((i) => i.path === path)) return send(res, 400, { error: 'Dieses Bild gehört nicht zu deinen Uploads' });
       picture = `/${path}`;
@@ -91,7 +111,24 @@ module.exports = async function handler(req, res) {
     const wanted = Array.isArray(body.order) ? body.order.filter((c) => typeof c === 'string' && collections.includes(c)) : [];
     const order = Array.from(new Set(wanted.concat(collections)));
 
+    // Spotlight: weglassen = bleibt (die Laufzeit laeuft weiter), null = weg, { path, days } = neu anpinnen
+    let spotlight = profile.spotlight;
+    if (body.spotlight === null || body.spotlight === false) {
+      spotlight = null;
+    } else if (body.spotlight && typeof body.spotlight === 'object') {
+      const path = String(body.spotlight.path || '').replace(/^\/+/, '');
+      const days = Number(body.spotlight.days);
+      const own = images.find((i) => i.path === path);
+      if (!own || !(own.group === 'timeline' || /^collection\d+$/.test(own.group))) {
+        return send(res, 400, { error: 'Fürs Spotlight bitte eine deiner Kollektionen oder einen Zeitstrahl-Eintrag wählen' });
+      }
+      if (!SPOTLIGHT_DAYS.includes(days)) return send(res, 400, { error: 'Spotlight: 3, 7 oder 14 Tage' });
+      spotlight = { path: `/${path}`, days, until: new Date(Date.now() + days * 86400000).toISOString() };
+    }
+    if (spotlight && Date.parse(spotlight.until) <= Date.now()) spotlight = null; // abgelaufen: aufraeumen
+
     const json = { text, picture, order };
+    if (spotlight) json.spotlight = spotlight;
     files.push({ path: `profiles/${artist}.json`, content: `${JSON.stringify(json, null, 2)}\n` });
     const commit = await commitFiles(files, `Profil: Kuenstler ${artist}`);
     return send(res, 200, { ok: true, profile: json, commit });

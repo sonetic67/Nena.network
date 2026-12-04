@@ -8,6 +8,7 @@ on:
       - '!timeline/broll.json'
       - 'collection/**'
       - '!collection/uploads.json'
+      - '!collection/images.json'
   workflow_dispatch:
 
 permissions:
@@ -20,7 +21,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Generate timeline.json, broll.json and collection/uploads.json
+      - name: Generate timeline.json, broll.json, collection/uploads.json and collection/images.json
         run: |
           cd timeline
           python3 - <<'PY'
@@ -110,6 +111,27 @@ jobs:
           with open(path, 'w', encoding='utf-8') as f:
               json.dump(dict(sorted(uploads.items())), f, indent=2, ensure_ascii=False)
               f.write('\n')
+
+          # Alle Bilder jeder Collection, z.B. { "1/collection1": ["main.jpg", "1.jpg", "2.jpg"] }.
+          # Fuer das Zufallsbild auf der Startseite und das zufaellige Profilbild (ohne jedes Bild einzeln zu suchen).
+          def image_order(name):
+              s = stem(name).lower()
+              return (0, 0) if s == 'main' else (1, int(s))
+          images = {}
+          for artist in sorted(os.listdir('../collection')):
+              adir = os.path.join('../collection', artist)
+              if artist.startswith('.') or not os.path.isdir(adir):
+                  continue
+              for folder in sorted(os.listdir(adir)):
+                  fdir = os.path.join(adir, folder)
+                  if not os.path.isdir(fdir):
+                      continue
+                  files = sorted((n for n in os.listdir(fdir) if EVENT_IMG.match(n)), key=image_order)
+                  if files:
+                      images[f'{artist}/{folder}'] = files
+          with open('../collection/images.json', 'w', encoding='utf-8') as f:
+              json.dump(images, f, indent=2, ensure_ascii=False)
+              f.write('\n')
           PY
 
       - name: Commit & Push Changes
@@ -118,6 +140,6 @@ jobs:
           # Repos nur Commits des Kontoinhabers - sonst bliebe die Seite nach jedem Upload veraltet.
           git config --local user.name "${{ github.repository_owner }}"
           git config --local user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
-          git add timeline/timeline.json timeline/broll.json collection/uploads.json
-          git diff-index --quiet HEAD || git commit -m "Auto-update timeline.json, broll.json and uploads.json"
+          git add timeline/timeline.json timeline/broll.json collection/uploads.json collection/images.json
+          git diff-index --quiet HEAD || git commit -m "Auto-update timeline.json, broll.json, uploads.json and images.json"
           git push
