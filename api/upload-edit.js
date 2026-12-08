@@ -41,12 +41,40 @@ function timelineFiles(tree, entry) {
   return { clean, owner, paths };
 }
 
+// Profilbild und Spotlight im Profil folgen einem umbenannten Zeitstrahl-Eintrag (move -> neuer Pfad)
+// bzw. verschwinden mit einem geloeschten (move -> null). Rueckgabe: geaenderte Profil-Datei oder null.
+async function profileFollowing(owner, move) {
+  try {
+    const raw = await readRepoFile(`profiles/${owner}.json`);
+    const profile = raw ? JSON.parse(raw) : null;
+    if (!profile || typeof profile !== 'object') return null;
+    let changed = false;
+    if (typeof profile.picture === 'string' && profile.picture.startsWith('/')) {
+      const to = move(profile.picture);
+      if (to !== profile.picture) { profile.picture = to || ''; changed = true; }
+    }
+    if (profile.spotlight && typeof profile.spotlight.path === 'string') {
+      const to = move(profile.spotlight.path);
+      if (to !== profile.spotlight.path) {
+        if (to) profile.spotlight.path = to; else delete profile.spotlight;
+        changed = true;
+      }
+    }
+    return changed ? { path: `profiles/${owner}.json`, content: `${JSON.stringify(profile, null, 2)}\n` } : null;
+  } catch (e) {
+    return null; // Profil kaputt oder nicht lesbar: bleibt wie es ist
+  }
+}
+
 async function deleteTimeline(body, artist, tree) {
   const found = timelineFiles(tree, body.entry);
   if (!found) return { status: 400, error: 'Unbekannter Eintrag' };
   if (!isAdmin(artist) && found.owner !== artist) return { status: 403, error: 'Das ist nicht dein Eintrag' };
   if (!found.paths.length) return { status: 404, error: 'Den Eintrag gibt es nicht (mehr)' };
-  const commit = await commitFiles(found.paths.map((path) => ({ path, remove: true })),
+  const files = found.paths.map((path) => ({ path, remove: true }));
+  const profileFile = await profileFollowing(found.owner, (p) => (found.paths.includes(p.replace(/^\/+/, '')) ? null : p));
+  if (profileFile) files.push(profileFile);
+  const commit = await commitFiles(files,
     `Loeschen: Zeitstrahl ${found.clean} (Kuenstler ${found.owner})`);
   return { status: 200, data: { ok: true, type: 'timeline', entry: found.clean, removed: found.paths.length, commit, check: { timeline: found.clean } } };
 }
@@ -160,6 +188,18 @@ async function deleteCollection(body, artist, tree) {
     const profile = raw ? JSON.parse(raw) : null;
     if (profile && Array.isArray(profile.order)) {
       profile.order = profile.order.map(shift).filter(Boolean);
+      // Profilbild und Spotlight aus einer verschobenen Kollektion zeigen sonst auf die falsche (oder keine)
+      const movePath = (p) => {
+        const m = String(p || '').match(/^\/collection\/(\d+)\/(collection\d+)\/(.+)$/);
+        if (!m || m[1] !== owner) return p;
+        const to = shift(m[2]);
+        return to ? `/collection/${owner}/${to}/${m[3]}` : null;
+      };
+      if (typeof profile.picture === 'string') profile.picture = movePath(profile.picture) || '';
+      if (profile.spotlight && typeof profile.spotlight === 'object') {
+        const moved = movePath(profile.spotlight.path);
+        if (moved) profile.spotlight.path = moved; else delete profile.spotlight;
+      }
       files.push({ path: `profiles/${owner}.json`, content: `${JSON.stringify(profile, null, 2)}\n` });
     }
   } catch (e) { /* bleibt */ }
@@ -513,6 +553,14 @@ async function editTimelineText(body, artist, tree) {
     files.push({ path, ...v });
   });
   if (!files.length) return { status: 200, data: { ok: true, type: 'text', unchanged: true, check: { wait: 0 } } };
+
+  // neuer Name: Profilbild / Spotlight, die auf dieses Bild (oder seine B-Roll) zeigen, gehen mit
+  const profileFile = await profileFollowing(found.owner, (p) => {
+    if (p === `/${mainPath}`) return `/timeline/${newStem}${ext}`;
+    if (p.startsWith(`/${folder}`)) { const rest = p.slice(folder.length + 1); return `/${newFolder}${renamed.get(rest) || rest}`; }
+    return p;
+  });
+  if (profileFile) files.push(profileFile);
 
   const label = parts ? (newStem !== stem ? `${parts.title} -> ${splitStem(newStem.split('/').pop()).title}` : parts.title) : stem;
   const commit = await commitFiles(files, `Zeitstrahl bearbeitet: ${label} (Kuenstler ${found.owner})`);

@@ -252,6 +252,21 @@
     }
     .pic-grid button[aria-pressed="true"] { border-color: var(--red); }
     .pic-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .pic-random { display: flex; align-items: center; gap: 0.9rem; }
+    .pic-random-stack { display: grid; grid-template-columns: repeat(3, 56px); gap: 4px; }
+    .pic-random-stack img { width: 56px; height: 56px; object-fit: cover; display: block; opacity: 0.85; }
+    .pic-random p { margin: 0; font-size: 0.85rem; }
+
+    /* Spotlight: angepinntes Werk oben auf der Kuenstlerseite (3, 7 oder 14 Tage) */
+    .spot-current { display: flex; align-items: center; gap: 0.9rem; min-height: 3rem; }
+    .spot-current img { width: 72px; height: 72px; object-fit: cover; display: block; flex: none; }
+    .spot-current.expired img { opacity: 0.4; }
+    .spot-current p { margin: 0; font-size: 0.85rem; }
+    .spot-current .spot-when { display: block; color: var(--sub); font-size: 0.75rem; margin-top: 0.2rem; }
+    .spot-days { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-top: 1rem; }
+    .spot-days-label { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--sub); margin-right: 0.3rem; }
+    .spot-days button { padding: 0.6rem 0.9rem; }
+    .spot-days button[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
     .order-title { font-weight: 700; font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; }
 
     /* ---------- Nach dem Anmelden: die echte Seite, oben die Leiste, Formulare im Seitenfenster ---------- */
@@ -651,10 +666,27 @@
                     Eigenes Bild hochladen
                     <input type="file" id="picFile" accept="image/*" hidden>
                 </label>
+                <button type="button" class="link" id="picRandom">Zufallsbild</button>
                 <button type="button" class="link" id="picNone">Kein Profilbild</button>
             </div>
             <p class="hint">Oder eines deiner Bilder antippen:</p>
             <div class="pic-grid" id="picGrid"></div>
+
+            <h2>Spotlight</h2>
+            <p class="hint" style="margin-top:0">Pinne ein Werk oben auf deine Seite, zum Beispiel ein Bild, an dem du gerade
+                mehrere Tage arbeitest. Nach Ablauf verschwindet es von selbst und muss neu angepinnt werden.</p>
+            <div class="spot-current" id="spotCurrent"></div>
+            <p class="hint">Kollektion oder Zeitstrahl-Eintrag antippen:</p>
+            <div class="pic-grid" id="spotGrid"></div>
+            <div class="spot-days">
+                <span class="spot-days-label">Ins Spotlight für</span>
+                <button type="button" class="quiet" data-days="3">3 Tage</button>
+                <button type="button" class="quiet" data-days="7">7 Tage</button>
+                <button type="button" class="quiet" data-days="14">14 Tage</button>
+            </div>
+            <div class="actions" style="margin-top:0.8rem">
+                <button type="button" class="link" id="spotNone">Spotlight entfernen</button>
+            </div>
 
             <h2>Reihenfolge deiner Kollektionen</h2>
             <p class="hint" style="margin-top:0">So stehen sie auf deiner Seite unter «Empfohlen» (Standard), die oberste zuerst.
@@ -1689,8 +1721,17 @@
     }
 
     // ---------- Profil ----------
-    let profile = null; // { text, picture: {kind:'path', path} | {kind:'new', item} | {kind:'none'}, order: [...] }
+    let profile = null; // { text, picture: {kind:'path', path} | {kind:'new', item} | {kind:'random'} | {kind:'none'}, order: [...], spot }
     let profileLoadedFor = null;
+
+    // Titel eines Werks fuers Spotlight: Kollektion aus info.txt, Zeitstrahl aus dem Dateinamen
+    function workTitle(path) {
+        const m = path.match(/^collection\/\d+\/(collection\d+)\//);
+        if (m) return profile.titles[m[1]] || m[1];
+        const parts = path.replace(/^timeline\//, '').replace(/\/main\.[a-z]+$/i, '').replace(/\.[a-z]+$/i, '').split('_');
+        return parts.filter((p) => !/^\d+$/.test(p)).join(' ') || path;
+    }
+    const fmtDay = (ms) => new Date(ms).toLocaleDateString('de-CH', { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' });
 
     // kleine Vorschau ueber die Bild-Optimierung von Vercel; lokal ohne diese: das Original
     function thumbImg(path, alt) {
@@ -1709,8 +1750,86 @@
         const pic = profile.picture;
         if (pic.kind === 'path') box.appendChild(thumbImg(pic.path, 'Profilbild'));
         else if (pic.kind === 'new') { const img = document.createElement('img'); img.src = pic.item.url; img.alt = 'Profilbild'; box.appendChild(img); }
+        else if (pic.kind === 'random') {
+            // ein paar der eigenen Bilder als Andeutung: bei jedem Besuch steht ein anderes oben
+            const wrap = document.createElement('div');
+            wrap.className = 'pic-random';
+            const stack = document.createElement('div');
+            stack.className = 'pic-random-stack';
+            profile.randomPool.slice().sort(() => Math.random() - 0.5).slice(0, 3).forEach((p) => stack.appendChild(thumbImg(p, '')));
+            const p = document.createElement('p');
+            p.textContent = 'Zufallsbild: bei jedem Besuch eines deiner Bilder aus Galerie oder Zeitstrahl.';
+            wrap.append(stack, p);
+            box.appendChild(wrap);
+        }
         else { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'Kein Profilbild ausgewählt.'; box.appendChild(p); }
         document.querySelectorAll('#picGrid button').forEach((b) => b.setAttribute('aria-pressed', String(pic.kind === 'path' && b.dataset.path === pic.path)));
+        $('picRandom').setAttribute('aria-pressed', String(pic.kind === 'random'));
+    }
+
+    // Spotlight: spot = { current: {path, days, until} | null, pick, days, remove, changed }
+    function renderSpotlight() {
+        const spot = profile.spot;
+        const box = $('spotCurrent');
+        box.innerHTML = '';
+        box.className = 'spot-current';
+        const line = (text, when) => {
+            const p = document.createElement('p');
+            p.textContent = text;
+            if (when) { const s = document.createElement('span'); s.className = 'spot-when'; s.textContent = when; p.appendChild(s); }
+            return p;
+        };
+        const cur = spot.current;
+        const curUntil = cur ? Date.parse(cur.until) : 0;
+        if (spot.changed && spot.pick) {
+            box.appendChild(thumbImg(spot.pick, ''));
+            box.appendChild(spot.days
+                ? line(workTitle(spot.pick), `Wird beim Speichern für ${spot.days} Tage angepinnt (bis ${fmtDay(Date.now() + spot.days * 86400000)}).`)
+                : line(workTitle(spot.pick), 'Wie lange? Unten 3, 7 oder 14 Tage wählen.'));
+        } else if (spot.changed && spot.remove) {
+            box.appendChild(line('Spotlight wird beim Speichern entfernt.'));
+        } else if (cur && curUntil > Date.now()) {
+            const left = Math.max(1, Math.ceil((curUntil - Date.now()) / 86400000));
+            box.appendChild(thumbImg(cur.path, ''));
+            box.appendChild(line(workTitle(cur.path), `Im Spotlight bis ${fmtDay(curUntil)} (${left === 1 ? 'noch 1 Tag' : `noch ${left} Tage`}).`));
+        } else if (cur) {
+            box.classList.add('expired');
+            box.appendChild(thumbImg(cur.path, ''));
+            box.appendChild(line(workTitle(cur.path), `Abgelaufen am ${fmtDay(curUntil)}. Zum Verlängern neu anpinnen.`));
+        } else {
+            box.appendChild(line('Gerade ist nichts im Spotlight.'));
+        }
+        const shown = spot.changed ? spot.pick : (cur && curUntil > Date.now() ? cur.path : null);
+        document.querySelectorAll('#spotGrid button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.path === shown)));
+        document.querySelectorAll('.spot-days button').forEach((b) => b.setAttribute('aria-pressed', String(spot.changed && !!spot.pick && Number(b.dataset.days) === spot.days)));
+        $('spotNone').hidden = !(shown || (spot.changed && spot.pick));
+    }
+
+    function pickSpotlight(path) {
+        const spot = profile.spot;
+        spot.pick = path;
+        spot.remove = false;
+        spot.changed = true;
+        renderSpotlight();
+    }
+
+    function spotlightDays(days) {
+        const spot = profile.spot;
+        if (!spot.changed || !spot.pick) {
+            // nichts neu gewaehlt: das aktuelle (oder abgelaufene) Werk wieder anpinnen
+            if (!spot.current) { $('profileError').textContent = 'Erst eine Kollektion oder einen Zeitstrahl-Eintrag antippen.'; return; }
+            spot.pick = spot.current.path;
+        }
+        $('profileError').textContent = '';
+        spot.days = days;
+        spot.remove = false;
+        spot.changed = true;
+        renderSpotlight();
+    }
+
+    function removeSpotlight() {
+        Object.assign(profile.spot, { pick: null, days: null, remove: true, changed: true });
+        renderSpotlight();
     }
 
     function renderOrder() {
@@ -1760,16 +1879,35 @@
             const p = data.profile || {};
             $('profileText').value = p.text || '';
             const picPath = (p.picture || '').replace(/^\/+/, '');
+            const spot = p.spotlight && p.spotlight.path
+                ? { path: p.spotlight.path.replace(/^\/+/, ''), days: p.spotlight.days, until: p.spotlight.until } : null;
             profile = {
-                picture: picPath ? { kind: 'path', path: picPath } : { kind: 'none' },
+                picture: picPath === 'random' ? { kind: 'random' } : picPath ? { kind: 'path', path: picPath } : { kind: 'none' },
                 order: (p.order || []).filter((c) => data.collections.includes(c)).concat(data.collections.filter((c) => !(p.order || []).includes(c))),
                 titles: {},
-                covers: {} // Hauptbild je Kollektion (Dateiname kann "Main.jpg" o.ae. sein)
+                covers: {}, // Hauptbild je Kollektion (Dateiname kann "Main.jpg" o.ae. sein)
+                // dafuer kommen beim Zufallsbild in Frage: Galerie und Zeitstrahl, keine B-Roll
+                randomPool: data.images.filter((im) => im.group === 'timeline' || /^collection\d+$/.test(im.group)).map((im) => im.path),
+                spot: { current: spot, pick: null, days: null, remove: false, changed: false }
             };
             data.images.forEach((im) => {
                 if (!/^collection\d+$/.test(im.group)) return;
                 if (/\/main\.[a-z]+$/i.test(im.path) || !profile.covers[im.group]) profile.covers[im.group] = im.path;
             });
+            // Spotlight-Auswahl: jede Kollektion (ihr Hauptbild) und jeder Zeitstrahl-Eintrag
+            const spotGrid = $('spotGrid');
+            spotGrid.innerHTML = '';
+            data.collections.map((c) => profile.covers[c]).filter(Boolean)
+                .concat(data.images.filter((im) => im.group === 'timeline').map((im) => im.path))
+                .forEach((path) => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.dataset.path = path;
+                    b.title = path.split('/').slice(-2).join('/');
+                    b.appendChild(thumbImg(path, ''));
+                    b.addEventListener('click', () => pickSpotlight(path));
+                    spotGrid.appendChild(b);
+                });
             const grid = $('picGrid');
             grid.innerHTML = '';
             data.images.forEach((im) => {
@@ -1782,6 +1920,7 @@
                 grid.appendChild(b);
             });
             renderPicCurrent();
+            renderSpotlight();
             renderOrder();
             // Titel der Kollektionen aus info.txt (wie in der Galerie)
             await Promise.all(profile.order.map(async (c) => {
@@ -1793,6 +1932,7 @@
                 } catch (e) { /* Name des Ordners bleibt */ }
             }));
             renderOrder();
+            renderSpotlight(); // jetzt mit den Titeln der Kollektionen
         } catch (e) {
             profileLoadedFor = null;
             if (e.status === 401 || e.code === 'agreement') { await refresh(); return; }
@@ -1829,10 +1969,20 @@
             await refresh();
             return;
         }
+        // Spotlight: nicht angefasst = bleibt wie es ist (die Laufzeit laeuft weiter)
+        const spot = profile.spot;
+        let spotlight;
+        if (spot.changed && spot.pick) {
+            if (!spot.days) { $('profileError').textContent = 'Spotlight: bitte 3, 7 oder 14 Tage wählen.'; return; }
+            spotlight = { path: spot.pick, days: spot.days };
+        } else if (spot.changed && spot.remove) {
+            spotlight = null;
+        }
         busy = true;
         $('profileButton').disabled = true;
         try {
             let picture = null;
+            if (profile.picture.kind === 'random') picture = { random: true };
             if (profile.picture.kind === 'path') picture = { path: profile.picture.path };
             if (profile.picture.kind === 'new') {
                 $('profileProgress').textContent = 'Profilbild wird hochgeladen …';
@@ -1840,7 +1990,7 @@
                 picture = { sha: r.sha, receipt: r.receipt };
             }
             $('profileProgress').textContent = 'Profil wird gespeichert …';
-            lastEntry = await api('/api/upload-profile', { method: 'POST', body: JSON.stringify({ text: $('profileText').value, picture, order: profile.order }) });
+            lastEntry = await api('/api/upload-profile', { method: 'POST', body: JSON.stringify({ text: $('profileText').value, picture, order: profile.order, spotlight }) });
             profileLoadedFor = null; // beim naechsten Oeffnen frisch laden
             showDone('profile', 'Profil gespeichert');
         } catch (e) {
@@ -1894,7 +2044,8 @@
             profile: async () => {
                 const want = entry.profile;
                 const got = await json(`/profiles/${encodeURIComponent(session.artist)}.json`);
-                return Boolean(want && got) && JSON.stringify([got.text, got.picture, got.order]) === JSON.stringify([want.text, want.picture, want.order]);
+                return Boolean(want && got) && JSON.stringify([got.text, got.picture, got.order, got.spotlight || null])
+                    === JSON.stringify([want.text, want.picture, want.order, want.spotlight || null]);
             }
         };
         const started = Date.now();
@@ -2989,6 +3140,9 @@
     $('profileForm').addEventListener('submit', submitProfile);
     $('picFile').addEventListener('change', (e) => pickProfilePicture(e.target.files[0]));
     $('picNone').addEventListener('click', () => { profile.picture = { kind: 'none' }; renderPicCurrent(); });
+    $('picRandom').addEventListener('click', () => { if (profile) { profile.picture = { kind: 'random' }; renderPicCurrent(); } });
+    $('spotNone').addEventListener('click', () => { if (profile) removeSpotlight(); });
+    document.querySelectorAll('.spot-days button').forEach((b) => b.addEventListener('click', () => { if (profile) spotlightDays(Number(b.dataset.days)); }));
     initAutocorrect();
     $('agreementBack').addEventListener('click', () => {
         if (inStudio) { closeSheet(); show('uploadView'); } else refresh();
