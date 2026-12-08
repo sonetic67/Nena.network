@@ -252,10 +252,6 @@
     }
     .pic-grid button[aria-pressed="true"] { border-color: var(--red); }
     .pic-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .pic-random { display: flex; align-items: center; gap: 0.9rem; }
-    .pic-random-stack { display: grid; grid-template-columns: repeat(3, 56px); gap: 4px; }
-    .pic-random-stack img { width: 56px; height: 56px; object-fit: cover; display: block; opacity: 0.85; }
-    .pic-random p { margin: 0; font-size: 0.85rem; }
 
     /* Spotlight: angepinntes Werk oben auf der Kuenstlerseite (3, 7 oder 14 Tage) */
     .spot-current { display: flex; align-items: center; gap: 0.9rem; min-height: 3rem; }
@@ -666,7 +662,6 @@
                     Eigenes Bild hochladen
                     <input type="file" id="picFile" accept="image/*" hidden>
                 </label>
-                <button type="button" class="link" id="picRandom">Zufallsbild</button>
                 <button type="button" class="link" id="picNone">Kein Profilbild</button>
             </div>
             <p class="hint">Oder eines deiner Bilder antippen:</p>
@@ -1721,7 +1716,7 @@
     }
 
     // ---------- Profil ----------
-    let profile = null; // { text, picture: {kind:'path', path} | {kind:'new', item} | {kind:'random'} | {kind:'none'}, order: [...], spot }
+    let profile = null; // { text, picture: {kind:'path', path} | {kind:'new', item} | {kind:'none'}, order: [...], spot }
     let profileLoadedFor = null;
 
     // Titel eines Werks fuers Spotlight: Kollektion aus info.txt, Zeitstrahl aus dem Dateinamen
@@ -1750,21 +1745,8 @@
         const pic = profile.picture;
         if (pic.kind === 'path') box.appendChild(thumbImg(pic.path, 'Profilbild'));
         else if (pic.kind === 'new') { const img = document.createElement('img'); img.src = pic.item.url; img.alt = 'Profilbild'; box.appendChild(img); }
-        else if (pic.kind === 'random') {
-            // ein paar der eigenen Bilder als Andeutung: bei jedem Besuch steht ein anderes oben
-            const wrap = document.createElement('div');
-            wrap.className = 'pic-random';
-            const stack = document.createElement('div');
-            stack.className = 'pic-random-stack';
-            profile.randomPool.slice().sort(() => Math.random() - 0.5).slice(0, 3).forEach((p) => stack.appendChild(thumbImg(p, '')));
-            const p = document.createElement('p');
-            p.textContent = 'Zufallsbild: bei jedem Besuch eines deiner Bilder aus Galerie oder Zeitstrahl.';
-            wrap.append(stack, p);
-            box.appendChild(wrap);
-        }
         else { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'Kein Profilbild ausgewählt.'; box.appendChild(p); }
         document.querySelectorAll('#picGrid button').forEach((b) => b.setAttribute('aria-pressed', String(pic.kind === 'path' && b.dataset.path === pic.path)));
-        $('picRandom').setAttribute('aria-pressed', String(pic.kind === 'random'));
     }
 
     // Spotlight: spot = { current: {path, days, until} | null, pick, days, remove, changed }
@@ -1882,12 +1864,11 @@
             const spot = p.spotlight && p.spotlight.path
                 ? { path: p.spotlight.path.replace(/^\/+/, ''), days: p.spotlight.days, until: p.spotlight.until } : null;
             profile = {
-                picture: picPath === 'random' ? { kind: 'random' } : picPath ? { kind: 'path', path: picPath } : { kind: 'none' },
+                // ein frueheres "random" (Zufallsbild gibt es nicht mehr) gilt als kein Profilbild
+                picture: picPath && picPath !== 'random' ? { kind: 'path', path: picPath } : { kind: 'none' },
                 order: (p.order || []).filter((c) => data.collections.includes(c)).concat(data.collections.filter((c) => !(p.order || []).includes(c))),
                 titles: {},
                 covers: {}, // Hauptbild je Kollektion (Dateiname kann "Main.jpg" o.ae. sein)
-                // dafuer kommen beim Zufallsbild in Frage: Galerie und Zeitstrahl, keine B-Roll
-                randomPool: data.images.filter((im) => im.group === 'timeline' || /^collection\d+$/.test(im.group)).map((im) => im.path),
                 spot: { current: spot, pick: null, days: null, remove: false, changed: false }
             };
             data.images.forEach((im) => {
@@ -1982,7 +1963,6 @@
         $('profileButton').disabled = true;
         try {
             let picture = null;
-            if (profile.picture.kind === 'random') picture = { random: true };
             if (profile.picture.kind === 'path') picture = { path: profile.picture.path };
             if (profile.picture.kind === 'new') {
                 $('profileProgress').textContent = 'Profilbild wird hochgeladen …';
@@ -3140,7 +3120,6 @@
     $('profileForm').addEventListener('submit', submitProfile);
     $('picFile').addEventListener('change', (e) => pickProfilePicture(e.target.files[0]));
     $('picNone').addEventListener('click', () => { profile.picture = { kind: 'none' }; renderPicCurrent(); });
-    $('picRandom').addEventListener('click', () => { if (profile) { profile.picture = { kind: 'random' }; renderPicCurrent(); } });
     $('spotNone').addEventListener('click', () => { if (profile) removeSpotlight(); });
     document.querySelectorAll('.spot-days button').forEach((b) => b.addEventListener('click', () => { if (profile) spotlightDays(Number(b.dataset.days)); }));
     initAutocorrect();

@@ -3437,6 +3437,138 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         }
     }
 
+    /* ===== COLLECTION-TITEL ANKLICKBAR (Galerie + Kuenstlerseite): oeffnet die Collection-Ansicht ===== */
+    .coll-link {
+        cursor: pointer;
+        transition: color 0.2s ease;
+    }
+    .coll-link:hover,
+    .coll-link:focus-visible {
+        color: var(--accent-red) !important;
+        outline: none;
+    }
+
+    /* ===== COLLECTION-ANSICHT: Kuenstler oben rechts, grosser Titel, dann Text + Bilder ===== */
+    #eventWrapper {
+        grid-template-rows: auto 1fr;
+        row-gap: 1.6rem;
+    }
+    #eventWrapper > .hero-item { grid-column: 1; grid-row: 1 / span 2; }
+    #eventWrapper > .event-head { grid-column: 2; grid-row: 1; }
+    #eventWrapper > .event-grid { grid-column: 2; grid-row: 2; }
+    #eventWrapper.has-artist { grid-template-rows: auto auto 1fr; }
+    #eventWrapper.has-artist > .hero-item { grid-row: 1 / span 3; }
+    #eventWrapper.has-artist > .event-artist { grid-column: 2; grid-row: 1; justify-self: end; }
+    #eventWrapper.has-artist > .event-head { grid-row: 2; }
+    #eventWrapper.has-artist > .event-grid { grid-row: 3; }
+
+    .event-head {
+        display: flex;
+        flex-direction: column;
+        gap: 0.6rem;
+        min-width: 0;
+    }
+    .event-big-title {
+        margin: 0;
+        color: var(--text-color);
+        font-size: clamp(2rem, 4.4vw, 4.2rem);
+        font-weight: 800;
+        line-height: 1.02;
+        letter-spacing: 0.01em;
+        text-transform: uppercase;
+        overflow-wrap: anywhere;
+        transition: color 0.2s ease;
+    }
+    .event-big-title:hover { color: var(--accent-red); }
+
+    .event-artist {
+        display: flex;
+        align-items: center;
+        gap: 0.8rem;
+        max-width: min(380px, 100%);
+        min-width: 0;
+        color: var(--text-color);
+        text-decoration: none;
+    }
+    .event-artist-pic {
+        flex: none;
+        width: 46px;
+        height: 46px;
+        border-radius: 50%;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--divider-color);
+        transition: box-shadow 0.2s ease;
+    }
+    .event-artist-pic img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    .event-artist-pic.no-pic {
+        background: var(--accent-red);
+        color: #fff;
+        font-size: 1.1rem;
+        font-weight: 800;
+        text-transform: uppercase;
+    }
+    .event-artist-info {
+        display: flex;
+        flex-direction: column;
+        gap: 0.2rem;
+        min-width: 0;
+    }
+    .event-artist-name {
+        font-size: 0.75rem;
+        font-weight: 800;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        transition: color 0.2s ease;
+    }
+    .event-artist-text {
+        color: var(--subtext-color);
+        font-size: 0.75rem;
+        line-height: 1.4;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+    .event-artist-meta {
+        color: var(--subtext-color);
+        font-size: 0.62rem;
+        letter-spacing: 0.1em;
+        text-transform: lowercase;
+    }
+    .event-artist:hover .event-artist-name,
+    .event-artist:focus-visible .event-artist-name { color: var(--accent-red); }
+    .event-artist:hover .event-artist-pic,
+    .event-artist:focus-visible .event-artist-pic { box-shadow: 0 0 0 2px var(--accent-red); }
+    .event-artist:focus-visible { outline: none; }
+
+    @media (max-width: 900px) {
+        #eventWrapper,
+        #eventWrapper.has-artist { grid-template-rows: none; }
+        #eventWrapper > .hero-item,
+        #eventWrapper > .event-head,
+        #eventWrapper > .event-grid,
+        #eventWrapper.has-artist > .hero-item,
+        #eventWrapper.has-artist > .event-artist,
+        #eventWrapper.has-artist > .event-head,
+        #eventWrapper.has-artist > .event-grid { grid-column: 1; grid-row: auto; }
+        /* Handy: Kuenstler ganz oben, dann Bild, Titel, Rest */
+        #eventWrapper.has-artist > .event-artist { order: -1; justify-self: stretch; padding-right: 2.5rem; }
+        /* Zeile unter dem Bild wiederholt nur den grossen Titel direkt darunter */
+        #eventWrapper .hero-item .single-line-label { display: none; }
+        /* Hauptbild-Box nur so hoch wie das Bild (keine Leerflaeche ueber und unter quadratischen Bildern) */
+        #eventWrapper > .hero-item { height: auto; }
+        #eventWrapper > .hero-item .image-wrapper { flex: none; justify-content: flex-start; }
+        #eventWrapper > .hero-item .image-wrapper img { width: auto; height: auto; max-width: 100%; max-height: 70vh; }
+    }
+
     /* ===== ZUFALLSBILD (Startseite) & SPOTLIGHT (Kuenstlerseite) =====
        Gemeinsame Texte: rote Kennzeile, Datum, Titel, Kuenstler/Herkunft, Beschreibung, "Ansehen" */
     .pick-kicker {
@@ -3460,7 +3592,8 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         letter-spacing: 0.04em;
         line-height: 1.12;
         text-transform: uppercase;
-        overflow-wrap: anywhere;
+        overflow-wrap: break-word; /* Woerter nur trennen, wenn eines allein nicht passt */
+        hyphens: auto;
     }
     .pick-meta {
         color: var(--subtext-color);
@@ -3581,6 +3714,9 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         min-width: 0;
     }
     .artist-spotlight .pick-title { font-size: clamp(1.1rem, 1.8vw, 1.6rem); }
+    /* neben dem Profilbild ist die Spalte schmal: Bild und Text je zur Haelfte */
+    .artist-profile-side .artist-spotlight { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.4rem; }
+    .artist-profile-side .artist-spotlight .pick-title { font-size: clamp(1rem, 1.4vw, 1.35rem); }
     @media (max-width: 900px) {
         .artist-spotlight { grid-template-columns: 1fr; align-items: start; }
         .artist-spotlight-frame img { max-height: 65vh; }
@@ -3882,7 +4018,9 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
             broll: 'Skizzen & B-Roll ansehen', brollBack: 'Zurück zum Bild',
             artistTimeline: 'Zeitstrahl', artistCollections: 'Alle Werke in der Galerie', backToArtists: 'Alle Künstler',
             pickKicker: 'Zufallsbild', pickOpen: 'Ansehen →', pickMore: 'Zur Galerie ↓', pickTimeline: 'Zeitstrahl',
-            pickCollection: 'Kollektion', spotlight: 'Spotlight'
+            pickCollection: 'Kollektion', spotlight: 'Spotlight',
+            openCollection: 'Kollektion öffnen', collOne: 'Kollektion', collMany: 'Kollektionen',
+            inTimeline: 'im Zeitstrahl', toProfile: 'Zum Profil'
         },
         en: {
             pageTitle: 'NENA NETWORK – Gallery & Timeline',
@@ -3897,7 +4035,9 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
             broll: 'View sketches & b-roll', brollBack: 'Back to picture',
             artistTimeline: 'Timeline', artistCollections: 'All works in the gallery', backToArtists: 'All artists',
             pickKicker: 'Random pick', pickOpen: 'View →', pickMore: 'To the gallery ↓', pickTimeline: 'Timeline',
-            pickCollection: 'Collection', spotlight: 'Spotlight'
+            pickCollection: 'Collection', spotlight: 'Spotlight',
+            openCollection: 'Open collection', collOne: 'collection', collMany: 'collections',
+            inTimeline: 'in the timeline', toProfile: 'View profile'
         }
     };
     const t = (key) => (TEXTS[LANG] && TEXTS[LANG][key]) || TEXTS.de[key] || key;
@@ -3931,8 +4071,8 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     (function markTranslatable() {
         const GERMAN = '.single-line-label strong, .label-subtitle, .gallery-desc-inner, .broll-title, .broll-text, '
             + '.broll-item figcaption, .event-desc-title, .event-desc-text, .tl-title, .artist-tl-title, .artist-profile-text, .artist-coll-head, .artist-coll-text, '
-            + '.pick-title, .pick-desc, .pick-place';
-        const NO_TRANSLATE = '.hero-artist-big, .label-artist, .tl-artist, .artist-name-plain, .like-count, .pick-artist';
+            + '.pick-title, .pick-desc, .pick-place, .event-big-title, .event-artist-text';
+        const NO_TRANSLATE = '.hero-artist-big, .label-artist, .tl-artist, .artist-name-plain, .like-count, .pick-artist, .event-artist-name';
         const mark = (root) => {
             if (root.nodeType !== 1) return;
             if (root.matches(GERMAN)) root.lang = 'de';
@@ -5547,7 +5687,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         label.className = 'single-line-label';
         const strong = document.createElement('strong');
         strong.textContent = info.title;
-        label.appendChild(strong);
+        label.appendChild(makeCollectionLink(strong, wrapper));
         if (info.subtitle) {
           const sub = document.createElement('span');
           sub.className = 'label-subtitle';
@@ -5604,7 +5744,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
             + (placed ? '' : ' gap-only');
           const descInner = document.createElement('div');
           descInner.className = 'gallery-desc-inner';
-          descInner.append(descTitle(info.title), document.createTextNode(info.description));
+          descInner.append(makeCollectionLink(descTitle(info.title), wrapper), document.createTextNode(info.description));
           descTile.appendChild(descInner);
           descTileAfter = placed ? info.descriptionAfter : 0;
           if (descTileAfter === 0) { addGridItem(grid, descTile); descTile = null; }
@@ -6638,11 +6778,12 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   }
 
   // Titel (fett) [+ Datum] + Beschreibung einer Collection auf der Kuenstlerseite
-  function collTextBox(info, withSubtitle) {
+  function collTextBox(info, withSubtitle, w) {
     const box = document.createElement('div');
     const line = document.createElement('div');
     line.className = 'artist-coll-title';
-    line.appendChild(descTitle(info.title));
+    const title = descTitle(info.title);
+    line.appendChild(w ? makeCollectionLink(title, w) : title);
     if (withSubtitle && info.subtitle) {
       const sub = document.createElement('span');
       sub.className = 'label-subtitle';
@@ -6660,7 +6801,6 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   }
 
   // Profil des Kuenstlers aus profiles/<nr>.json (im Upload-Bereich bearbeitet): { text, picture, order, spotlight }
-  //   picture "random" = bei jedem Aufruf ein anderes eigenes Bild (Galerie oder Zeitstrahl, keine B-Roll)
   //   spotlight = { path, until }: angepinntes Werk oben auf der Seite, bis "until"
   const artistProfiles = new Map();
   let artistSort = 'recommended'; // Kuenstlerseite: 'recommended' (Reihenfolge des Kuenstlers, sonst die der Seite) | 'date'
@@ -6673,28 +6813,20 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       fetch(`/profiles/${encodeURIComponent(code)}.json`, { cache: 'no-cache' })
         .then((r) => (r.ok && (r.headers.get('content-type') || '').includes('json') ? r.json() : {}))
         .catch(() => ({}))
-        .then(async (raw) => {
+        .then((raw) => {
           const p = raw && typeof raw === 'object' ? raw : {};
-          let picture = typeof p.picture === 'string' && /^\/(collection|timeline|profiles)\//.test(p.picture) ? p.picture : '';
-          let picturePick = null;
-          if (p.picture === 'random') {
-            // einmal pro Seitenaufruf auslosen (bleibt beim Hin- und Herwechseln gleich, neu beim Neuladen)
-            const pool = await imagePool(code, 1500).catch(() => []);
-            picturePick = pool.length ? randomOf(pool) : null;
-            picture = picturePick ? picturePick.src : '';
-          }
           const sp = p.spotlight && typeof p.spotlight === 'object' ? p.spotlight : null;
           const until = sp ? Date.parse(sp.until) : NaN;
           artistProfiles.set(code, {
             loaded: true,
             text: typeof p.text === 'string' ? p.text.trim() : '',
-            picture,
-            picturePick,
+            picture: typeof p.picture === 'string' && /^\/(collection|timeline|profiles)\//.test(p.picture) ? p.picture : '',
             order: Array.isArray(p.order) ? p.order.map(String) : [],
             spotlight: sp && typeof sp.path === 'string' && /^\/(collection|timeline)\//.test(sp.path) && until > Date.now()
               ? { path: sp.path, until } : null
           });
           scheduleArtistRender();
+          updateEventArtist(code); // offene Collection-Ansicht: Profilbild + Text nachtragen
         });
     }
     return artistProfiles.get(code);
@@ -6776,10 +6908,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         const img = document.createElement('img');
         img.alt = artistName(code);
         setSizedSrc(img, prof.picture, 'hero');
-        img.addEventListener('click', () => {
-          const entry = profilePictureEntry(prof, code);
-          openLightbox(entry.src, entry.title, entry.description, [entry], 0);
-        });
+        const entry = { src: prof.picture, title: artistName(code), description: '' };
+        img.addEventListener('click', () => openLightbox(entry.src, entry.title, entry.description, [entry], 0));
         frame.append(big, img);
         stack.appendChild(frame);
         heroCol.appendChild(stack);
@@ -6846,11 +6976,11 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
           block.className = 'artist-profile-coll';
           block.dataset.key = w.dataset.key;
           block.dataset.artist = w.dataset.artist;
-          const head = collTextBox(info, true);
+          const head = collTextBox(info, true, w);
           head.className = 'artist-coll-head';      // nur am Handy sichtbar
           const grid = document.createElement('div');
           grid.className = 'grid-right';
-          const tile = collTextBox(info, true);
+          const tile = collTextBox(info, true, w);
           tile.className = 'artist-coll-text';      // nur am Desktop: erste Kachel, links oben
           addGridItem(grid, tile);
           block.append(head, grid);
@@ -6883,7 +7013,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         label.className = 'single-line-label';
         const strong = document.createElement('strong');
         strong.textContent = info.title || '';
-        label.appendChild(strong);
+        label.appendChild(makeCollectionLink(strong, w));
         if (info.subtitle) {
           const sub = document.createElement('span');
           sub.className = 'label-subtitle';
@@ -6906,10 +7036,10 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         right.appendChild(grid);
         if (info.description) {
           // immer zuoberst: Titel (fett) + Beschreibung als erste Kachel (am Handy ueber den Bildern)
-          const head = collTextBox(info, false);
+          const head = collTextBox(info, false, w);
           head.className = 'artist-coll-head';
           right.insertBefore(head, grid);
-          const tile = collTextBox(info, false);
+          const tile = collTextBox(info, false, w);
           tile.className = 'artist-coll-text';
           addGridItem(grid, tile);
         }
@@ -7293,6 +7423,94 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     return item;
   }
 
+  // ----- Collection-Ansicht: oben rechts kleines Profilbild + Infos zum Kuenstler -----
+  function buildEventArtist(code) {
+    const prof = artistProfileFor(code); // laedt das Profil (falls noch nicht da); updateEventArtist traegt es nach
+    const slug = artistSlug(code);
+    const card = document.createElement('a');
+    card.className = 'event-artist';
+    card.dataset.artist = code;
+    card.href = artistPagePath(slug);
+    card.title = t('toProfile');
+    card.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (document.getElementById('lightboxOverlay').classList.contains('active')) closeLightbox();
+      closeEventOverlay();
+      switchView('artist', true, slug);
+    });
+
+    const pic = document.createElement('span');
+    pic.className = 'event-artist-pic';
+    if (prof && prof.picture) {
+      const img = document.createElement('img');
+      img.alt = '';
+      img.decoding = 'async';
+      setSizedSrc(img, prof.picture, 'thumb');
+      pic.appendChild(img);
+    } else {
+      pic.textContent = Array.from(artistName(code))[0] || '';
+      pic.classList.add('no-pic');
+    }
+
+    const info = document.createElement('span');
+    info.className = 'event-artist-info';
+    const name = document.createElement('span');
+    name.className = 'event-artist-name';
+    name.textContent = artistName(code);
+    info.appendChild(name);
+    if (prof && prof.text) {
+      const text = document.createElement('span');
+      text.className = 'event-artist-text';
+      text.textContent = prof.text;
+      info.appendChild(text);
+    }
+    const colls = document.querySelectorAll(`#dynamicGallery .collection-wrapper[data-artist="${CSS.escape(code)}"]`).length;
+    const tl = timelineAllItems.filter((it) => it.artistCode === code).length;
+    const meta = [];
+    if (colls) meta.push(`${colls} ${t(colls === 1 ? 'collOne' : 'collMany')}`);
+    if (tl) meta.push(`${tl} ${t('inTimeline')}`);
+    if (meta.length) {
+      const m = document.createElement('span');
+      m.className = 'event-artist-meta';
+      m.textContent = meta.join(' · ');
+      info.appendChild(m);
+    }
+    card.append(pic, info);
+    return card;
+  }
+
+  // Profil ist (spaeter) geladen: Karte in der offenen Ansicht neu bauen
+  function updateEventArtist(code) {
+    const old = document.querySelector('#eventWrapper > .event-artist');
+    if (old && old.dataset.artist === code) old.replaceWith(buildEventArtist(code));
+  }
+
+  // Collection aus der Galerie / von der Kuenstlerseite als ganze Ansicht oeffnen (Klick auf den Titel)
+  function openCollectionView(w) {
+    const info = w._info || {};
+    const images = w._images || [];
+    if (!images.length) return;
+    openEventOverlay({
+      images: images.slice(),
+      eventTitle: info.title || '',
+      dateText: info.subtitle || info.date || '',
+      artistCode: w.dataset.artist || info.artist || '',
+      description: info.description || ''
+    });
+  }
+
+  // Titel einer Collection anklickbar machen (rot beim Drueberfahren)
+  function makeCollectionLink(el, w) {
+    el.classList.add('coll-link');
+    el.setAttribute('role', 'button');
+    el.tabIndex = 0;
+    el.title = t('openCollection');
+    const open = (e) => { e.preventDefault(); e.stopPropagation(); openCollectionView(w); };
+    el.addEventListener('click', open);
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') open(e); });
+    return el;
+  }
+
   function openEventOverlay(item) {
     const overlay = document.getElementById('eventOverlay');
     const host = document.getElementById('eventWrapper');
@@ -7300,6 +7518,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     if (!overlay || !host || !scroller || !item || !item.images || item.images.length === 0) return;
 
     host.innerHTML = '';
+    host.classList.toggle('has-artist', !!item.artistCode);
     const heroData = item.images[0];
     const others = item.images.slice(1);
 
@@ -7326,6 +7545,24 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     hero.appendChild(label);
     host.appendChild(hero);
 
+    // Rechts oben: Kuenstler (kleines Profilbild, Name, Infos) -> Klick fuehrt zum Profil
+    if (item.artistCode) host.appendChild(buildEventArtist(item.artistCode));
+
+    // Grosser Titel (+ Datum) ueber den Bildern
+    const head = document.createElement('div');
+    head.className = 'event-head';
+    if (item.dateText) {
+      const date = document.createElement('div');
+      date.className = 'event-desc-date';
+      date.textContent = item.dateText;
+      head.appendChild(date);
+    }
+    const bigTitle = document.createElement('h2');
+    bigTitle.className = 'event-big-title';
+    bigTitle.textContent = item.eventTitle;
+    head.appendChild(bigTitle);
+    host.appendChild(head);
+
     // Rechte Spalte: Beschreibung als Block ueber zwei Zeilen, danach die weiteren Bilder
     const grid = document.createElement('div');
     grid.className = 'event-grid';
@@ -7333,18 +7570,6 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     if (item.description) {
       const block = document.createElement('div');
       block.className = 'event-desc-block';
-
-      if (item.dateText) {
-        const date = document.createElement('div');
-        date.className = 'event-desc-date';
-        date.textContent = item.dateText;
-        block.appendChild(date);
-      }
-
-      const title = document.createElement('div');
-      title.className = 'event-desc-title';
-      title.textContent = item.eventTitle;
-      block.appendChild(title);
 
       const text = document.createElement('div');
       text.className = 'event-desc-text';
@@ -7718,7 +7943,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   }
 
   // ==========================================
-  // ZUFALLSBILD (Startseite), ZUFAELLIGES PROFILBILD & SPOTLIGHT (Kuenstlerseite)
+  // ZUFALLSBILD (Startseite) & SPOTLIGHT (Kuenstlerseite)
   // In Frage kommt jedes Bild einer Collection (Liste: collection/images.json, schreibt der GitHub-Workflow)
   // und von jedem Zeitstrahl-Eintrag nur das Hauptbild - nie B-Roll.
   // ==========================================
@@ -8024,18 +8249,6 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     text.appendChild(pickLink('pick-open', t('pickOpen'), () => openPoolItem(spot)));
     box.append(frame, text);
     return box;
-  }
-
-  // Profilbild in der Vollbild-Ansicht: beim Zufallsbild mit Titel und Text des Werks
-  function profilePictureEntry(prof, code) {
-    const pk = prof.picturePick;
-    if (pk && pk.kind === 'timeline') return timelineLightboxEntry(pk.item);
-    if (pk && pk.kind === 'collection') {
-      const w = galleryWrapper(pk.key);
-      const im = w && w._images && w._images.find((x) => x.src === pk.src);
-      if (im) return { src: im.src, title: im.title, description: im.description };
-    }
-    return { src: prof.picture, title: artistName(code), description: '' };
   }
 
   // Initialer Aufruf beider Lade-Funktionen

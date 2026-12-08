@@ -1,14 +1,13 @@
 // /api/upload-profile   (nur angemeldet, nach Zustimmung zur Vereinbarung)
 //   GET  -> { profile: { text, picture, order, spotlight }, images: [{ path, group }], collections: ["collection1", ...] }
 //           images = alle eigenen Bilder (Galerie, Zeitstrahl, B-Roll, eigenes Profilbild) fuer die Auswahl
-//   POST { text, picture: null | { path } | { sha, receipt } | { random: true }, order: ["collection3", "collection1", ...],
+//   POST { text, picture: null | { path } | { sha, receipt }, order: ["collection3", "collection1", ...],
 //          spotlight: (weglassen = bleibt wie es ist) | null (entfernen) | { path, days: 3 | 7 | 14 } (neu anpinnen) }
 //        -> speichert profiles/<kuenstler>.json (+ neues Profilbild profiles/<kuenstler>-<id>.jpg)
 //
 // profiles/<kuenstler>.json liest die Kuenstlerseite:
 //   text      = Profiltext oben auf der Seite
-//   picture   = Profilbild ("/collection/2/collection1/main.jpg" oder "/profiles/2-1a2b3c4d.jpg"),
-//               "random" = bei jedem Aufruf ein anderes eigenes Bild (Galerie oder Zeitstrahl, keine B-Roll)
+//   picture   = Profilbild ("/collection/2/collection1/main.jpg" oder "/profiles/2-1a2b3c4d.jpg")
 //   order     = Reihenfolge "Empfohlen" der eigenen Kollektionen (Standard-Sortierung der Seite)
 //   spotlight = angepinntes Werk oben auf der Seite: { path, days, until } (Kollektion oder Zeitstrahl-Eintrag).
 //               Nach "until" verschwindet es von selbst und muss neu angepinnt werden.
@@ -88,12 +87,10 @@ module.exports = async function handler(req, res) {
     const text = cleanText(body.text, 2000);
     const files = [];
 
-    // Profilbild: eines der eigenen Bilder, ein neu hochgeladenes, ein zufaelliges oder keines
+    // Profilbild: eines der eigenen Bilder, ein neu hochgeladenes oder keines
     let picture = '';
     const pic = body.picture;
-    if (pic && pic.random === true) {
-      picture = 'random';
-    } else if (pic && typeof pic.path === 'string') {
+    if (pic && typeof pic.path === 'string') {
       const path = pic.path.replace(/^\/+/, '');
       if (!images.some((i) => i.path === path)) return send(res, 400, { error: 'Dieses Bild gehört nicht zu deinen Uploads' });
       picture = `/${path}`;
