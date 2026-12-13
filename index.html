@@ -2547,6 +2547,9 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         }
     }
 
+    /* waehrend die Kollektionen beim Laden noch eintreffen und umsortiert werden: unsichtbar (siehe settleGallery) */
+    #dynamicGallery.settling .collection-wrapper { visibility: hidden; }
+
     /* ===== STARTSEITE: JEDE KOLLEKTION NUR ALS TITELBILD =====
        Kollektionsname rot unter dem Bild, Kuenstler klein rechts. Gibt es mehr Bilder, liegt eine Stapel-Kante
        unter dem Titelbild; ein Klick oeffnet die ganze Kollektion. */
@@ -5026,7 +5029,8 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         };
         // Ist der Inhalt der Seite schon da?
         const READY = {
-            gallery: () => Array.from(document.querySelectorAll('#dynamicGallery .collection-wrapper.hero-ready, #dailyPick.is-ready')).some(inView),
+            gallery: () => !document.querySelector('#dynamicGallery.settling')
+                && Array.from(document.querySelectorAll('#dynamicGallery .collection-wrapper.hero-ready, #dailyPick.is-ready')).some(inView),
             timeline: () => !!document.querySelector('#timelineStack .timeline-row'),
             artists: () => !!document.querySelector('#artistsList a'),
             artist: () => {
@@ -6426,6 +6430,21 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     return t;
   }
 
+  // info.txt nur einmal laden (die Vorhersage der Reihenfolge und die Kollektion selbst brauchen es)
+  const folderInfoCache = new Map();
+  function loadFolderInfoCached(folderName, basePath) {
+    const k = `${basePath}/${folderName}`;
+    if (!folderInfoCache.has(k)) folderInfoCache.set(k, loadFolderInfo(folderName, basePath));
+    return folderInfoCache.get(k);
+  }
+  // Datum der Collection: 1. "date:", 2. ein Datum in der "main:"-Zeile (z.B. "30x30 / 27.08.26"), 3. Untertitel
+  function collectionWhen(info) {
+    const mainCap = info.captions && info.captions.main;
+    return parseCollectionDate(info.date)
+      ?? (mainCap ? parseCollectionDate(mainCap.raw || mainCap.title || '') : null)
+      ?? parseCollectionDate(info.subtitle);
+  }
+
   async function loadFolderInfo(folderName, basePath = '/collection') {
     const info = {
       title: folderName.toUpperCase(),
@@ -6549,7 +6568,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   async function loadCollection(colIndex, gallery, artist = '', folderName = null) {
     const folder = folderName || `collection${colIndex}`;
     const basePath = artist ? `/collection/${artist}` : '/collection';
-    const infoPromise = loadFolderInfo(folder, basePath);
+    const infoPromise = loadFolderInfoCached(folder, basePath);
     const images = [];
     let grid = null;
     let descTile = null;      // Textkachel, die noch auf ihren Platz wartet
@@ -6583,10 +6602,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         // Datum der Collection: 1. "date:", 2. ein Datum in der "main:"-Zeile (z.B. "30x30 / 27.08.26"), 3. Untertitel
         // Nur der eigene Text der main:-Zeile zaehlt: vorher wurde auch die lange Beschreibung durchsucht,
         // und eine Jahreszahl darin (z.B. "seit 2019 ...") machte die Collection faelschlich alt.
-        const mainCap = info.captions && info.captions.main;
-        const when = parseCollectionDate(info.date)
-          ?? (mainCap ? parseCollectionDate(mainCap.raw || mainCap.title || '') : null)
-          ?? parseCollectionDate(info.subtitle);
+        const when = collectionWhen(info);
         // Ordnernummer (collection3 -> 3): ohne Datum kommt collection1 zuerst
         wrapper.dataset.num = String(parseInt(String(folder).replace(/\D+/g, ''), 10) || 0);
         wrapper.dataset.date = when === null ? '' : String(when);
@@ -6724,11 +6740,13 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         gallery.appendChild(wrapper);
         if (knownLikes) renderLikes();
         applyGallerySort();
+        checkGallerySettled();
         scheduleArtistRender();
 
         // Hero sofort laden (die erste Collection mit hoechster Prioritaet)
         ImageLoader.add(heroImg, path, () => viewportDistance(heroFrame),
-          colIndex === 1 && artist === firstGalleryArtist && document.getElementById('galleryView').classList.contains('active-view'));
+          (galleryFirstKey ? wrapper.dataset.key === galleryFirstKey : colIndex === 1 && artist === firstGalleryArtist)
+            && document.getElementById('galleryView').classList.contains('active-view'));
 
         // Naechste Collection schon jetzt suchen, ohne auf die Bilder dieser zu warten
         if (!folderName) loadCollection(colIndex + 1, gallery, artist);
@@ -7193,9 +7211,64 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     }
   }
 
+  // Beim Laden kommen die Kollektionen in zufaelliger Reihenfolge an und werden laufend umsortiert. Damit nicht kurz
+  // eine falsche zuoberst steht: unsichtbar, bis alle erwarteten Kollektionen (uploads.json) und die Likes da sind
+  // (hoechstens 3 s), erst dann sortieren und zeigen.
+  let galleryExpected = null; // Set der Kennungen "1/collection1" ...
+  let galleryFirstKey = null; // welche Kollektion nach dem Sortieren zuoberst steht (vorhergesagt)
+  let gallerySettleTimer = 0;
+  // Reihenfolge vorhersagen, bevor die Bilder da sind: Upload-Datum (uploads.json), Likes und Datum aus info.txt
+  // reichen dafuer - mit denselben Regeln wie die Galerie (recommendedOrder / compareByDate)
+  async function predictFirstCollection(entries) {
+    const items = await Promise.all(entries.map(async (e) => {
+      const info = await loadFolderInfoCached(e.folder, `/collection/${e.artist}`);
+      const when = collectionWhen(info);
+      const key = `${e.artist}/${e.folder}`;
+      const up = Date.parse(uploadDates[key] || '');
+      return {
+        _uploaded: isNaN(up) ? (when ?? 0) : up,
+        dataset: {
+          key, artist: e.artist, order: String(e.order),
+          num: String(parseInt(String(e.folder).replace(/\D+/g, ''), 10) || 0),
+          date: when === null ? '' : String(when),
+          likes: String((likeState[key] && likeState[key].count) || 0)
+        }
+      };
+    }));
+    const shown = items.filter((it) => artistFilter === null || it.dataset.artist === artistFilter);
+    const sorted = gallerySort === 'recommended' ? recommendedOrder(shown) : shown.slice().sort(compareByDate);
+    return sorted.length ? sorted[0].dataset.key : null;
+  }
+  function settleGallery() {
+    const gallery = document.getElementById('dynamicGallery');
+    if (!gallery || !gallery.classList.contains('settling')) return;
+    clearTimeout(gallerySettleTimer);
+    applyGallerySort();
+    gallery.classList.remove('settling');
+    TextIntro.check('gallery');
+  }
+  // zeigen, sobald die oberste Kollektion da ist (alle weiteren sortieren sich darunter ein) oder alle da sind
+  function checkGallerySettled() {
+    const gallery = document.getElementById('dynamicGallery');
+    if (!gallery || !gallery.classList.contains('settling')) return;
+    const have = new Set(Array.from(gallery.querySelectorAll('.collection-wrapper')).map((w) => w.dataset.key));
+    if (galleryFirstKey && have.has(galleryFirstKey)) { settleGallery(); return; }
+    if (galleryExpected && Array.from(galleryExpected).every((k) => have.has(k))) settleGallery();
+  }
+  // Notbremse: nach 3 s zeigen - ausser die vorhergesagte erste Kollektion laedt noch (dann bis 8 s warten)
+  function gallerySettleTimeout(waited) {
+    const gallery = document.getElementById('dynamicGallery');
+    if (!gallery || !gallery.classList.contains('settling')) return;
+    const firstThere = galleryFirstKey && gallery.querySelector(`.collection-wrapper[data-key="${galleryFirstKey}"]`);
+    if (waited < 8000 && galleryFirstKey && !firstThere) { gallerySettleTimer = setTimeout(() => gallerySettleTimeout(waited + 500), 500); return; }
+    settleGallery();
+  }
+
   async function loadCollectionsAutomatically() {
     const gallery = document.getElementById('dynamicGallery');
     if (!gallery) return;
+    gallery.classList.add('settling');
+    gallerySettleTimer = setTimeout(() => gallerySettleTimeout(3000), 3000);
 
     // Pro Kuenstler ein eigener Block, damit die Reihenfolge fest bleibt (Kuenstler 1, 2, ...)
     let groupCount = 0;
@@ -7216,6 +7289,9 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     ]);
     if (uploads && typeof uploads === 'object') uploadDates = uploads;
     const order = Array.isArray(orderData) && orderData.length ? orderData : null;
+    // Likes holen, dann die oberste Kollektion vorhersagen
+    const predict = (entries) => (likesP) => likesP.catch(() => {}).then(() => predictFirstCollection(entries))
+      .then((key) => { galleryFirstKey = key; checkGallerySettled(); }).catch(() => {});
 
     if (order) {
       const entries = order
@@ -7226,8 +7302,10 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         firstGalleryArtist = entries[0].artist;
         // Likes sofort holen (die Kennungen stehen hier schon fest), damit "Empfohlen" gleich richtig
         // sortiert und die Reihenfolge nicht erst nach dem Laden umspringt
-        fetchLikes(entries.map((e) => `${e.artist}/${e.folder}`));
+        galleryExpected = new Set(entries.map((e) => `${e.artist}/${e.folder}`));
+        predict(entries.map((e, i) => ({ ...e, order: i * 1000 + i + 1 })))(fetchLikes(Array.from(galleryExpected)));
         await Promise.all(entries.map((e, i) => loadCollection(i + 1, makeGroup(), e.artist, e.folder)));
+        settleGallery();
         return;
       }
     }
@@ -7240,7 +7318,30 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     }
     // Nur das oberste Hauptbild (erster Kuenstler) laedt mit Vorrang, nicht jedes collection1
     firstGalleryArtist = codes[0];
-    await Promise.all(codes.map((code) => loadCollection(1, makeGroup(), code)));
+    // erwartete Kollektionen aus uploads.json (nur bekannte Kuenstler); Likes gleich mitholen
+    const expected = Object.keys(uploadDates).filter((k) => codes.includes(k.split('/')[0]) && /^[^/]+\/collection\d+$/.test(k));
+    galleryExpected = expected.length ? new Set(expected) : null;
+    if (galleryExpected) {
+      const entries = expected.map((k) => {
+        const [a, folder] = k.split('/');
+        return { artist: a, folder, order: codes.indexOf(a) * 1000 + (parseInt(folder.replace(/\D+/g, ''), 10) || 0) };
+      });
+      predict(entries)(fetchLikes(expected));
+    }
+    // Bekannte Kollektionen (uploads.json) alle gleichzeitig laden - vorher kamen sie je Kuenstler nacheinander,
+    // die neueste (hoechste Nummer) also zuletzt, obwohl sie zuoberst steht. Danach weitersuchen (neue Ordner).
+    await Promise.all(codes.map((code) => {
+      const group = makeGroup();
+      const nums = (galleryExpected ? Array.from(galleryExpected) : [])
+        .filter((k) => k.split('/')[0] === code)
+        .map((k) => parseInt(k.split('/')[1].replace(/\D+/g, ''), 10))
+        .filter((n) => n > 0)
+        .sort((a, b) => a - b);
+      if (!nums.length) return loadCollection(1, group, code);
+      return Promise.all(nums.map((n) => loadCollection(n, group, code, `collection${n}`))
+        .concat(loadCollection(nums[nums.length - 1] + 1, group, code)));
+    }));
+    settleGallery();
   }
 
   // Kennung, Kuenstler, Titel und Datum am Element (der Login-Bereich zeigt damit "Loeschen" an)
