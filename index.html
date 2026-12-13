@@ -3417,11 +3417,9 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
        als weisser (hell: schwarzer) Punkt. Antippen klappt Bild und Name wieder auf. Masse: placeProfDot (JS). */
     .prof-dot { display: none; --prof-dot: #000; }
     @media (prefers-color-scheme: dark) { .prof-dot { --prof-dot: #fff; } }
-    @keyframes pdLetter {
-        0%   { opacity: 0; transform: translateX(-0.45em); color: var(--accent-red); }
-        45%  { opacity: 1; transform: none; color: var(--accent-red); }
-        100% { opacity: 1; transform: none; color: var(--text-color); }
-    }
+    /* Name wie die uebrige Schrift der Seite: steht sofort rot da, wird Buchstabe fuer Buchstabe von rechts nach links
+       weiss (im selben Takt wie die Schrift beim ersten Besuch), verschwindet spaeter genauso Buchstabe fuer Buchstabe */
+    @keyframes pdToText { to { color: var(--text-color); } }
     /* roter Pfeil zurueck: links oben, gleich gross und gleich weit vom Rand wie der rote Punkt rechts */
     .artist-back-arrow { display: none; }
     @media (max-width: 900px) {
@@ -3444,22 +3442,31 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         #artistMain > .artist-back { visibility: hidden; height: 0; margin: 0; overflow: hidden; }
 
         .prof-dot.is-on { display: block; position: fixed; inset: 0; z-index: 1001; pointer-events: none; }
+        /* Name wie die Navigation: Grossbuchstaben, fett, gesperrt */
         .pd-name {
             position: absolute;
-            right: calc(100% - var(--pd-left) + 0.7rem);
+            right: calc(100% - var(--pd-left) + 0.8rem);
             top: calc(var(--pd-top) + var(--pd-size) / 2);
             transform: translateY(-50%);
-            font-family: "Anton", Impact, "Arial Narrow", sans-serif;
-            font-size: 2rem;
+            font-size: 0.95rem;
+            font-weight: 700;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
             line-height: 1;
             white-space: nowrap;
-            color: var(--text-color);
-            text-shadow: 0 0 14px var(--bg-color);
-            opacity: 0;
-            transition: opacity 0.4s ease;
+            color: var(--accent-red);
+            visibility: hidden;
         }
-        .prof-dot.pd-show .pd-name { opacity: 1; }
-        .pd-l { display: inline-block; opacity: 0; animation: pdLetter 0.75s ease-out both; }
+        .prof-dot.pd-show .pd-name { visibility: visible; }
+        .pd-l { color: var(--accent-red); }
+        .prof-dot.pd-white .pd-l {
+            animation: pdToText 1ms linear forwards;
+            animation-delay: calc(var(--name-phase) + var(--name-red) + var(--r) * var(--name-step));
+        }
+        .prof-dot.pd-out .pd-l {
+            animation: pdToText 1ms linear forwards, heroLetterOut 1ms linear forwards;
+            animation-delay: 0s, calc(var(--r) * var(--name-step));
+        }
         .pd-circle {
             position: absolute;
             left: var(--pd-left);
@@ -3476,17 +3483,17 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         }
         .pd-circle img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; transition: opacity 0.5s ease; }
         .prof-dot.pd-show .pd-circle { opacity: 1; }
-        /* weisser Rand; auf hellem Grund eine duenne dunkle Kante, damit er sichtbar bleibt */
-        .prof-dot.pd-lit .pd-circle { box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(0, 0, 0, 0.22), 0 0 16px 3px rgba(255, 255, 255, 0.9); }
+        /* weisser Rand, ohne Schein; auf hellem Grund eine Haarlinie aussen, damit er sichtbar bleibt */
+        .prof-dot.pd-lit .pd-circle { box-shadow: 0 0 0 2px #fff; }
+        @media (prefers-color-scheme: light) { .prof-dot.pd-lit .pd-circle { box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(0, 0, 0, 0.18); } }
         .prof-dot.pd-go .pd-circle { transform: translate(var(--pd-dx), var(--pd-dy)) scale(var(--pd-scale)); box-shadow: none; }
         .prof-dot.pd-go .pd-circle img { opacity: 0; }
-        .prof-dot.pd-go .pd-name { opacity: 0; }
         .prof-dot.is-dot .pd-circle,
         .prof-dot.pd-open .pd-circle { pointer-events: auto; cursor: pointer; }
         /* grosse Trefferflaeche rund um den kleinen Punkt (wie beim roten Punkt) */
         .prof-dot.is-dot .pd-circle::after { content: ""; position: absolute; inset: -40px; border-radius: 50%; }
-        .prof-dot.pd-instant .pd-circle, .prof-dot.pd-instant .pd-circle img, .prof-dot.pd-instant .pd-name { transition: none; }
-        @media (prefers-reduced-motion: reduce) { .pd-l { animation: none; opacity: 1; } }
+        .prof-dot.pd-instant .pd-circle, .prof-dot.pd-instant .pd-circle img { transition: none; }
+        .prof-dot.pd-instant .pd-name { visibility: hidden; }
     }
     .artist-profile-text {
         color: var(--subtext-color);
@@ -9611,42 +9618,71 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const w = name.scrollWidth;
     if (w > avail && avail > 0) name.style.fontSize = (parseFloat(getComputedStyle(name).fontSize) * avail / w) + 'px';
   }
-  // Buchstaben des Namens (neu aufbauen = Animation startet von vorn); gibt die Dauer bis zum letzten Buchstaben zurueck
-  function rollProfName(dot, text) {
+  // Takt der Schrift-Animation (wie --name-phase / --name-step in :root): rot halten, dann je Buchstabe weiter
+  function nameTiming() {
+    const cs = getComputedStyle(document.documentElement);
+    const sec = (v, d) => { const n = parseFloat(v); return isNaN(n) ? d : (/ms\s*$/.test(v) ? n : n * 1000); };
+    const phase = sec(cs.getPropertyValue('--name-phase'), 750);
+    return { phase, red: phase * 1.33, step: sec(cs.getPropertyValue('--name-step'), 50) };
+  }
+  // Buchstaben des Namens (neu aufbauen = die Animation startet von vorn), --r = Platz von rechts
+  function buildProfName(dot, text) {
     const name = dot.querySelector('.pd-name');
     name.textContent = '';
-    const letters = Array.from(text);
-    const step = Math.min(90, 900 / Math.max(1, letters.length));
-    letters.forEach((ch, i) => {
+    const chars = Array.from(text);
+    const n = chars.filter((ch) => !/\s/.test(ch)).length;
+    let k = 0;
+    chars.forEach((ch) => {
       if (/\s/.test(ch)) { name.appendChild(document.createTextNode(' ')); return; }
       const sp = document.createElement('span');
       sp.className = 'pd-l';
       sp.textContent = ch;
-      sp.style.animationDelay = (300 + i * step) + 'ms';
+      sp.style.setProperty('--r', String(n - 1 - k++));
       name.appendChild(sp);
     });
-    return 300 + step * Math.max(0, letters.length - 1) + 750;
+    return n;
   }
   function clearProfDotTimers() { profDotTimers.forEach(clearTimeout); profDotTimers = []; }
+  // rot -> weiss (Buchstabe fuer Buchstabe), danach leuchtet der Rand; gibt die Zeit bis dahin zurueck
+  function profNameToWhite(dot, n) {
+    const T = nameTiming();
+    void dot.offsetWidth;
+    dot.classList.add('pd-white');
+    const whiteDone = T.phase + T.red + Math.max(0, n - 1) * T.step;
+    profDotTimers.push(setTimeout(() => dot.classList.add('pd-lit'), whiteDone + 250));
+    return whiteDone;
+  }
+  // Name verschwindet Buchstabe fuer Buchstabe, dann fliegt der Kreis zum Punkt
+  function profDotCollapse(dot, n, done) {
+    const T = nameTiming();
+    dot.classList.remove('pd-open');
+    void dot.offsetWidth;
+    dot.classList.add('pd-out');
+    const outDone = n * T.step + 120;
+    profDotTimers.push(setTimeout(() => dot.classList.add('pd-go'), outDone));
+    profDotTimers.push(setTimeout(() => { dot.classList.add('is-dot'); if (done) done(); }, outDone + 900));
+  }
   function openProfDot(dot) {
     clearProfDotTimers();
-    const lettersDone = rollProfName(dot, dot.dataset.name || '');
+    const n = buildProfName(dot, dot.dataset.name || '');
     placeProfDot(dot);
-    dot.classList.remove('is-dot', 'pd-go', 'pd-instant', 'pd-lit');
+    dot.classList.remove('is-dot', 'pd-go', 'pd-instant', 'pd-lit', 'pd-white', 'pd-out');
     dot.classList.add('pd-show', 'pd-open');
-    profDotTimers.push(setTimeout(() => dot.classList.add('pd-lit'), Math.max(900, lettersDone)));
+    profNameToWhite(dot, n);
   }
   function closeProfDot(dot) {
     clearProfDotTimers();
-    dot.classList.remove('pd-open');
-    dot.classList.add('pd-go');
-    profDotTimers.push(setTimeout(() => dot.classList.add('is-dot'), 900));
+    const n = dot.querySelectorAll('.pd-l').length;
+    dot.classList.add('pd-lit');
+    profDotCollapse(dot, n);
   }
+  let profDotWaiting = null; // wartet auf die Schrift-Animation der Seite (erster Besuch), um mit ihr zu starten
   function syncProfDot(info) {
     const dot = profDotEl();
     const show = !!info && !desktopGridQuery.matches;
     if (!show) {
       clearProfDotTimers();
+      profDotWaiting = null;
       dot.classList.remove('is-on');
       if (!info) delete dot.dataset.artist;
       return;
@@ -9657,7 +9693,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     dot.dataset.picture = info.picture;
     dot.dataset.name = info.name;
     dot.className = 'prof-dot is-on';
-    const lettersDone = rollProfName(dot, info.name);
+    const n = buildProfName(dot, info.name);
     const img = dot.querySelector('.pd-circle img');
     img.alt = '';
     setSizedSrc(img, info.picture, 'thumb');
@@ -9665,15 +9701,19 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (profDotState.get(info.code) === 'done' || reduce) { dot.classList.add('pd-show', 'pd-go', 'is-dot', 'pd-instant'); profDotState.set(info.code, 'done'); return; }
     profDotState.set(info.code, 'playing');
-    const tLit = lettersDone;
-    const tGo = tLit + 700;
-    const tDot = tGo + 900;
-    const at = (ms, fn) => profDotTimers.push(setTimeout(fn, ms));
-    requestAnimationFrame(() => dot.classList.add('pd-show'));
-    at(tLit, () => dot.classList.add('pd-lit'));
-    at(tGo, () => dot.classList.add('pd-go'));
-    at(tDot, () => { dot.classList.add('is-dot'); profDotState.set(info.code, 'done'); });
+    dot.classList.add('pd-show'); // Kreis + Name sofort da, der Name rot
+    const run = () => {
+      profDotWaiting = null;
+      const T = nameTiming();
+      const whiteDone = profNameToWhite(dot, n);
+      // weiss stehen lassen (eine Phase), dann verschwinden und zum Punkt fliegen
+      profDotTimers.push(setTimeout(() => profDotCollapse(dot, n, () => profDotState.set(info.code, 'done')), whiteDone + T.phase));
+    };
+    // erster Besuch der Seite: zusammen mit der uebrigen Schrift (rot -> weiss im selben Takt)
+    if (TextIntro.isPending('artist')) profDotWaiting = run;
+    else run();
   }
+  document.addEventListener('nena:textintro', (e) => { if (e.detail === 'artist' && profDotWaiting) profDotWaiting(); });
   // roter Pfeil zurueck zu den Kuenstlern (links oben, Spiegelbild des roten Punkts)
   function ensureArtistBackArrow() {
     if (document.getElementById('artistBackArrow')) return;
