@@ -3485,6 +3485,22 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
             transition: opacity 0.5s ease, box-shadow 0.5s ease, transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
         }
         .pd-circle img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; transition: opacity 0.5s ease; }
+        .pd-initial { display: none; }
+        .prof-dot.pd-nopic .pd-circle img { display: none; }
+        .prof-dot.pd-nopic .pd-initial {
+            position: absolute; inset: 0;
+            display: flex; align-items: center; justify-content: center;
+            border-radius: 50%;
+            background: var(--accent-red);
+            color: #fff;
+            font-size: 1.1rem;
+            font-weight: 800;
+            transition: opacity 0.5s ease;
+        }
+        .prof-dot.pd-go .pd-initial { opacity: 0; }
+        /* der Kreis ersetzt oben Profilbild und grossen Namen (auch unter Spotlight bzw. erster Kollektion) */
+        #artistMain.prof-dot-page .artist-big,
+        #artistMain.prof-dot-page .artist-name-plain { display: none; }
         .prof-dot.pd-show .pd-circle { opacity: 1; }
         /* weisser Rand, ohne Schein; auf hellem Grund eine Haarlinie aussen, damit er sichtbar bleibt */
         .prof-dot.pd-lit .pd-circle { box-shadow: 0 0 0 2px #fff; }
@@ -8076,7 +8092,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     // Spotlight erst zeigen, wenn das Werk geladen ist (Collection bzw. Zeitstrahl); dann baut die Seite neu auf
     const spot = prof && prof.spotlight ? resolveSpotlight(code, prof.spotlight, prof.works) : null;
     const textFirst = !!(prof && prof.text && prof.profileOrder && prof.profileOrder[0] === 'text');
-    const dotMode = !!(prof && prof.picture && !prof.text); // Handy: ohne Profiltext wird das Bild zum Kreis/Punkt
+    // Handy: ohne Profiltext steht oben nur der Kreis mit Name (ohne Profilbild: Anfangsbuchstabe), kein grosser Name
+    const dotMode = !!(prof && !prof.text);
     const renderKey = code + '|' + artistSort + '|' + (prof && prof.loaded ? 'p' : '-') + '|' + wrappers.map((w) => w.dataset.key).join(',')
       + '|' + (spot ? spot.src : '-') + '|' + (textFirst ? 't' : 'b') + '|' + (prof ? prof.picture : '');
     // links erst aufbauen, wenn das Profil da ist (sonst springt alles nach unten, sobald es kommt)
@@ -8312,7 +8329,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     });
 
     ensureArtistBackArrow();
-    if (prof !== undefined) syncProfDot(dotMode ? { code, picture: prof.picture, name: artistName(code) } : null);
+    main.classList.toggle('prof-dot-page', prof !== undefined && dotMode);
+    if (prof !== undefined) syncProfDot(dotMode ? { code, picture: prof.picture || '', name: artistName(code) } : null);
     requestAnimationFrame(updateArtistDivider);
 
     // Spotlight aktiv: Name oben rechts ueber dem Zeitstrahl (Desktop)
@@ -9684,7 +9702,9 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     circle.style.border = '0';
     circle.style.padding = '0';
     circle.setAttribute('aria-label', 'Profil');
-    circle.appendChild(document.createElement('img'));
+    const initial = document.createElement('span'); // ohne Profilbild: Anfangsbuchstabe auf Rot (wie die Kuenstlerkarte)
+    initial.className = 'pd-initial';
+    circle.append(document.createElement('img'), initial);
     circle.addEventListener('click', (e) => {
       e.stopPropagation();
       if (dot.classList.contains('is-dot')) openProfDot(dot);
@@ -9797,7 +9817,9 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const n = buildProfName(dot, info.name);
     const img = dot.querySelector('.pd-circle img');
     img.alt = '';
-    setSizedSrc(img, info.picture, 'thumb');
+    dot.querySelector('.pd-initial').textContent = (info.name || '?').trim().charAt(0).toUpperCase();
+    dot.classList.toggle('pd-nopic', !info.picture);
+    if (info.picture) setSizedSrc(img, info.picture, 'thumb'); else img.removeAttribute('src');
     placeProfDot(dot);
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (profDotState.get(info.code) === 'done' || reduce) { dot.classList.add('pd-show', 'pd-go', 'is-dot', 'pd-instant'); profDotState.set(info.code, 'done'); return; }
