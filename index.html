@@ -3637,10 +3637,12 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         }
         #artistMain .artist-profile-side > :not(.artist-profile-text) { clear: both; }
 
-        /* Grosser Name unter dem Bild: oben rot, nach unten durchsichtig */
-        .artist-big.is-below {
-            -webkit-mask-image: linear-gradient(to bottom, #000 8%, transparent 96%);
-            mask-image: linear-gradient(to bottom, #000 8%, transparent 96%);
+        /* Grosser Name unter dem Bild: rot, dann verschwinden die Buchstaben von rechts nach links -
+           im selben Takt, in dem die uebrige Schrift von rot wieder weiss wird (wie der Name in der Galerie) */
+        .artist-hero-frame .artist-big.is-below.play span {
+            animation: heroLetterOut 1ms linear forwards;
+            /* --name-skip: Seite wurde waehrenddessen neu aufgebaut - dort weitermachen, wo der Name war */
+            animation-delay: calc(var(--name-phase) + var(--name-red) + var(--r) * var(--name-step) - var(--name-skip, 0s));
         }
 
         /* Collection-Ansicht: Hauptbild randlos, darunter zwei Spalten mit Haarlinien statt Abstand */
@@ -4418,7 +4420,12 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
             gallery: () => Array.from(document.querySelectorAll('#dynamicGallery .collection-wrapper.hero-ready, #dailyPick.is-ready')).some(inView),
             timeline: () => !!document.querySelector('#timelineStack .timeline-row'),
             artists: () => !!document.querySelector('#artistsList a'),
-            artist: () => !!document.querySelector('#artistMain .artist-collection, #artistMain .artist-name-plain'),
+            artist: () => {
+                if (!document.querySelector('#artistMain .artist-collection, #artistMain .artist-name-plain, #artistMain .artist-spotlight')) return false;
+                // Handy: erst, wenn der grosse Name unter dem Bild steht - er verschwindet im selben Takt
+                const big = document.querySelector('#artistMain .artist-big');
+                return !big || !window.matchMedia('(max-width: 900px)').matches || big.classList.contains('is-below');
+            },
             info: () => true
         };
         let pending = null;
@@ -4500,9 +4507,10 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
             wrap(document.querySelector('.title-text'));
             if (TARGETS[view]) document.querySelectorAll(TARGETS[view]).forEach(wrap);
             document.body.classList.remove('txi-wait');
+            document.dispatchEvent(new CustomEvent('nena:textintro', { detail: view }));
         }
 
-        return { begin, check, fire };
+        return { begin, check, fire, isPending: (view) => pending === view };
     })();
 
     /* --- BILDER EINBLENDEN: jedes Bild bekommt nach dem Laden die Klasse "is-loaded" --- */
@@ -6334,6 +6342,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
           big.style.top = `calc(100% - ${topGap}px)`;
           big.parentElement.style.marginTop = '0px';
           big.parentElement.style.marginBottom = Math.ceil(inkAscent) + 'px';
+          belowNameReady(big);
         } else if (big.dataset.place === 'above') {
           // Kuenstler-Seite: Name steht UEBER dem Bild, die Buchstaben sitzen genau auf der Oberkante
           big.style.bottom = `calc(100% + ${baseBottom}px)`;
@@ -7057,11 +7066,13 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     big.setAttribute('aria-hidden', 'true');
     const letters = Array.from(artistName(code));
     big.style.setProperty('--n', Math.max(1, letters.length));
-    letters.forEach((ch) => {
+    letters.forEach((ch, i) => {
       const span = document.createElement('span');
       span.textContent = ch === ' ' ? '\u00a0' : ch;
+      span.style.setProperty('--r', letters.length - 1 - i); // von rechts: letzter Buchstabe verschwindet zuerst
       big.appendChild(span);
     });
+    big.dataset.artist = code;
     return big;
   }
 
@@ -8617,6 +8628,36 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     }
     return box;
   }
+
+  // ----- Handy: grosser Name unter dem Bild verschwindet, waehrend die Schrift von rot zu weiss wechselt -----
+  const belowNamesPlayed = new Map(); // Kuenstler -> Startzeit: der Name verschwindet nur einmal pro Seitenaufruf
+  function playBelowName(big) {
+    if (!big.classList.contains('is-below') || big.classList.contains('play')) return;
+    const started = belowNamesPlayed.get(big.dataset.artist);
+    if (started === undefined) belowNamesPlayed.set(big.dataset.artist, performance.now());
+    else big.style.setProperty('--name-skip', `${(performance.now() - started) / 1000}s`); // neu aufgebaut: weiter, nicht von vorn
+    void big.offsetWidth;
+    big.classList.add('play');
+  }
+  const belowNameObserver = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (e.isIntersecting && e.intersectionRatio >= 0.5) {
+        belowNameObserver.unobserve(e.target);
+        const big = e.target.querySelector('.artist-big.is-below');
+        if (big) playBelowName(big);
+      }
+    });
+  }, { threshold: [0.5] });
+  // Name steht jetzt unter dem Bild: laeuft die Schrift-Einblendung noch, startet er mit ihr; sonst, sobald das Bild zu sehen ist
+  function belowNameReady(big) {
+    if (belowNamesPlayed.has(big.dataset.artist)) { playBelowName(big); return; }
+    if (TextIntro.isPending('artist')) { TextIntro.check('artist'); return; }
+    belowNameObserver.observe(big.parentElement);
+  }
+  document.addEventListener('nena:textintro', (e) => {
+    if (e.detail !== 'artist') return;
+    document.querySelectorAll('#artistMain .artist-big.is-below').forEach(playBelowName);
+  });
 
   // "2026-12-12" -> "12. Dezember 2026" / "12 December 2026"
   function formatIsoDay(iso) {
