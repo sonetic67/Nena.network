@@ -2566,11 +2566,11 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         transition: height 0.25s ease, margin 0.25s ease;
     }
     .cover-stack span + span { margin: 0 14px; }
+    .cover-stack .cover-arrow { display: none; }
     @media (prefers-color-scheme: dark) {
         .cover-stack span { border-color: rgba(255, 255, 255, 0.22); background: rgba(255, 255, 255, 0.04); }
     }
     @media (hover: hover) {
-        /* mit der Maus darauf faechert der Stapel ein wenig auf */
         .cover-mode.has-more .gallery-hero:hover ~ .cover-stack span { height: 8px; }
     }
     #dynamicGallery .cover-mode .single-line-label {
@@ -2606,9 +2606,73 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     #dynamicGallery .cover-mode .gallery-hero img { aspect-ratio: auto 4 / 3; }
     #dynamicGallery .cover-mode .single-line-label .label-artist { font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; }
     @media (max-width: 900px) {
-        #dynamicGallery .cover-mode .image-wrapper.gallery-hero img { max-height: none; }
+        #dynamicGallery .cover-mode .image-wrapper.gallery-hero img { max-height: calc(100vh - 360px); max-height: calc(100svh - 360px); min-height: 40vh; }
         #dynamicGallery .cover-mode .cover-stack { align-self: stretch; }
     }
+
+    #dynamicGallery .cover-mode .cover-text { display: none; } /* Handy: siehe unten */
+    /* ===== NUR HANDY: wie ein Reel-Feed - jede Kollektion ein Bildschirm, rastet beim Scrollen ein ===== */
+    @media (max-width: 900px) {
+        html.reels-home { scroll-snap-type: y mandatory; }
+        html.reels-home, html.reels-home body, #dynamicGallery, #dynamicGallery * { overflow-anchor: none; } /* Sortieren/Laden darf die Seite nicht wegschieben */
+        #dynamicGallery .collection-wrapper.cover-mode {
+            min-height: 100vh;
+            min-height: 100svh;
+            padding: 60px 0 var(--gap);
+            box-sizing: border-box;
+            scroll-snap-align: start;
+            scroll-snap-stop: always;
+        }
+        #dynamicGallery .cover-mode .hero-stack { align-self: stretch; max-width: none; width: 100%; }
+        #dynamicGallery .cover-mode .hero-item.gallery-hero-item { width: 100%; max-width: none; }
+        #dynamicGallery .cover-mode .image-wrapper.gallery-hero { width: 100%; max-width: none; }
+        #dynamicGallery .cover-mode .image-wrapper.gallery-hero img { width: 100%; object-fit: cover; }
+        #dynamicGallery .cover-mode .single-line-label { padding: 0 var(--gap); box-sizing: border-box; }
+        #dynamicGallery .cover-mode .cover-text {
+            display: -webkit-box;
+            margin: 1rem 0 0;
+            max-width: 62ch;
+            font-size: 0.85rem;
+            line-height: 1.6;
+            color: var(--subtext-color);
+            -webkit-line-clamp: 4;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            white-space: normal;
+        }
+        .cover-stack { display: none; flex-direction: column; max-width: 100%; position: relative; }
+        .cover-mode.has-more .cover-stack { display: flex; }
+        /* rote Stapel-Kante: hier liegen noch mehr Bilder; der Pfeil darunter zeigt, dass man sie aufklappen kann */
+        .cover-stack span {
+            display: block;
+            height: 9px;
+            margin: 0 14px;
+            background: var(--accent-red);
+            opacity: 0.9;
+            border-radius: 0 0 3px 3px;
+            transition: height 0.25s ease, margin 0.25s ease;
+        }
+        .cover-stack span + span { margin: 0 28px; opacity: 0.5; }
+        .cover-stack .cover-arrow {
+            display: block;
+            position: absolute;
+            right: 2rem;
+            top: 100%;
+            margin: 6px 0 0;
+            height: auto;
+            width: 12px;
+            aspect-ratio: 1;
+            border: 0;
+            border-right: 2px solid var(--accent-red);
+            border-bottom: 2px solid var(--accent-red);
+            background: none;
+            opacity: 1;
+            transform: rotate(45deg);
+            transform-origin: center;
+            animation: coverNudge 2.4s ease-in-out infinite;
+        }
+        @keyframes coverNudge { 0%, 70%, 100% { translate: 0 0; } 82% { translate: 0 4px; } }
+        }
 
     /* ===== ZEITSTRAHL ALS FEED: wie die B-Roll, jedes Bild randlos ueber die ganze Breite =====
        Datum grau oben, Titel unten links, Kuenstler unten rechts; normal scrollen (keine Walze mehr). */
@@ -5157,6 +5221,7 @@ function viewFromPath(pathname) {
     return OLD_PATHS[path] || "gallery";
 }
 
+try { history.scrollRestoration = 'manual'; } catch (e) { /* egal */ }
 function switchView(viewName, updateUrl = true, artistSlug = null) {
     const views = VIEW_PATHS;
 
@@ -5208,7 +5273,11 @@ function switchView(viewName, updateUrl = true, artistSlug = null) {
     if (viewName === 'gallery' && typeof noteDailyPickShown === 'function') noteDailyPickShown();
 
     // Handy: Galerie und Kuenstlerseite rasten beim Scrollen an jeder Collection ein (wie Reels)
-    document.documentElement.classList.toggle('reels', viewName === 'artist'); // Startseite scrollt frei (nur Titelbilder)
+    document.documentElement.classList.toggle('reels', viewName === 'artist');
+    // Einrasten erst, wenn die Kollektionen geladen und sortiert sind (sonst springt die Seite waehrenddessen weg)
+    clearTimeout(window._reelsHomeTimer);
+    document.documentElement.classList.remove('reels-home');
+    if (viewName === 'gallery') window._reelsHomeTimer = setTimeout(() => document.documentElement.classList.add('reels-home'), 3000); // Startseite scrollt frei (nur Titelbilder)
 }
 
 // Support browser back and forward buttons
@@ -6416,7 +6485,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         const edges = document.createElement('div');
         edges.className = 'cover-stack';
         edges.setAttribute('aria-hidden', 'true');
-        edges.innerHTML = '<span></span><span></span>';
+        edges.innerHTML = '<span></span><span></span><span class="cover-arrow"></span>';
         heroStack.appendChild(edges);
         hero.appendChild(heroStack);
 
@@ -6452,6 +6521,12 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         }
         const likeBtn = createLikeButton(wrapper);
         meta.appendChild(likeBtn);
+        if (info.description) { // ein Stueck Text fuellt den Rest des Bildschirms
+          const snip = document.createElement('p');
+          snip.className = 'cover-text';
+          snip.textContent = String(info.description).replace(/\s+/g, ' ').trim();
+          label.appendChild(snip);
+        }
         heroStack.appendChild(label);
         // B-Roll der Kollektion (Skizzen usw.): beim Hauptbild, wie bei einem Zeitstrahl-Eintrag
         if (artist) {
@@ -6470,7 +6545,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         const layoutHero = () => {
           layoutGalleryHero(heroImg, label, null);
           if (!heroImg.offsetWidth) return;
-          edges.style.width = `${heroImg.offsetWidth}px`;
+          edges.style.width = desktopGridQuery.matches ? `${heroImg.offsetWidth}px` : '100%';
           const cs = getComputedStyle(label);
           fitStretchedTitle(strong, label.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), heroImg.offsetHeight);
         };
@@ -6708,10 +6783,10 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const inkWidth = advance - inkStart - inkEnd;
     if (!(inkWidth > 0)) return;
     const MIN = 20;
-    let s = 2.6; // wie der grosse Name (--name-stretch)
+    let s = desktopGridQuery.matches ? 2.6 : 3.0; // Handy staerker gezogen als der grosse Name (2.6)
     let size = 100 * width / (inkWidth * s);
     if (size < MIN) { s = Math.max(1, 100 * width / (inkWidth * MIN)); size = 100 * width / (inkWidth * s); }
-    if (imgHeight) size = Math.min(size, imgHeight * 0.45); // kurze Namen nicht riesig
+    if (imgHeight) size = Math.min(size, imgHeight * (desktopGridQuery.matches ? 0.45 : 0.3)); // kurze Namen nicht riesig
     const k = size / 100;
     const ctx = (fitStretchedTitle._ctx ||= document.createElement('canvas').getContext('2d'));
     ctx.font = '100px Anton, Impact, "Arial Narrow", sans-serif';
