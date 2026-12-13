@@ -2632,7 +2632,15 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         #dynamicGallery .cover-mode .image-wrapper.gallery-hero { width: 100%; max-width: none; }
         #dynamicGallery .cover-mode .image-wrapper.gallery-hero img { width: 100%; object-fit: cover; }
         #dynamicGallery .collection-wrapper.cover-mode .hero-stack .single-line-label { padding-left: 0; padding-right: 0; box-sizing: border-box; }
-        #dynamicGallery .cover-mode .cover-meta, #dynamicGallery .cover-mode .cover-text { padding: 0 var(--gap); }
+        /* Zeile und Text bis fast an den Rand (so weit innen wie der rote Punkt); Like spiegelbildlich vor dem Namen,
+           der Name steht ganz rechts */
+        #dynamicGallery .cover-mode .cover-meta, #dynamicGallery .cover-mode .cover-text { padding: 0 var(--nav-dot-right); }
+        #dynamicGallery .cover-mode .cover-meta { margin-top: 1.1rem; }
+        #dynamicGallery .cover-mode .cover-meta::before { content: ""; order: 0; flex: 1 1 0; } /* Abstand zwischen Untertitel und Rest */
+        #dynamicGallery .cover-mode .cover-meta .label-subtitle { order: -1; }
+        #dynamicGallery .cover-mode .cover-meta .broll-badge,
+        #dynamicGallery .cover-mode .cover-meta .like-btn { order: 1; margin-left: 0; }
+        #dynamicGallery .cover-mode .cover-meta .label-artist { order: 2; margin-left: 0; }
         #dynamicGallery .cover-mode .cover-text {
             display: -webkit-box;
             margin: 1rem 0 0;
@@ -2661,7 +2669,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         .cover-stack .cover-arrow {
             display: block;
             position: absolute;
-            right: 2rem;
+            right: calc(var(--nav-dot-right) + 2px); /* buendig mit dem Namen darunter */
             top: 100%;
             margin: 6px 0 0;
             height: auto;
@@ -6846,7 +6854,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const inkWidth = advance - inkStart - inkEnd;
     if (!(inkWidth > 0)) return;
     const MIN = 20;
-    let s = 2.6; // wie der grosse Name (--name-stretch)
+    let s = desktopGridQuery.matches ? 2.6 : 2.2; // Handy etwas weniger gezogen = hoeher (volle Breite bleibt)
     let size = 100 * width / (inkWidth * s);
     if (size < MIN) { s = Math.max(1, 100 * width / (inkWidth * MIN)); size = 100 * width / (inkWidth * s); }
     if (imgHeight) size = Math.min(size, imgHeight * (desktopGridQuery.matches ? 0.45 : 0.95)); // kurze Namen nicht riesig
