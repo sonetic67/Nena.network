@@ -2,39 +2,43 @@
   "text": "",
   "picture": "/timeline/14112026_mann im fenster_1/b1_mann im fenster1_1.jpg",
   "order": [
+    "collection4",
     "collection3",
     "collection1",
     "collection2"
   ],
   "spotlight": {
-    "path": "wip",
+    "path": "work:wip",
     "days": 14,
     "until": "2026-12-27T01:20:19.870Z"
   },
-  "wip": {
-    "title": "wiese an der sonne",
-    "text": "",
-    "versions": [
-      {
-        "src": "/profiles/1-v-cb83363d.jpg",
-        "date": "2026-12-13"
-      },
-      {
-        "src": "/profiles/1-v-c4dceecd.jpg",
-        "date": "2026-12-06"
-      },
-      {
-        "src": "/profiles/1-v-16a99164.jpg",
-        "date": "2026-12-05"
-      },
-      {
-        "src": "/profiles/1-v-a287ab7e.jpg",
-        "date": "2026-11-29"
-      },
-      {
-        "src": "/profiles/1-v-8ce86333.jpg",
-        "date": "2026-11-28"
-      }
-    ]
-  }
+  "works": [
+    {
+      "id": "wip",
+      "title": "wiese an der sonne",
+      "text": "",
+      "versions": [
+        {
+          "src": "/profiles/1-v-cb83363d.jpg",
+          "date": "2026-12-13"
+        },
+        {
+          "src": "/profiles/1-v-c4dceecd.jpg",
+          "date": "2026-12-06"
+        },
+        {
+          "src": "/profiles/1-v-16a99164.jpg",
+          "date": "2026-12-05"
+        },
+        {
+          "src": "/profiles/1-v-a287ab7e.jpg",
+          "date": "2026-11-29"
+        },
+        {
+          "src": "/profiles/1-v-8ce86333.jpg",
+          "date": "2026-11-28"
+        }
+      ]
+    }
+  ]
 }
