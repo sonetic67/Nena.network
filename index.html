@@ -3992,8 +3992,20 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         #eventWrapper.has-artist > .event-artist,
         #eventWrapper.has-artist > .event-head,
         #eventWrapper.has-artist > .event-grid { grid-column: 1; grid-row: auto; }
-        /* Handy: Kuenstler ganz oben, dann Bild, Titel, Rest */
-        #eventWrapper.has-artist > .event-artist { order: -1; justify-self: stretch; padding-right: 2.5rem; }
+        /* Handy: die Kuenstlerkarte entfaellt - der Kreis am roten Punkt (wird zum weissen Punkt) ersetzt sie */
+        #eventWrapper.has-artist > .event-artist { display: none; }
+        /* Titel direkt unter dem Bild (kein Abstand), links buendig am Rand, etwas zurueckgenommen; Datum darunter */
+        #eventWrapper > .event-head { margin-top: -1.6rem; margin-left: calc(50% - 50vw); gap: 0.7rem; }
+        #eventWrapper .event-big-title {
+            order: -1;
+            margin-left: -0.05em;
+            opacity: 0.55;
+            line-height: 0.9;
+            text-box: trim-both cap alphabetic;
+        }
+        #eventWrapper .event-head .event-desc-date { padding-left: var(--nav-dot-right); }
+        .event-back-arrow { z-index: 1510; }
+        #eventProfDot.is-on { z-index: 1511; }
         /* Zeile unter dem Bild wiederholt nur den grossen Titel direkt darunter */
         #eventWrapper .hero-item .single-line-label { display: none; }
         /* Hauptbild-Box nur so hoch wie das Bild (keine Leerflaeche ueber und unter quadratischen Bildern) */
@@ -4895,6 +4907,10 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     <div class="event-close-btn" id="eventCloseBtn" onclick="closeEventOverlay()" title="Schließen" data-i18n-title="close">
         <div class="red-dot-btn"></div>
     </div>
+    <!-- Handy: roter Pfeil zurueck links oben (Spiegelbild des roten Punkts) -->
+    <a class="artist-back-arrow event-back-arrow" id="eventBackArrow" href="#" onclick="event.preventDefault(); closeEventOverlay();" aria-label="Zurück" data-i18n-title="close">
+        <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M17 9H2M8.5 2.5 2 9l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg>
+    </a>
     <div class="event-scroll" id="eventScroll">
         <section class="collection-wrapper" id="eventWrapper"></section>
     </div>
@@ -5419,8 +5435,49 @@ function viewFromPath(pathname) {
 }
 
 try { history.scrollRestoration = 'manual'; } catch (e) { /* egal */ }
+
+// Zurueck-Taste (Browser / Handy): offene Ebenen (Kollektion, Bild, Staende, B-Roll) bekommen je einen
+// Verlaufseintrag. Zurueck schliesst zuerst die oberste Ebene, dann geht es zur vorigen Seite.
+const OverlayHistory = (() => {
+    const stack = [];     // [{ name, close }]
+    let ignorePops = 0;   // eigene history.back()-Aufrufe
+    let fromPop = false;  // Schliessen kommt gerade von der Zurueck-Taste
+    let silent = 0;       // Schliessen beim Seitenwechsel: kein history.back() (der Wechsel legt selbst einen Eintrag an)
+    function opened(name, close) {
+        if (stack.length && stack[stack.length - 1].name === name) return; // schon offen (z.B. naechstes Bild)
+        stack.push({ name, close });
+        history.pushState({ ...(history.state || {}), overlay: name, depth: stack.length, idx: ((history.state && history.state.idx) || 0) + 1 }, '', location.href);
+    }
+    function closed(name) {
+        const i = stack.map((e) => e.name).lastIndexOf(name);
+        if (i < 0) return;
+        const dropped = stack.splice(i);
+        if (fromPop || silent) return;
+        // per Klick/Esc geschlossen: den Verlaufseintrag dieser Ebene(n) wieder entfernen
+        ignorePops++;
+        history.go(-dropped.length);
+    }
+    // true = die Zurueck-Taste hat eine Ebene geschlossen (keine Seite wechseln)
+    function handlePop() {
+        if (ignorePops) { ignorePops--; return true; }
+        if (!stack.length) return false;
+        const top = stack[stack.length - 1];
+        fromPop = true;
+        try { top.close(); } finally { fromPop = false; }
+        if (stack.length && stack[stack.length - 1] === top) stack.pop(); // falls close() nichts gemeldet hat
+        return true;
+    }
+    function quietly(fn) { silent++; try { fn(); } finally { silent--; } }
+    // Pfeil zurueck: wie die Zurueck-Taste, solange man auf dieser Seite schon woanders war; sonst fallback
+    function backOr(fallback) {
+        if (history.state && history.state.idx > 0) history.back(); else fallback();
+    }
+    return { opened, closed, handlePop, quietly, backOr };
+})();
+
 function switchView(viewName, updateUrl = true, artistSlug = null) {
     const views = VIEW_PATHS;
+    const leavingScrollY = window.scrollY; // vor dem Ausblenden der alten Seite (danach ist die Seite kurz leer)
 
     if (viewName === 'artist') {
         currentArtistSlug = artistSlug || artistSlugFromPath(window.location.pathname);
@@ -5429,7 +5486,13 @@ function switchView(viewName, updateUrl = true, artistSlug = null) {
     if (viewName !== 'artist' && !views[viewName]) return;
     document.getElementById('navWrapper')
     .classList.remove('mobile-menu-active');
-    if (typeof closeEventOverlay === 'function') closeEventOverlay();
+    OverlayHistory.quietly(() => {
+        if (typeof closeEventOverlay === 'function') closeEventOverlay();
+        // nur, wenn wirklich offen (beim ersten Aufruf ist der Rest des Skripts noch nicht geladen)
+        const lb = document.getElementById('lightboxOverlay');
+        if (lb && lb.classList.contains('active') && typeof closeLightbox === 'function') closeLightbox();
+        if (document.documentElement.classList.contains('vflow-open') && typeof closeVersionFlow === 'function') closeVersionFlow();
+    });
 
     document.getElementById("galleryView").classList.remove("active-view");
     document.getElementById("timelineView").classList.remove("active-view");
@@ -5442,7 +5505,9 @@ function switchView(viewName, updateUrl = true, artistSlug = null) {
 
     const targetPath = viewName === 'artist' ? artistPagePath(currentArtistSlug) : views[viewName];
     if (updateUrl && window.location.pathname !== targetPath) {
-        history.pushState({ view: viewName }, "", targetPath);
+        // Scrollstelle der bisherigen Seite merken: Zurueck fuehrt wieder genau dorthin
+        try { history.replaceState({ ...(history.state || {}), scrollY: leavingScrollY }, ''); } catch (e) { /* egal */ }
+        history.pushState({ view: viewName, idx: ((history.state && history.state.idx) || 0) + 1 }, "", targetPath);
     }
 
     if (viewName !== 'artist') document.title = t('pageTitle');
@@ -5478,8 +5543,18 @@ function switchView(viewName, updateUrl = true, artistSlug = null) {
 }
 
 // Support browser back and forward buttons
-window.addEventListener("popstate", () => {
-    switchView(viewFromPath(window.location.pathname), false);
+window.addEventListener("popstate", (e) => {
+    if (OverlayHistory.handlePop()) return; // erst offene Ebenen schliessen
+    const view = viewFromPath(window.location.pathname);
+    const same = document.getElementById(view + 'View') && document.getElementById(view + 'View').classList.contains('active-view')
+        && (view !== 'artist' || artistSlugFromPath(window.location.pathname) === currentArtistSlug);
+    if (same) return; // gleicher Eintrag ohne Ebene (z.B. nach einem Seitenwechsel aus einer Ebene heraus)
+    switchView(view, false);
+    const y = e.state && typeof e.state.scrollY === 'number' ? e.state.scrollY : 0;
+    if (y) { // wieder an die alte Stelle (nach dem Aufbau der Seite)
+        requestAnimationFrame(() => window.scrollTo(0, y));
+        setTimeout(() => window.scrollTo(0, y), 120);
+    }
 });
 
 // Display the correct view when a URL is opened directly.
@@ -5491,6 +5566,9 @@ if (OLD_PATHS[initialPath]) {
 } else if (initialView === 'artist' && !initialPath.startsWith(VIEW_PATHS.artists + '/')) {
     // /artists/dylan fuer deutsche Besucher -> /kuenstler/dylan (und umgekehrt)
     history.replaceState({ view: initialView }, "", artistPagePath(artistSlugFromPath(initialPath)));
+}
+if (!history.state || typeof history.state.idx !== 'number') {
+    try { history.replaceState({ ...(history.state || {}), view: initialView, idx: 0 }, ''); } catch (e) { /* egal */ }
 }
 switchView(initialView, false);
 
@@ -5776,6 +5854,7 @@ function setBrollOpen(open) {
     lightboxOverlay.classList.toggle('broll-open', open);
     updateBrollButton();
     if (open) upgradeBrollImages(false);
+    if (open) OverlayHistory.opened('broll', () => setBrollOpen(false)); else OverlayHistory.closed('broll');
 }
 
 /* --- B-ROLL IN GUTER QUALITAET ---
@@ -6005,12 +6084,15 @@ function openLightbox(imageSrc, title, description, list, index) {
 
     updateBrollButton();
     lightboxOverlay.classList.add('active');
+    OverlayHistory.opened('lightbox', closeLightbox);
 }
 
 // Wird beim Schliessen mit dem zuletzt angezeigten Index aufgerufen (z.B. Timeline springt zu diesem Bild)
 let lightboxOnClose = null;
 
 function closeLightbox() {
+    OverlayHistory.closed('lightbox'); // nimmt eine offene B-Roll mit
+
     const onClose = lightboxOnClose;
     lightboxOnClose = null;
     if (onClose && lightboxOverlay.classList.contains('active')) onClose(lightboxIndex);
@@ -8868,6 +8950,16 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   function updateEventArtist(code) {
     const old = document.querySelector('#eventWrapper > .event-artist');
     if (old && old.dataset.artist === code) old.replaceWith(buildEventArtist(code));
+    const ov = document.getElementById('eventOverlay');
+    if (ov && ov.classList.contains('active') && ov.dataset.artist === code) syncEventProfDot(code);
+  }
+  // Handy: in der geoeffneten Kollektion ersetzt der Kreis (wird zum Punkt unter dem roten) die Kuenstlerkarte
+  function syncEventProfDot(code) {
+    const ov = document.getElementById('eventOverlay');
+    if (ov) ov.dataset.artist = code;
+    if (!code) { syncProfDot(null, 'event'); return; }
+    const prof = artistProfileFor(code);
+    syncProfDot({ code, picture: (prof && prof.picture) || '', name: artistName(code) }, 'event');
   }
 
   // Collection aus der Galerie / von der Kuenstlerseite als ganze Ansicht oeffnen (Klick auf den Titel)
@@ -8985,14 +9077,19 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
 
     scroller.scrollTop = 0;
     overlay.classList.add('active');
+    OverlayHistory.opened('collection', closeEventOverlay);
+    syncEventProfDot(item.artistCode || '');
     overlay.setAttribute('aria-hidden', 'false');
   }
 
   function closeEventOverlay() {
     const overlay = document.getElementById('eventOverlay');
     if (!overlay) return;
+    OverlayHistory.closed('collection');
     overlay.classList.remove('active');
     overlay.setAttribute('aria-hidden', 'true');
+    const dot = document.getElementById('eventProfDot');
+    if (dot) { clearProfDotTimers(dot); dot.classList.remove('is-on'); delete dot.dataset.artist; }
   }
 
   // Esc schliesst zuerst die Lightbox, danach die Event-Ansicht
@@ -9724,15 +9821,20 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   //       nach rechts ein -> der Rand leuchtet weiss -> der Kreis fliegt nach rechts, schrumpft auf die Groesse des
   //       roten Punkts und steht 2 Punkte darunter als weisser (hell: schwarzer) Punkt. Antippen klappt Bild und Name
   //       wieder auf (spaeter evtl. mehr: Geburtsjahr, Ort ...), nochmal antippen klappt zu. -----
-  const profDotState = new Map(); // Kuenstler -> 'playing' | 'done'
-  let profDotTimers = [];
+  const profDotState = new Map(); // "artist:1" / "event:1" -> 'playing' | 'done'
   const PROF_DOT_SIZE = 46; // so gross wie das Profilbild-Icon der Kuenstlerkarte (.event-artist-pic)
-  function profDotEl() {
-    let dot = document.getElementById('profDot');
+  // zwei Kreise: auf der Kuenstlerseite (kind "artist") und in der geoeffneten Kollektion (kind "event",
+  // ersetzt dort am Handy die Kuenstlerkarte; aufgeklappt fuehrt ein Tipp zum Profil)
+  const PROF_DOT_HOSTS = { artist: ['profDot', 'artistView'], event: ['eventProfDot', 'eventOverlay'] };
+  function profDotEl(kind = 'artist') {
+    const [id, hostId] = PROF_DOT_HOSTS[kind];
+    let dot = document.getElementById(id);
     if (dot) return dot;
     dot = document.createElement('div');
-    dot.id = 'profDot';
+    dot.id = id;
     dot.className = 'prof-dot';
+    dot._kind = kind;
+    dot._timers = [];
     const name = document.createElement('span');
     name.className = 'pd-name';
     const circle = document.createElement('button');
@@ -9747,13 +9849,22 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     circle.addEventListener('click', (e) => {
       e.stopPropagation();
       if (dot.classList.contains('is-dot')) openProfDot(dot);
-      else if (dot.classList.contains('pd-open')) closeProfDot(dot);
+      else if (dot.classList.contains('pd-open')) {
+        if (kind === 'event' && dot.dataset.artist) { // in der Kollektion: zum Profil
+          const slug = artistSlug(dot.dataset.artist);
+          closeEventOverlay();
+          switchView('artist', true, slug);
+        } else closeProfDot(dot);
+      }
     });
     dot.append(name, circle);
-    document.getElementById('artistView').appendChild(dot);
+    document.getElementById(hostId).appendChild(dot);
     // offen: ein Tipp irgendwo sonst oder Scrollen klappt wieder zu
-    document.addEventListener('click', () => { if (dot.classList.contains('pd-open')) closeProfDot(dot); });
-    window.addEventListener('scroll', () => { if (dot.classList.contains('pd-open')) closeProfDot(dot); }, { passive: true });
+    const closeIfOpen = () => { if (dot.classList.contains('pd-open')) closeProfDot(dot); };
+    document.addEventListener('click', closeIfOpen);
+    window.addEventListener('scroll', closeIfOpen, { passive: true });
+    const scroller = kind === 'event' && document.getElementById('eventScroll');
+    if (scroller) scroller.addEventListener('scroll', closeIfOpen, { passive: true });
     return dot;
   }
   // d = Durchmesser des roten Punkts. Kreis: Mitte 2d links und 2d unter dem roten Punkt.
@@ -9802,14 +9913,14 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     });
     return n;
   }
-  function clearProfDotTimers() { profDotTimers.forEach(clearTimeout); profDotTimers = []; }
+  function clearProfDotTimers(dot) { (dot._timers || []).forEach(clearTimeout); dot._timers = []; }
   // rot -> weiss (Buchstabe fuer Buchstabe), danach leuchtet der Rand; gibt die Zeit bis dahin zurueck
   function profNameToWhite(dot, n) {
     const T = nameTiming();
     void dot.offsetWidth;
     dot.classList.add('pd-white');
     const whiteDone = T.phase + T.red + Math.max(0, n - 1) * T.step;
-    profDotTimers.push(setTimeout(() => dot.classList.add('pd-lit'), whiteDone + 250));
+    dot._timers.push(setTimeout(() => dot.classList.add('pd-lit'), whiteDone + 250));
     return whiteDone;
   }
   // Name verschwindet Buchstabe fuer Buchstabe, dann fliegt der Kreis zum Punkt
@@ -9819,11 +9930,11 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     void dot.offsetWidth;
     dot.classList.add('pd-out');
     const outDone = n * T.step + 120;
-    profDotTimers.push(setTimeout(() => dot.classList.add('pd-go'), outDone));
-    profDotTimers.push(setTimeout(() => { dot.classList.add('is-dot'); if (done) done(); }, outDone + 900));
+    dot._timers.push(setTimeout(() => dot.classList.add('pd-go'), outDone));
+    dot._timers.push(setTimeout(() => { dot.classList.add('is-dot'); if (done) done(); }, outDone + 900));
   }
   function openProfDot(dot) {
-    clearProfDotTimers();
+    clearProfDotTimers(dot);
     const n = buildProfName(dot, dot.dataset.name || '');
     placeProfDot(dot);
     dot.classList.remove('is-dot', 'pd-go', 'pd-instant', 'pd-lit', 'pd-white', 'pd-out');
@@ -9831,24 +9942,24 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     profNameToWhite(dot, n);
   }
   function closeProfDot(dot) {
-    clearProfDotTimers();
+    clearProfDotTimers(dot);
     const n = dot.querySelectorAll('.pd-l').length;
     dot.classList.add('pd-lit');
     profDotCollapse(dot, n);
   }
   let profDotWaiting = null; // wartet auf die Schrift-Animation der Seite (erster Besuch), um mit ihr zu starten
-  function syncProfDot(info) {
-    const dot = profDotEl();
+  function syncProfDot(info, kind = 'artist') {
+    const dot = profDotEl(kind);
     const show = !!info && !desktopGridQuery.matches;
     if (!show) {
-      clearProfDotTimers();
-      profDotWaiting = null;
+      clearProfDotTimers(dot);
+      if (kind === 'artist') profDotWaiting = null;
       dot.classList.remove('is-on');
       if (!info) delete dot.dataset.artist;
       return;
     }
     if (dot.dataset.artist === info.code && dot.dataset.picture === info.picture) { placeProfDot(dot); dot.classList.add('is-on'); return; } // schon aufgebaut
-    clearProfDotTimers();
+    clearProfDotTimers(dot);
     dot.dataset.artist = info.code;
     dot.dataset.picture = info.picture;
     dot.dataset.name = info.name;
@@ -9861,18 +9972,19 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     if (info.picture) setSizedSrc(img, info.picture, 'thumb'); else img.removeAttribute('src');
     placeProfDot(dot);
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (profDotState.get(info.code) === 'done' || reduce) { dot.classList.add('pd-show', 'pd-go', 'is-dot', 'pd-instant'); profDotState.set(info.code, 'done'); return; }
-    profDotState.set(info.code, 'playing');
+    const stateKey = `${kind}:${info.code}`;
+    if (profDotState.get(stateKey) === 'done' || reduce) { dot.classList.add('pd-show', 'pd-go', 'is-dot', 'pd-instant'); profDotState.set(stateKey, 'done'); return; }
+    profDotState.set(stateKey, 'playing');
     dot.classList.add('pd-show'); // Kreis + Name sofort da, der Name rot
     const run = () => {
-      profDotWaiting = null;
+      if (kind === 'artist') profDotWaiting = null;
       const T = nameTiming();
       const whiteDone = profNameToWhite(dot, n);
       // weiss stehen lassen (eine Phase), dann verschwinden und zum Punkt fliegen
-      profDotTimers.push(setTimeout(() => profDotCollapse(dot, n, () => profDotState.set(info.code, 'done')), whiteDone + T.phase));
+      dot._timers.push(setTimeout(() => profDotCollapse(dot, n, () => profDotState.set(stateKey, 'done')), whiteDone + T.phase));
     };
     // erster Besuch der Seite: zusammen mit der uebrigen Schrift (rot -> weiss im selben Takt)
-    if (TextIntro.isPending('artist')) profDotWaiting = run;
+    if (kind === 'artist' && TextIntro.isPending('artist')) profDotWaiting = run;
     else run();
   }
   document.addEventListener('nena:textintro', (e) => { if (e.detail === 'artist' && profDotWaiting) profDotWaiting(); });
@@ -9885,14 +9997,14 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     a.href = VIEW_PATHS.artists;
     a.setAttribute('aria-label', t('backToArtists'));
     a.innerHTML = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M17 9H2M8.5 2.5 2 9l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg>';
-    a.addEventListener('click', (e) => { e.preventDefault(); switchView('artists'); });
+    a.addEventListener('click', (e) => { e.preventDefault(); OverlayHistory.backOr(() => switchView('artists')); });
     document.getElementById('artistView').appendChild(a);
   }
   desktopGridQuery.addEventListener('change', () => {
     if (document.getElementById('artistView').classList.contains('active-view')) renderArtistPage();
     else { const dot = document.getElementById('profDot'); if (dot) dot.classList.remove('is-on'); }
   });
-  window.addEventListener('resize', () => { const dot = document.getElementById('profDot'); if (dot && dot.classList.contains('is-on')) placeProfDot(dot); });
+  window.addEventListener('resize', () => ['profDot', 'eventProfDot'].forEach((id) => { const dot = document.getElementById(id); if (dot && dot.classList.contains('is-on')) placeProfDot(dot); }));
 
   // ----- Handy: grosser Name unter dem Bild verschwindet, waehrend die Schrift von rot zu weiss wechselt -----
   const belowNamesPlayed = new Map(); // Kuenstler -> Startzeit: der Name verschwindet nur einmal pro Seitenaufruf
@@ -10191,10 +10303,12 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     versionFlowPaint(Math.max(0, n - 1 - (start || 0)));
     el.classList.add('active');
     document.documentElement.classList.add('vflow-open');
+    OverlayHistory.opened('versions', closeVersionFlow);
   }
 
   function closeVersionFlow() {
     if (!versionFlowEl) return;
+    OverlayHistory.closed('versions');
     if (vf) cancelAnimationFrame(vf.raf);
     versionFlowEl.classList.remove('active');
     document.documentElement.classList.remove('vflow-open');
