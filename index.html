@@ -2543,9 +2543,29 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     #dynamicGallery .collection-wrapper.cover-mode {
         --gap: 2rem;
         display: block;
-        padding: var(--gap) var(--gap) 0;
+        min-height: 100vh;
+        min-height: 100svh;
+        padding: 60px 0 var(--gap);
+        box-sizing: border-box;
     }
-    #dynamicGallery .collection-wrapper.cover-mode:last-child { padding-bottom: var(--gap); }
+    /* Bild randlos ueber die ganze Breite; darunter Name, Zeile und ein Stueck Text fuellen den Rest des Bildschirms */
+    #dynamicGallery .cover-mode .hero-stack { align-self: stretch; max-width: none; width: 100%; }
+    #dynamicGallery .cover-mode .hero-item.gallery-hero-item { width: 100%; max-width: none; }
+    #dynamicGallery .cover-mode .image-wrapper.gallery-hero { width: 100%; max-width: none; }
+    #dynamicGallery .cover-mode .image-wrapper.gallery-hero img { width: 100%; object-fit: cover; }
+    #dynamicGallery .cover-mode .single-line-label { padding: 0 var(--gap); box-sizing: border-box; }
+    #dynamicGallery .cover-mode .cover-text {
+        margin: 1rem 0 0;
+        max-width: 62ch;
+        font-size: 0.85rem;
+        line-height: 1.6;
+        color: var(--subtext-color);
+        display: -webkit-box;
+        -webkit-line-clamp: 4;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        white-space: normal;
+    }
     #dynamicGallery .cover-mode .hero-item.gallery-hero-item {
         position: static;
         top: auto;
@@ -2553,25 +2573,40 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     }
     #dynamicGallery .cover-mode .hero-stack,
     body.is-scrolled #dynamicGallery .cover-mode .hero-stack { transform: none; align-self: auto; }
-    #dynamicGallery .cover-mode .image-wrapper.gallery-hero img { max-height: calc(100vh - 170px); }
-    .cover-stack { display: none; flex-direction: column; max-width: 100%; }
+    #dynamicGallery .cover-mode .image-wrapper.gallery-hero img { max-height: calc(100vh - 330px); max-height: calc(100svh - 330px); }
+    .cover-stack { display: none; flex-direction: column; max-width: 100%; position: relative; }
     .cover-mode.has-more .cover-stack { display: flex; }
+    /* rote Stapel-Kante: hier liegen noch mehr Bilder; der Pfeil darunter zeigt, dass man sie aufklappen kann */
     .cover-stack span {
         display: block;
-        height: 5px;
-        margin: 0 7px;
-        border: 1px solid rgba(0, 0, 0, 0.2);
-        border-top: 0;
-        background: rgba(0, 0, 0, 0.035);
+        height: 9px;
+        margin: 0 14px;
+        background: var(--accent-red);
+        opacity: 0.9;
+        border-radius: 0 0 3px 3px;
         transition: height 0.25s ease, margin 0.25s ease;
     }
-    .cover-stack span + span { margin: 0 14px; }
-    @media (prefers-color-scheme: dark) {
-        .cover-stack span { border-color: rgba(255, 255, 255, 0.22); background: rgba(255, 255, 255, 0.04); }
+    .cover-stack span + span { margin: 0 28px; opacity: 0.5; }
+    .cover-stack .cover-arrow {
+        position: absolute;
+        right: 2rem;
+        top: 100%;
+        margin: 6px 0 0;
+        height: auto;
+        width: 12px;
+        aspect-ratio: 1;
+        border: 0;
+        border-right: 2px solid var(--accent-red);
+        border-bottom: 2px solid var(--accent-red);
+        background: none;
+        opacity: 1;
+        transform: rotate(45deg);
+        transform-origin: center;
+        animation: coverNudge 2.4s ease-in-out infinite;
     }
+    @keyframes coverNudge { 0%, 70%, 100% { translate: 0 0; } 82% { translate: 0 4px; } }
     @media (hover: hover) {
-        /* mit der Maus darauf faechert der Stapel ein wenig auf */
-        .cover-mode.has-more .gallery-hero:hover ~ .cover-stack span { height: 8px; }
+        .cover-mode.has-more .gallery-hero:hover ~ .cover-stack span:not(.cover-arrow) { height: 13px; }
     }
     #dynamicGallery .cover-mode .single-line-label {
         display: block;
@@ -2606,7 +2641,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     #dynamicGallery .cover-mode .gallery-hero img { aspect-ratio: auto 4 / 3; }
     #dynamicGallery .cover-mode .single-line-label .label-artist { font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; }
     @media (max-width: 900px) {
-        #dynamicGallery .cover-mode .image-wrapper.gallery-hero img { max-height: none; }
+        #dynamicGallery .cover-mode .image-wrapper.gallery-hero img { max-height: calc(100vh - 360px); max-height: calc(100svh - 360px); min-height: 40vh; }
         #dynamicGallery .cover-mode .cover-stack { align-self: stretch; }
     }
 
@@ -5157,6 +5192,7 @@ function viewFromPath(pathname) {
     return OLD_PATHS[path] || "gallery";
 }
 
+try { history.scrollRestoration = 'manual'; } catch (e) { /* egal */ }
 function switchView(viewName, updateUrl = true, artistSlug = null) {
     const views = VIEW_PATHS;
 
@@ -6416,7 +6452,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         const edges = document.createElement('div');
         edges.className = 'cover-stack';
         edges.setAttribute('aria-hidden', 'true');
-        edges.innerHTML = '<span></span><span></span>';
+        edges.innerHTML = '<span></span><span></span><span class="cover-arrow"></span>';
         heroStack.appendChild(edges);
         hero.appendChild(heroStack);
 
@@ -6452,6 +6488,12 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         }
         const likeBtn = createLikeButton(wrapper);
         meta.appendChild(likeBtn);
+        if (info.description) { // ein Stueck Text fuellt den Rest des Bildschirms
+          const snip = document.createElement('p');
+          snip.className = 'cover-text';
+          snip.textContent = String(info.description).replace(/\s+/g, ' ').trim();
+          label.appendChild(snip);
+        }
         heroStack.appendChild(label);
         // B-Roll der Kollektion (Skizzen usw.): beim Hauptbild, wie bei einem Zeitstrahl-Eintrag
         if (artist) {
@@ -6470,7 +6512,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         const layoutHero = () => {
           layoutGalleryHero(heroImg, label, null);
           if (!heroImg.offsetWidth) return;
-          edges.style.width = `${heroImg.offsetWidth}px`;
+          edges.style.width = '100%';
           const cs = getComputedStyle(label);
           fitStretchedTitle(strong, label.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), heroImg.offsetHeight);
         };
@@ -6708,10 +6750,10 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const inkWidth = advance - inkStart - inkEnd;
     if (!(inkWidth > 0)) return;
     const MIN = 20;
-    let s = 2.6; // wie der grosse Name (--name-stretch)
+    let s = 3.0; // staerker gezogen als der grosse Name (2.6): sichtbar "overstretched"
     let size = 100 * width / (inkWidth * s);
     if (size < MIN) { s = Math.max(1, 100 * width / (inkWidth * MIN)); size = 100 * width / (inkWidth * s); }
-    if (imgHeight) size = Math.min(size, imgHeight * 0.45); // kurze Namen nicht riesig
+    if (imgHeight) size = Math.min(size, imgHeight * 0.3); // kurze Namen nicht riesig
     const k = size / 100;
     const ctx = (fitStretchedTitle._ctx ||= document.createElement('canvas').getContext('2d'));
     ctx.font = '100px Anton, Impact, "Arial Narrow", sans-serif';
