@@ -8,14 +8,18 @@
 //
 // type "collection" (Galerie):
 //   { title: "Fenster in Sommerbrise", subtitle: "Sommer 2026", description,
-//     images: [{ sha, receipt, caption }] }                             (erstes Bild = Hauptbild, hoechstens 31)
+//     images: [{ sha, receipt, caption } | { path, caption }],          (erstes Bild = Hauptbild, hoechstens 31)
+//                                     path = ein schon hochgeladenes eigenes Bild (Zeitstrahl, Werk, Kollektion, B-Roll):
+//                                     wird in die Kollektion kopiert, ohne neues Hochladen; das Original bleibt
+//     broll: [{ sha, receipt, title }], brollTitle, brollText }        (B-Roll wie beim Zeitstrahl, hoechstens 12)
 //   -> collection/<kuenstler>/collection<N>/main.jpg, 1.jpg, 2.jpg ... + info.txt   (N = naechste freie Nummer)
+//      B-Roll im Unterordner broll/ (b1_....jpg + info.txt), damit sie nicht zu den Bildern der Kollektion zaehlt
 //
 // Danach aktualisiert die GitHub Action
 // timeline.json bzw. uploads.json (ca. 1-2 Minuten).
 const {
   send, currentArtist, sameOrigin, overLimit, checkReceipt, cleanTitle, cleanText, cleanLine, fileDate, pathExists,
-  listDir, commitFiles, agreementOk
+  listDir, commitFiles, agreementOk, repoTree
 } = require('./_upload');
 const { readBody } = require('./_redis');
 
@@ -23,6 +27,26 @@ function fail(status, error) {
   const e = new Error(error);
   e.status = status;
   return e;
+}
+
+// B-Roll: Bilder b1_<titel>.jpg, b2_... und info.txt (Ueberschrift, Beschreibung) im Ordner dir
+function brollFiles(body, artist, dir, description) {
+  const broll = Array.isArray(body.broll) ? body.broll : [];
+  if (broll.length > 12) throw fail(400, 'Höchstens 12 B-Roll-Bilder');
+  for (const b of broll) {
+    if (!b || !checkReceipt(b.sha, artist, b.receipt)) throw fail(400, 'Ein B-Roll-Bild fehlt - bitte nochmal hochladen');
+    if (b.title && !cleanTitle(b.title)) throw fail(400, `B-Roll-Titel "${String(b.title).slice(0, 40)}" enthält nicht erlaubte Zeichen`);
+  }
+  const files = broll.map((b, i) => ({ path: `${dir}/b${i + 1}_${cleanTitle(b.title) || `Bild ${i + 1}`}.jpg`, sha: b.sha }));
+  if (broll.length) {
+    const heading = cleanText(body.brollTitle, 80).replace(/\n+/g, ' ');
+    const text = cleanText(description, 3000);
+    const lines = [];
+    if (heading) lines.push(`title: ${heading}`, '');
+    if (text) lines.push(`desc: ${text}`);
+    if (lines.length) files.push({ path: `${dir}/info.txt`, content: `${lines.join('\n').trim()}\n` });
+  }
+  return { files, count: broll.length };
 }
 
 // ---------- Zeitstrahl ----------
@@ -35,33 +59,29 @@ async function timelineEntry(body, artist) {
   const main = body.main || {};
   if (!checkReceipt(main.sha, artist, main.receipt)) throw fail(400, 'Hauptbild fehlt - bitte nochmal hochladen');
 
-  const broll = Array.isArray(body.broll) ? body.broll : [];
-  if (broll.length > 12) throw fail(400, 'Höchstens 12 B-Roll-Bilder');
-  for (const b of broll) {
-    if (!b || !checkReceipt(b.sha, artist, b.receipt)) throw fail(400, 'Ein B-Roll-Bild fehlt - bitte nochmal hochladen');
-    if (b.title && !cleanTitle(b.title)) throw fail(400, `B-Roll-Titel "${String(b.title).slice(0, 40)}" enthält nicht erlaubte Zeichen`);
-  }
-
   const name = `${date}_${title}_${artist}`;
   const base = `timeline/${name}`;
-  const files = [{ path: `${base}.jpg`, sha: main.sha }];
-  broll.forEach((b, i) => {
-    const caption = cleanTitle(b.title) || `Bild ${i + 1}`;
-    files.push({ path: `${base}/b${i + 1}_${caption}.jpg`, sha: b.sha });
-  });
-  if (broll.length) {
-    const heading = cleanText(body.brollTitle, 80).replace(/\n+/g, ' ');
-    const description = cleanText(body.description, 3000);
-    const lines = [];
-    if (heading) lines.push(`title: ${heading}`, '');
-    if (description) lines.push(`desc: ${description}`);
-    if (lines.length) files.push({ path: `${base}/info.txt`, content: `${lines.join('\n').trim()}\n` });
-  }
+  const broll = brollFiles(body, artist, base, body.description);
+  const files = [{ path: `${base}.jpg`, sha: main.sha }, ...broll.files];
 
   if (await pathExists(`${base}.jpg`) || await pathExists(base)) throw fail(409, 'Es gibt schon einen Eintrag mit diesem Datum und Titel');
   const [d, m, y] = [date.slice(0, 2), date.slice(2, 4), date.slice(4)];
-  const message = `Upload: ${title} (${d}.${m}.${y}), Kuenstler ${artist}${broll.length ? `, ${broll.length} B-Roll` : ''}`;
+  const message = `Upload: ${title} (${d}.${m}.${y}), Kuenstler ${artist}${broll.count ? `, ${broll.count} B-Roll` : ''}`;
   return { files, message, path: `${base}.jpg` };
+}
+
+// Eigene, schon hochgeladene Bilder, die in eine neue Kollektion kopiert werden duerfen
+function ownImagePath(path, artist) {
+  const a = String(artist).replace(/[^0-9]/g, '');
+  const ext = '(?:jpe?g|png|webp)';
+  return [
+    new RegExp(`^collection/${a}/collection\\d+/(?:main|\\d+)\\.${ext}$`, 'i'),
+    new RegExp(`^collection/${a}/collection\\d+/broll/b\\d+[_-][^/]+\\.${ext}$`, 'i'),
+    new RegExp(`^timeline/[^/]+_${a}\\.${ext}$`, 'i'),
+    new RegExp(`^timeline/[^/]+_${a}/(?:main|\\d+)\\.${ext}$`, 'i'),
+    new RegExp(`^timeline/[^/]+_${a}/b\\d+[_-][^/]+\\.${ext}$`, 'i'),
+    new RegExp(`^profiles/${a}-(?:v-|b-)?[0-9a-f]{8}\\.jpg$`, 'i')
+  ].some((re) => re.test(path)) && !path.includes('..');
 }
 
 // ---------- Galerie ----------
@@ -75,9 +95,26 @@ async function collectionEntry(body, artist) {
   const images = Array.isArray(body.images) ? body.images : [];
   if (!images.length) throw fail(400, 'Mindestens ein Bild (das Hauptbild)');
   if (images.length > 31) throw fail(400, 'Höchstens 31 Bilder pro Kollektion');
-  for (const im of images) {
-    if (!im || !checkReceipt(im.sha, artist, im.receipt)) throw fail(400, 'Ein Bild fehlt - bitte nochmal hochladen');
+  // schon hochgeladene Bilder: der Inhalt (Git-Blob) wird wiederverwendet
+  const reused = images.filter((im) => im && typeof im.path === 'string');
+  const blobs = new Map();
+  if (reused.length) {
+    const tree = await repoTree();
+    tree.forEach((e) => blobs.set(e.path, e.sha));
   }
+  for (const im of images) {
+    if (im && typeof im.path === 'string') {
+      const path = im.path.replace(/^\/+/, '');
+      if (!ownImagePath(path, artist)) throw fail(400, 'Dieses Bild gehört nicht zu deinen Uploads');
+      if (!blobs.has(path)) throw fail(400, 'Ein Bild gibt es nicht (mehr) - bitte neu laden');
+      im.blob = blobs.get(path);
+      im.ext = (path.match(/\.(jpe?g|png|webp)$/i) || [, 'jpg'])[1].toLowerCase();
+    } else if (!im || !checkReceipt(im.sha, artist, im.receipt)) {
+      throw fail(400, 'Ein Bild fehlt - bitte nochmal hochladen');
+    }
+  }
+  // B-Roll zuerst pruefen (Fehler kommen vor dem Suchen der Nummer)
+  brollFiles(body, artist, 'x', body.brollText);
 
   // naechste freie Nummer: collection1, collection2, ... (die Galerie sucht sie der Reihe nach)
   const existing = await listDir(`collection/${artist}`);
@@ -85,7 +122,9 @@ async function collectionEntry(body, artist) {
   const n = (numbers.length ? Math.max(...numbers) : 0) + 1;
   const base = `collection/${artist}/collection${n}`;
 
-  const files = images.map((im, i) => ({ path: `${base}/${i === 0 ? 'main' : i}.jpg`, sha: im.sha }));
+  const files = images.map((im, i) => (im.blob
+    ? { path: `${base}/${i === 0 ? 'main' : i}.${im.ext}`, sha: im.blob }
+    : { path: `${base}/${i === 0 ? 'main' : i}.jpg`, sha: im.sha }));
   const lines = [`title: ${title}`];
   if (subtitle) lines.push(`subtitle: ${subtitle}`);
   if (description) lines.push(`description: ${description}`);
@@ -96,8 +135,10 @@ async function collectionEntry(body, artist) {
     if (caption) lines.push(`${i === 0 ? 'main' : i}: ${caption}`);
   });
   files.push({ path: `${base}/info.txt`, content: `${lines.join('\n').trim()}\n` });
+  const broll = brollFiles(body, artist, `${base}/broll`, body.brollText);
+  files.push(...broll.files);
 
-  const message = `Upload: Kollektion ${title} (collection${n}), Kuenstler ${artist}, ${images.length} Bilder`;
+  const message = `Upload: Kollektion ${title} (collection${n}), Kuenstler ${artist}, ${images.length} Bilder${broll.count ? `, ${broll.count} B-Roll` : ''}`;
   return { files, message, path: base };
 }
 

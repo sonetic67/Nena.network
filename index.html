@@ -4034,6 +4034,28 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     .vflow-tick.is-now { color: var(--accent-red); }
     .vflow-tick.is-now::before { background: var(--accent-red); }
     .vflow-close { padding: 0; border: 0; background: none; }
+    .vflow-broll {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        margin-left: auto;
+        padding: 0.4rem 0;
+        border: 0;
+        background: none;
+        color: var(--accent-red);
+        font: inherit;
+        font-size: 0.62rem;
+        font-weight: 700;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        cursor: pointer;
+    }
+    .vflow-broll[hidden] { display: none; }
+    .vflow-broll svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+    @media (hover: hover) {
+        .vflow-broll:hover svg rect { fill: var(--accent-red); }
+    }
     @media (max-width: 900px) {
         .vflow-head { padding-left: 1.4rem; }
         .vflow-artist { display: none; }
@@ -6202,8 +6224,17 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
           });
           label.appendChild(art);
         }
-        label.appendChild(createLikeButton(wrapper));
+        const likeBtn = createLikeButton(wrapper);
+        label.appendChild(likeBtn);
         heroStack.appendChild(label);
+        // B-Roll der Kollektion (Skizzen usw.): beim Hauptbild, wie bei einem Zeitstrahl-Eintrag
+        if (artist) {
+          brollMapOnce().then((map) => loadBrollSet(map[`collection/${artist}/${folder}`] || [])).then((set) => {
+            if (!set) return;
+            entry.broll = set;
+            label.insertBefore(createBrollBadge(set.images.length, () => openCollectionWithBroll(images)), likeBtn);
+          }).catch(() => {});
+        }
         wrapper.appendChild(hero);
         const knownLikes = likeState[wrapper.dataset.key]; // schon vorab geholt: gleich mit den richtigen Likes einsortieren
         wrapper.dataset.likes = String(knownLikes ? knownLikes.count : 0);
@@ -7827,8 +7858,32 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     return btn;
   }
 
+  // Wie in der Bildansicht selbst: erst erscheint das Bild (mit der B-Roll am Rand),
+  // dann gleitet die Liste genau so heraus wie beim Klick auf das Symbol
+  function openBrollSoon() {
+    const openedIndex = lightboxIndex;
+    setTimeout(() => {
+      if (lightboxOverlay.classList.contains('active') && lightboxIndex === openedIndex) setBrollOpen(true);
+    }, 380);
+  }
+  // Kollektion: Hauptbild mit seiner B-Roll
+  function openCollectionWithBroll(images) {
+    openLightbox(images[0].src, images[0].title, images[0].description, images, 0);
+    openBrollSoon();
+  }
+  // Werk in Arbeit: ein Stand (sonst der neueste) mit der B-Roll des Werks
+  function openWorkBroll(work, src) {
+    const entry = { src: src || work.versions[0].src, title: work.title || t('untitled'), description: work.text || '', broll: work.broll };
+    openLightbox(entry.src, entry.title, entry.description, [entry], 0);
+    openBrollSoon();
+  }
+
   // Oeffnet ein Timeline-Bild in der Bildansicht und klappt gleich die B-Roll-Liste auf
   function openTimelineItemWithBroll(item, pool) {
+    if (item.isWork) {
+      openWorkBroll(item.work);
+      return;
+    }
     if (item.isCollection) {
       openLightbox(item.images[0].src, item.images[0].title, item.images[0].description, item.images, 0);
     } else {
@@ -7839,12 +7894,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       openLightbox(list[idx].src, list[idx].title, list[idx].description, list, idx);
       if (!pool) followTimelineOnClose(singles);
     }
-    // Wie in der Bildansicht selbst: erst erscheint das Bild (mit der B-Roll am Rand),
-    // dann gleitet die Liste genau so heraus wie beim Klick auf das Symbol
-    const openedIndex = lightboxIndex;
-    setTimeout(() => {
-      if (lightboxOverlay.classList.contains('active') && lightboxIndex === openedIndex) setBrollOpen(true);
-    }, 380);
+    openBrollSoon();
   }
 
   // Zentraler Klick-Handler für das aktive Timeline-Bild
@@ -8197,7 +8247,13 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
 
   let timelineAllItems = [];
 
-  // timeline/broll.json: { "28102026_wanderweg im herbstwald_1.jpg": ["28102026_wanderweg im herbstwald_1/b1_28102026_skizze.jpg", ...] }
+  // timeline/broll.json: { "28102026_wanderweg im herbstwald_1.jpg": ["28102026_wanderweg im herbstwald_1/b1_28102026_skizze.jpg", ...],
+  //                        "collection/1/collection3": ["collection/1/collection3/broll/b1_skizze.jpg", ...] }
+  let brollMapPromise = null;
+  function brollMapOnce() {
+    if (!brollMapPromise) brollMapPromise = loadBrollMap();
+    return brollMapPromise;
+  }
   async function loadBrollMap() {
     try {
       const res = await fetch('/timeline/broll.json', { cache: 'no-cache' });
@@ -8217,10 +8273,13 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     return paths.slice().sort((a, b) => num(a) - num(b)).map((p) => {
       const file = String(p).split('/').pop().replace(/^b\d+[_-]?/i, '');
       const meta = parseFilenameToMetadata(file);
+      const clean = String(p).replace(/^\.?\/+/, '');
+      const rel = clean.replace(/^timeline\//, '');
       return {
         num: num(p),
-        path: String(p).replace(/^\.?\/+/, '').replace(/^timeline\//, ''),
-        src: '/timeline/' + String(p).replace(/^\.?\/+/, '').replace(/^timeline\//, ''),
+        path: rel,
+        // B-Roll einer Kollektion liegt unter /collection/..., die vom Zeitstrahl unter /timeline/...
+        src: /^collection\//.test(clean) ? `/${clean}` : `/timeline/${rel}`,
         title: meta.title || meta.location || meta.dateText || 'B-Roll',
         description: [meta.location && meta.title ? meta.location : '', meta.dateText].filter(Boolean).join(' · ')
       };
@@ -8238,9 +8297,9 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const set = { title: '', images, blocks: [] };
     const texts = []; // { after, text }
 
-    const folder = images[0].path.slice(0, images[0].path.lastIndexOf('/'));
+    const folder = images[0].src.slice(0, images[0].src.lastIndexOf('/'));
     try {
-      const res = await fetch(`/timeline/${folder}/info.txt`);
+      const res = await fetch(`${folder}/info.txt`);
       const type = res.headers.get('content-type') || '';
       if (res.ok && !type.includes('text/html')) {
         let last = 0;
@@ -8303,7 +8362,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       if (!response.ok) return;
       const candidateFiles = await response.json();
       await artistsReady;
-      const brollMap = await loadBrollMap();
+      const brollMap = await brollMapOnce();
 
       // B-Roll-Dateien ("ORDNER/b1_....jpg") sind nie eigene Timeline-Eintraege. Steht so eine Datei
       // in timeline.json (z.B. vom alten Workflow) und fehlt broll.json, wird sie hier dem Bild
@@ -8918,9 +8977,25 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       if (!versions.length) return null;
       return {
         id: String(w.id), title: typeof w.title === 'string' ? w.title : '', text: typeof w.text === 'string' ? w.text : '', versions,
-        collection: /^collection\d+$/.test(String(w.collection || '')) ? String(w.collection) : ''
+        collection: /^collection\d+$/.test(String(w.collection || '')) ? String(w.collection) : '',
+        broll: workBrollSet(w)
       };
     }).filter(Boolean);
+  }
+
+  // B-Roll eines Werks (Skizzen usw.) als Liste fuer die Bildansicht: Ueberschrift, Text, dann die Bilder
+  function workBrollSet(w) {
+    const list = (Array.isArray(w.broll) ? w.broll : [])
+      .filter((b) => b && typeof b.src === 'string' && /^\/profiles\/\d+-b-[0-9a-f]{8}\.jpg$/.test(b.src));
+    if (!list.length) return null;
+    const images = list.map((b, i) => ({
+      num: i + 1, path: b.src.slice(1), src: b.src, description: '',
+      title: (typeof b.title === 'string' && b.title.trim()) || `${LANG === 'en' ? 'Image' : 'Bild'} ${i + 1}`
+    }));
+    const blocks = [];
+    if (typeof w.brollText === 'string' && w.brollText.trim()) blocks.push({ type: 'text', text: w.brollText.trim() });
+    images.forEach((img) => blocks.push({ type: 'img', ...img }));
+    return { title: typeof w.brollTitle === 'string' ? w.brollTitle.trim() : '', images, blocks };
   }
 
   // Werke in Arbeit, die einer Collection zugeordnet sind (werden ans Ende der Collection gesetzt)
@@ -8970,7 +9045,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         items.push({
           src: newest.src, title: work.title || t('untitled'), location: '', artistCode: codes[i],
           dateText: formatIsoDay(newest.date), dateObj: new Date(y, m - 1, d), order: 0,
-          description: work.text || '', isWork: true, work
+          description: work.text || '', isWork: true, work, broll: work.broll
         });
         if (work.collection) {
           // steht auch in einer Collection (am Ende, wie ein weiteres Bild)
@@ -9001,7 +9076,9 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
     el.innerHTML = '<div class="vflow-head"><span class="vflow-kicker"></span><span class="vflow-title"></span>'
-      + '<span class="vflow-artist"></span></div><div class="vflow-stage"></div>'
+      + '<span class="vflow-artist"></span><button type="button" class="vflow-broll" hidden>'
+      + '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="14" height="14"></rect><polyline points="3,7 3,21 17,21"></polyline></svg>'
+      + '<span class="vflow-broll-label"></span></button></div><div class="vflow-stage"></div>'
       + '<div class="vflow-fader"><div class="vflow-now"><span class="vflow-date"></span><span class="vflow-tag"></span>'
       + '<span class="vflow-count"></span></div><div class="vflow-rail"><input type="range" class="vflow-range" min="0" max="1" step="0.001" value="0">'
       + '<div class="vflow-ticks"></div></div></div>'
@@ -9012,6 +9089,11 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     // loslassen: auf den naechsten Stand einrasten (Zwischenstellungen gehen beim Schieben)
     range.addEventListener('change', () => versionFlowGo(Math.round(Number(range.value))));
     el.querySelector('.vflow-close').addEventListener('click', closeVersionFlow);
+    // B-Roll des Werks: oeffnet die Bildansicht darueber (mit dem gerade gezeigten Stand), schliessen fuehrt hierher zurueck
+    el.querySelector('.vflow-broll').addEventListener('click', () => {
+      if (!vf || !vf.work.broll) return;
+      openWorkBroll(vf.work, vf.versions[Math.round(vf.value)].src);
+    });
     // auf dem Bild wischen = am Fader schieben
     const stage = el.querySelector('.vflow-stage');
     let drag = null;
@@ -9040,6 +9122,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     el.addEventListener('click', (e) => { if (e.target === el) closeVersionFlow(); });
     document.addEventListener('keydown', (e) => {
       if (!el.classList.contains('active')) return;
+      if (lightboxOverlay.classList.contains('active')) return; // B-Roll darueber offen: die Bildansicht ist dran
       if (e.key === 'Escape') { e.stopPropagation(); closeVersionFlow(); }
       if (e.key === 'ArrowRight') { e.preventDefault(); versionFlowGo(Math.round(vf.value) + 1); }
       if (e.key === 'ArrowLeft') { e.preventDefault(); versionFlowGo(Math.round(vf.value) - 1); }
@@ -9092,6 +9175,10 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     el.querySelector('.vflow-title').textContent = wip.title || t('untitled');
     el.querySelector('.vflow-artist').textContent = artist ? artistName(artist) : '';
     el.querySelector('.vflow-close').setAttribute('aria-label', t('close'));
+    const brollBtn = el.querySelector('.vflow-broll');
+    brollBtn.hidden = !wip.broll;
+    brollBtn.title = t('broll');
+    brollBtn.querySelector('.vflow-broll-label').textContent = wip.broll ? `B-Roll · ${wip.broll.images.length}` : '';
     const stage = el.querySelector('.vflow-stage');
     stage.innerHTML = '';
     const imgs = versions.map((v) => {
@@ -9124,7 +9211,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       tk.addEventListener('click', () => versionFlowGo(i));
       ticks.appendChild(tk);
     });
-    vf = { versions, imgs, value: 0, raf: 0 };
+    vf = { versions, imgs, value: 0, raf: 0, work: wip };
     versionFlowPaint(Math.max(0, n - 1 - (start || 0)));
     el.classList.add('active');
     document.documentElement.classList.add('vflow-open');
