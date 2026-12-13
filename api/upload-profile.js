@@ -6,7 +6,8 @@
 //          spotlight: (weglassen = bleibt wie es ist) | null (entfernen) | { path, days: 3 | 7 | 14 } (neu anpinnen;
 //                     path "wip" = das Werk mit Versionen),
 //          wip: (weglassen = bleibt) | null (loeschen) | { title, text, versions: [{ src, date } | { sha, receipt, date }] },
-//          site: { dailyPick: true | false } (nur Admin: Zufallsbild auf der Startseite an/aus) }
+//          site: { dailyPick: true | false } (nur Admin: Zufallsbild auf der Startseite an/aus),
+//          partial: true (aus dem Hochladen-Menue: nur spotlight/wip aendern; Text, Profilbild, Reihenfolge bleiben) }
 //        -> speichert profiles/<kuenstler>.json (+ neues Profilbild profiles/<kuenstler>-<id>.jpg,
 //           Versionen profiles/<kuenstler>-v-<id>.jpg, settings.json)
 //
@@ -127,12 +128,13 @@ module.exports = async function handler(req, res) {
     if (await overLimit(`upl:entry:${artist}`, 20, 3600)) return send(res, 429, { error: 'Zu viele Änderungen in einer Stunde' });
 
     const body = readBody(req);
-    const text = cleanText(body.text, 2000);
+    const partial = body.partial === true; // nur Spotlight / Werk in Arbeit (Hochladen-Menue)
+    const text = partial ? profile.text : cleanText(body.text, 2000);
     const files = [];
 
-    // Profilbild: eines der eigenen Bilder, ein neu hochgeladenes oder keines
-    let picture = '';
-    const pic = body.picture;
+    // Profilbild: eines der eigenen Bilder, ein neu hochgeladenes oder keines (partial: bleibt)
+    let picture = partial ? profile.picture : '';
+    const pic = partial ? null : body.picture;
     if (pic && typeof pic.path === 'string') {
       const path = pic.path.replace(/^\/+/, '');
       if (!images.some((i) => i.path === path)) return send(res, 400, { error: 'Dieses Bild gehört nicht zu deinen Uploads' });
@@ -148,7 +150,8 @@ module.exports = async function handler(req, res) {
     if (/^profiles\/\d+-[0-9a-f]{8}\.jpg$/i.test(old) && `/${old}` !== picture && paths.includes(old)) files.push({ path: old, remove: true });
 
     // Reihenfolge "Empfohlen": nur eigene Kollektionen, jede einmal, fehlende hinten anhaengen
-    const wanted = Array.isArray(body.order) ? body.order.filter((c) => typeof c === 'string' && collections.includes(c)) : [];
+    const orderIn = partial ? profile.order : body.order;
+    const wanted = Array.isArray(orderIn) ? orderIn.filter((c) => typeof c === 'string' && collections.includes(c)) : [];
     const order = Array.from(new Set(wanted.concat(collections)));
 
     // Spotlight: weglassen = bleibt (die Laufzeit laeuft weiter), null = weg, { path, days } = neu anpinnen
