@@ -3568,6 +3568,310 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         #eventWrapper > .hero-item .image-wrapper img { width: auto; height: auto; max-width: 100%; max-height: 70vh; }
     }
 
+    /* ===== HANDY: BILDER RANDLOS UEBER DIE GANZE BREITE, HAARLINIEN DAZWISCHEN =====
+       calc(50% - 50vw) schiebt ein Element links und rechts bis an den Bildschirmrand (die Seite ist mittig). */
+    @media (max-width: 900px) {
+        /* Zweispaltige Raster (Galerie, Kuenstlerseite): kein Abstand, waagrechte Haarlinien zwischen den Bildern,
+           senkrechte Haarlinie in der Mitte */
+        #dynamicGallery .grid-right,
+        #artistMain .grid-right {
+            margin-left: calc(50% - 50vw);
+            margin-right: calc(50% - 50vw);
+        }
+        #dynamicGallery .gr-row,
+        #artistMain .gr-row {
+            gap: 0;
+            position: relative;
+        }
+        /* senkrechte Linie in der Mitte (als eigene Linie: die Spalten bleiben unterschiedlich hoch,
+           sonst sortiert das Script alle Bilder in die linke Spalte) */
+        #dynamicGallery .gr-row::before,
+        #artistMain .gr-row::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 50%;
+            width: 1px;
+            background: var(--divider-color);
+            z-index: 1;
+            pointer-events: none;
+        }
+        #dynamicGallery .gr-col > *,
+        #artistMain .gr-col > * { padding-bottom: 0; }
+        #dynamicGallery .gr-col > :not(:last-child),
+        #artistMain .gr-col > :not(:last-child) { border-bottom: 1px solid var(--divider-color); }
+        #dynamicGallery .gr-col > .gallery-desc-tile { padding: 1.1rem 1.4rem; }
+
+        /* Hauptbild einer Collection in der Galerie: randlos */
+        #dynamicGallery .collection-wrapper .hero-stack {
+            align-self: stretch;
+            margin-left: calc(50% - 50vw);
+            margin-right: calc(50% - 50vw);
+            max-width: none;
+        }
+        #dynamicGallery .hero-item .image-wrapper.gallery-hero { width: 100%; max-width: none; }
+        #dynamicGallery .hero-item .image-wrapper.gallery-hero img { width: 100%; max-height: none; }
+        #dynamicGallery .hero-stack .single-line-label { padding-left: 2rem; padding-right: 2rem; box-sizing: border-box; }
+
+        /* Kuenstlerseite: Hauptbilder der Collections randlos */
+        #artistMain .artist-collection:not(.artist-profile-section) .artist-hero-col {
+            margin-left: calc(50% - 50vw);
+            margin-right: calc(50% - 50vw);
+        }
+        #artistMain .artist-hero-stack { display: block; }
+        #artistMain .artist-hero-frame { display: block; width: 100%; }
+        #artistMain .artist-hero-frame img { width: 100%; max-height: none; min-height: 0; }
+        #artistMain .artist-hero-stack .single-line-label { padding-left: 2rem; padding-right: 2rem; box-sizing: border-box; }
+
+        /* Profil: ohne Text randlos ueber die ganze Breite; mit Text schwebt das Bild links und der Text fliesst daneben */
+        #artistMain .artist-profile-section { display: flow-root; }
+        #artistMain .artist-profile-section:not(.has-text) .artist-hero-col {
+            margin-left: calc(50% - 50vw);
+            margin-right: calc(50% - 50vw);
+        }
+        #artistMain .artist-profile-section.has-text .artist-hero-col {
+            float: left;
+            width: 56vw;
+            margin: 0.3rem 1.2rem 0.5rem calc(50% - 50vw);
+        }
+        #artistMain .artist-profile-side > :not(.artist-profile-text) { clear: both; }
+
+        /* Grosser Name unter dem Bild: rot, dann verschwinden die Buchstaben von rechts nach links -
+           im selben Takt, in dem die uebrige Schrift von rot wieder weiss wird (wie der Name in der Galerie) */
+        .artist-hero-frame .artist-big.is-below.play span {
+            animation: heroLetterOut 1ms linear forwards;
+            /* --name-skip: Seite wurde waehrenddessen neu aufgebaut - dort weitermachen, wo der Name war */
+            animation-delay: calc(var(--name-phase) + var(--name-red) + var(--r) * var(--name-step) - var(--name-skip, 0s));
+        }
+
+        /* Collection-Ansicht: Hauptbild randlos, darunter zwei Spalten mit Haarlinien statt Abstand */
+        #eventWrapper > .hero-item {
+            margin-left: calc(50% - 50vw);
+            margin-right: calc(50% - 50vw);
+        }
+        #eventWrapper > .hero-item .image-wrapper { width: 100%; }
+        #eventWrapper > .hero-item .image-wrapper img { width: 100%; max-height: none; }
+        #eventWrapper > .event-grid {
+            gap: 0;
+            margin-left: calc(50% - 50vw);
+            margin-right: calc(50% - 50vw - 1px); /* die Linie rechts aussen faellt aus dem Bild */
+        }
+        #eventWrapper > .event-grid > .gallery-item {
+            border-right: 1px solid var(--divider-color);
+            border-bottom: 1px solid var(--divider-color);
+        }
+        #eventWrapper > .event-grid > .event-desc-block {
+            padding: 0 calc(2rem + 1px) 1.4rem 2rem;
+            border-bottom: 1px solid var(--divider-color);
+        }
+
+        /* Spotlight und Zufallsbild: Bild randlos (body davor: staerker als die Regeln weiter unten) */
+        body .artist-spotlight-frame,
+        body .daily-pick-frame {
+            margin-left: calc(50% - 50vw);
+            margin-right: calc(50% - 50vw);
+        }
+        body .artist-spotlight-frame.artist-hero-frame { display: block; }
+        #artistMain .artist-spotlight { grid-template-columns: 1fr; gap: 1.2rem; }
+        body .artist-spotlight-frame img,
+        body .daily-pick-frame img { width: 100%; max-height: none; }
+        body .daily-pick-frame { min-height: 0; }
+    }
+
+    /* ===== SPOTLIGHT MIT VERSIONEN: neueste gross, aeltere als Leiste zum Durchscrollen ===== */
+    .artist-spotlight .spot-versions {
+        grid-column: 1 / -1;
+        display: flex;
+        gap: 12px;
+        overflow-x: auto;
+        scroll-snap-type: x proximity;
+        padding-bottom: 6px;
+        scrollbar-width: thin;
+    }
+    .spot-version {
+        flex: none;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        text-align: left;
+        cursor: pointer;
+        scroll-snap-align: start;
+    }
+    .spot-version img {
+        display: block;
+        height: 120px;
+        width: auto;
+        min-width: 70px;
+        transition: opacity 0.2s ease;
+    }
+    .spot-version:hover img { opacity: 0.8; }
+    .spot-version-date {
+        color: var(--subtext-color);
+        font-size: 0.6rem;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        transition: color 0.2s ease;
+    }
+    .spot-version:hover .spot-version-date { color: var(--accent-red); }
+    @media (max-width: 900px) {
+        .artist-spotlight .spot-versions {
+            gap: 0;
+            margin-left: calc(50% - 50vw);
+            margin-right: calc(50% - 50vw);
+            padding-bottom: 0;
+        }
+        .spot-version + .spot-version { border-left: 1px solid var(--divider-color); }
+        .spot-version img { height: 150px; }
+        .spot-version-date { padding: 0 0.6rem 0.2rem; }
+    }
+
+    /* ===== VERSIONEN IM VOLLBILD (Cover Flow): Mitte gerade und gross, daneben gedreht ===== */
+    .vflow {
+        position: fixed;
+        inset: 0;
+        z-index: 1600;
+        display: none;
+        flex-direction: column;
+        background: var(--bg-color);
+        color: var(--text-color);
+    }
+    .vflow.active { display: flex; }
+    html.vflow-open,
+    html.vflow-open body { overflow: hidden; }
+    .vflow-head {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 0.9rem;
+        height: 60px;
+        min-width: 0;
+        padding: 0 calc(var(--nav-dot-right) + var(--nav-dot) + 1.5rem) 0 2rem;
+    }
+    .vflow-kicker {
+        flex: none;
+        color: var(--accent-red);
+        font-size: 0.65rem;
+        font-weight: 700;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+    }
+    .vflow-title {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 0.8rem;
+        font-weight: 800;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+    }
+    .vflow-artist {
+        flex: none;
+        color: var(--subtext-color);
+        font-size: 0.65rem;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+    }
+    .vflow-track {
+        --vf-w: min(36vw, 560px);
+        --vf-pull: 16;                  /* so viel (in % der Breite) ruecken die Versionen daneben zur Mitte */
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        align-items: center;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scroll-snap-type: x mandatory;
+        scrollbar-width: none;
+        padding: 0 calc(50vw - var(--vf-w) / 2);
+        perspective: 1100px;
+    }
+    .vflow-track::-webkit-scrollbar { display: none; }
+    .vflow-slide {
+        flex: none;
+        width: var(--vf-w);
+        margin: 0;
+        position: relative;
+        display: flex;
+        justify-content: center;
+        scroll-snap-align: center;
+    }
+    .vflow-slide:not(.is-center) { cursor: pointer; }
+    .vflow-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.8rem;
+        will-change: transform, opacity;
+    }
+    .vflow-card img {
+        display: block;
+        max-width: 100%;
+        max-height: calc(100vh - 260px);
+        max-height: calc(100svh - 260px);
+        width: auto;
+        height: auto;
+        /* Spiegelung unter dem Bild wie beim iPod */
+        -webkit-box-reflect: below 3px linear-gradient(transparent 72%, rgba(255, 255, 255, 0.22));
+    }
+    .vflow-card figcaption {
+        display: flex;
+        align-items: baseline;
+        gap: 0.7rem;
+        order: -1; /* Datum ueber dem Bild, darunter bleibt Platz fuer die Spiegelung */
+    }
+    .vflow-date {
+        font-size: 0.65rem;
+        font-weight: 700;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+    }
+    .vflow-tag {
+        color: var(--accent-red);
+        font-size: 0.6rem;
+        font-weight: 700;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+    }
+    .vflow-foot {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 1.6rem;
+        height: 64px;
+    }
+    .vflow-count {
+        min-width: 4.5em;
+        text-align: center;
+        color: var(--subtext-color);
+        font-size: 0.7rem;
+        letter-spacing: 0.2em;
+    }
+    .vflow-step {
+        padding: 0.4rem 0.8rem;
+        border: 0;
+        background: none;
+        color: var(--text-color);
+        font-size: 1.1rem;
+        cursor: pointer;
+        transition: color 0.2s ease, opacity 0.2s ease;
+    }
+    .vflow-step:hover { color: var(--accent-red); }
+    .vflow-step:disabled { opacity: 0.2; cursor: default; }
+    .vflow-close { padding: 0; border: 0; background: none; }
+    @media (max-width: 900px) {
+        .vflow-track { --vf-w: 74vw; --vf-pull: 34; }
+        .vflow-head { padding-left: 1.4rem; }
+        .vflow-artist { display: none; }
+    }
+
     /* ===== ZUFALLSBILD (Startseite) & SPOTLIGHT (Kuenstlerseite) =====
        Gemeinsame Texte: rote Kennzeile, Datum, Titel, Kuenstler/Herkunft, Beschreibung, "Ansehen" */
     .pick-kicker {
@@ -4019,7 +4323,9 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
             pickKicker: 'Zufallsbild', pickOpen: 'Ansehen →', pickMore: 'Zur Galerie ↓', pickTimeline: 'Zeitstrahl',
             pickCollection: 'Kollektion', spotlight: 'Spotlight',
             openCollection: 'Kollektion öffnen', collOne: 'Kollektion', collMany: 'Kollektionen',
-            inTimeline: 'im Zeitstrahl', toProfile: 'Zum Profil'
+            inTimeline: 'im Zeitstrahl', toProfile: 'Zum Profil',
+            inProgress: 'In Arbeit', versionsN: 'Versionen', oneVersion: '1 Version', allVersions: 'Alle Versionen →',
+            newest: 'Neueste', untitled: 'Ohne Titel', close: 'Schliessen'
         },
         en: {
             pageTitle: 'NENA NETWORK – Gallery & Timeline',
@@ -4036,7 +4342,9 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
             pickKicker: 'Random pick', pickOpen: 'View →', pickMore: 'To the gallery ↓', pickTimeline: 'Timeline',
             pickCollection: 'Collection', spotlight: 'Spotlight',
             openCollection: 'Open collection', collOne: 'collection', collMany: 'collections',
-            inTimeline: 'in the timeline', toProfile: 'View profile'
+            inTimeline: 'in the timeline', toProfile: 'View profile',
+            inProgress: 'In progress', versionsN: 'versions', oneVersion: '1 version', allVersions: 'All versions →',
+            newest: 'Newest', untitled: 'Untitled', close: 'Close'
         }
     };
     const t = (key) => (TEXTS[LANG] && TEXTS[LANG][key]) || TEXTS.de[key] || key;
@@ -4070,7 +4378,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     (function markTranslatable() {
         const GERMAN = '.single-line-label strong, .label-subtitle, .gallery-desc-inner, .broll-title, .broll-text, '
             + '.broll-item figcaption, .event-desc-title, .event-desc-text, .tl-title, .artist-tl-title, .artist-profile-text, .artist-coll-head, .artist-coll-text, '
-            + '.pick-title, .pick-desc, .pick-place, .event-big-title, .event-artist-text';
+            + '.pick-title, .pick-desc, .pick-place, .event-big-title, .event-artist-text, .vflow-title';
         const NO_TRANSLATE = '.hero-artist-big, .label-artist, .tl-artist, .artist-name-plain, .like-count, .pick-artist, .event-artist-name';
         const mark = (root) => {
             if (root.nodeType !== 1) return;
@@ -4112,7 +4420,12 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
             gallery: () => Array.from(document.querySelectorAll('#dynamicGallery .collection-wrapper.hero-ready, #dailyPick.is-ready')).some(inView),
             timeline: () => !!document.querySelector('#timelineStack .timeline-row'),
             artists: () => !!document.querySelector('#artistsList a'),
-            artist: () => !!document.querySelector('#artistMain .artist-collection, #artistMain .artist-name-plain'),
+            artist: () => {
+                if (!document.querySelector('#artistMain .artist-collection, #artistMain .artist-name-plain, #artistMain .artist-spotlight')) return false;
+                // Handy: erst, wenn der grosse Name unter dem Bild steht - er verschwindet im selben Takt
+                const big = document.querySelector('#artistMain .artist-big');
+                return !big || !window.matchMedia('(max-width: 900px)').matches || big.classList.contains('is-below');
+            },
             info: () => true
         };
         let pending = null;
@@ -4194,9 +4507,10 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
             wrap(document.querySelector('.title-text'));
             if (TARGETS[view]) document.querySelectorAll(TARGETS[view]).forEach(wrap);
             document.body.classList.remove('txi-wait');
+            document.dispatchEvent(new CustomEvent('nena:textintro', { detail: view }));
         }
 
-        return { begin, check, fire };
+        return { begin, check, fire, isPending: (view) => pending === view };
     })();
 
     /* --- BILDER EINBLENDEN: jedes Bild bekommt nach dem Laden die Klasse "is-loaded" --- */
@@ -6017,11 +6331,24 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         const ascent = (m.fontBoundingBoxAscent || 0) * k;
         const halfLeading = (lineBox - (ascent + descent)) / 2;
         const baseBottom = -(descent + halfLeading) - sink * size;
-        if (big.dataset.place === 'above') {
+        const below = big.dataset.mobile === 'below' && !desktopGridQuery.matches;
+        big.classList.toggle('is-below', below);
+        big.style.top = '';
+        if (below) {
+          // Handy: Name UNTER dem Bild, die Oberkante der Buchstaben genau an der Unterkante des Bildes
+          const inkAscent = (m.actualBoundingBoxAscent || 72) * k;
+          const topGap = halfLeading + ascent - inkAscent; // Leerraum ueber den Buchstaben in der Zeile
+          big.style.bottom = 'auto';
+          big.style.top = `calc(100% - ${topGap}px)`;
+          big.parentElement.style.marginTop = '0px';
+          big.parentElement.style.marginBottom = Math.ceil(inkAscent) + 'px';
+          belowNameReady(big);
+        } else if (big.dataset.place === 'above') {
           // Kuenstler-Seite: Name steht UEBER dem Bild, die Buchstaben sitzen genau auf der Oberkante
           big.style.bottom = `calc(100% + ${baseBottom}px)`;
           const inkAscent = (m.actualBoundingBoxAscent || 72) * k;
           big.parentElement.style.marginTop = Math.ceil(inkAscent) + 'px';
+          big.parentElement.style.marginBottom = '';
         } else {
           big.style.bottom = baseBottom + 'px'; // unten ueber den Rand hinaus
         }
@@ -6735,14 +7062,17 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const big = document.createElement('div');
     big.className = 'hero-artist-big artist-big';
     big.dataset.place = 'above';
+    big.dataset.mobile = 'below'; // Handy: unter dem Bild, von rot nach durchsichtig
     big.setAttribute('aria-hidden', 'true');
     const letters = Array.from(artistName(code));
     big.style.setProperty('--n', Math.max(1, letters.length));
-    letters.forEach((ch) => {
+    letters.forEach((ch, i) => {
       const span = document.createElement('span');
       span.textContent = ch === ' ' ? '\u00a0' : ch;
+      span.style.setProperty('--r', letters.length - 1 - i); // von rechts: letzter Buchstabe verschwindet zuerst
       big.appendChild(span);
     });
+    big.dataset.artist = code;
     return big;
   }
 
@@ -6816,12 +7146,19 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
           const p = raw && typeof raw === 'object' ? raw : {};
           const sp = p.spotlight && typeof p.spotlight === 'object' ? p.spotlight : null;
           const until = sp ? Date.parse(sp.until) : NaN;
+          // Werk mit Versionen (neueste zuerst, so wie gespeichert)
+          const w = p.wip && typeof p.wip === 'object' && Array.isArray(p.wip.versions) ? p.wip : null;
+          const versions = w ? w.versions
+            .filter((v) => v && typeof v.src === 'string' && /^\/profiles\/\d+-v-[0-9a-f]{8}\.jpg$/.test(v.src) && /^\d{4}-\d{2}-\d{2}$/.test(v.date))
+            .map((v) => ({ src: v.src, date: v.date }))
+            .sort((a, b) => b.date.localeCompare(a.date)) : [];
           artistProfiles.set(code, {
             loaded: true,
             text: typeof p.text === 'string' ? p.text.trim() : '',
             picture: typeof p.picture === 'string' && /^\/(collection|timeline|profiles)\//.test(p.picture) ? p.picture : '',
             order: Array.isArray(p.order) ? p.order.map(String) : [],
-            spotlight: sp && typeof sp.path === 'string' && /^\/(collection|timeline)\//.test(sp.path) && until > Date.now()
+            wip: versions.length ? { title: typeof w.title === 'string' ? w.title : '', text: typeof w.text === 'string' ? w.text : '', versions } : null,
+            spotlight: sp && typeof sp.path === 'string' && (sp.path === 'wip' || /^\/(collection|timeline)\//.test(sp.path)) && until > Date.now()
               ? { path: sp.path, until } : null
           });
           scheduleArtistRender();
@@ -6862,7 +7199,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       wrappers = found.slice().sort((a, b) => pos(a) - pos(b));
     } else wrappers = recommendedOrder(found);
     // Spotlight erst zeigen, wenn das Werk geladen ist (Collection bzw. Zeitstrahl); dann baut die Seite neu auf
-    const spot = prof && prof.spotlight ? resolveSpotlight(code, prof.spotlight) : null;
+    const spot = prof && prof.spotlight ? resolveSpotlight(code, prof.spotlight, prof.wip) : null;
     const renderKey = code + '|' + artistSort + '|' + (prof && prof.loaded ? 'p' : '-') + '|' + wrappers.map((w) => w.dataset.key).join(',')
       + '|' + (spot ? spot.src : '-');
     // links erst aufbauen, wenn das Profil da ist (sonst springt alles nach unten, sobald es kommt)
@@ -6896,6 +7233,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       if (prof && prof.picture) {
         const section = document.createElement('section');
         section.className = 'artist-collection artist-profile-section';
+        section.classList.toggle('has-text', !!prof.text); // Handy: Bild schwebt links, Text fliesst daneben
         const heroCol = document.createElement('div');
         heroCol.className = 'artist-hero-col';
         const stack = document.createElement('div');
@@ -8029,6 +8367,13 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   // Texte zu einem Bild: { title, date, place, artist, origin, description }
   // p.whole = die ganze Collection ist gemeint (Spotlight), nicht ein einzelnes Bild daraus
   function poolDetails(p, info) {
+    if (p.kind === 'versions') {
+      const n = p.wip.versions.length;
+      return {
+        title: p.wip.title || t('untitled'), date: formatIsoDay(p.wip.versions[0].date), place: '', artist: p.artist,
+        origin: n === 1 ? t('oneVersion') : `${n} ${t('versionsN')}`, description: p.wip.text || ''
+      };
+    }
     if (p.kind === 'timeline') {
       const it = p.item;
       return {
@@ -8060,6 +8405,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   // Klick aufs Bild: Zeitstrahl-Eintrag wie im Zeitstrahl (Bild im Vollbild bzw. Ordner-Ansicht),
   // Collection: die ganze Collection als Ansicht, darueber das gewaehlte Bild im Vollbild
   async function openPoolItem(p) {
+    if (p.kind === 'versions') { openVersionFlow(p.wip, p.artist, 0); return; }
     if (p.kind === 'timeline') {
       const it = p.item;
       if (it.isCollection) { openEventOverlay(it); return; }
@@ -8162,6 +8508,9 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     if (!dailyPickWanted()) return;
     const view = document.getElementById('galleryView');
     if (!view.classList.contains('active-view')) { dailyPickDeferred = true; return; } // kein Bild laden, das keiner sieht
+    // Admin kann das Zufallsbild im Upload-Bereich ausschalten (settings.json)
+    const settings = await fetchJson('/settings.json', { cache: 'no-cache' });
+    if (settings && settings.dailyPick === false) return;
     const section = document.createElement('section');
     section.className = 'daily-pick';
     section.id = 'dailyPick';
@@ -8203,8 +8552,12 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
 
   // ----- Kuenstlerseite: Spotlight (angepinntes Werk, laeuft nach 3/7/14 Tagen ab) -----
   // Ist das angepinnte Werk schon geladen? Sonst null (die Seite baut neu auf, sobald es da ist)
-  function resolveSpotlight(code, s) {
+  function resolveSpotlight(code, s, wip) {
     if (!s || s.until <= Date.now()) return null;
+    if (s.path === 'wip') {
+      if (!wip || !wip.versions.length) return null;
+      return { kind: 'versions', artist: code, src: wip.versions[0].src, wip };
+    }
     const m = s.path.match(/^\/collection\/([^/]+)\/([^/]+)\//);
     if (m) {
       if (m[1] !== code) return null;
@@ -8244,10 +8597,191 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     img.addEventListener('click', () => openPoolItem(spot));
     const text = document.createElement('div');
     text.className = 'artist-spotlight-text';
-    text.appendChild(buildPickText({ ...d, artist: '' }, t('spotlight'))); // der Name steht schon gross auf der Seite
-    text.appendChild(pickLink('pick-open', t('pickOpen'), () => openPoolItem(spot)));
+    const versions = spot.kind === 'versions' ? spot.wip.versions : null;
+    const kicker = versions ? `${t('spotlight')} · ${t('inProgress')}` : t('spotlight');
+    text.appendChild(buildPickText({ ...d, artist: '' }, kicker)); // der Name steht schon gross auf der Seite
+    text.appendChild(pickLink('pick-open', versions && versions.length > 1 ? t('allVersions') : t('pickOpen'), () => openPoolItem(spot)));
     box.append(frame, text);
+    if (versions && versions.length > 1) {
+      // die aelteren Versionen als Leiste zum Durchscrollen (neueste steht gross daneben)
+      box.classList.add('is-versions');
+      const strip = document.createElement('div');
+      strip.className = 'spot-versions';
+      versions.forEach((v, i) => {
+        if (i === 0) return;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'spot-version';
+        const im = document.createElement('img');
+        im.alt = formatIsoDay(v.date);
+        im.loading = 'lazy';
+        im.decoding = 'async';
+        setSizedSrc(im, v.src, 'thumb');
+        const cap = document.createElement('span');
+        cap.className = 'spot-version-date';
+        cap.textContent = formatIsoDay(v.date);
+        b.append(im, cap);
+        b.addEventListener('click', () => openVersionFlow(spot.wip, spot.artist, i));
+        strip.appendChild(b);
+      });
+      box.appendChild(strip);
+    }
     return box;
+  }
+
+  // ----- Handy: grosser Name unter dem Bild verschwindet, waehrend die Schrift von rot zu weiss wechselt -----
+  const belowNamesPlayed = new Map(); // Kuenstler -> Startzeit: der Name verschwindet nur einmal pro Seitenaufruf
+  function playBelowName(big) {
+    if (!big.classList.contains('is-below') || big.classList.contains('play')) return;
+    const started = belowNamesPlayed.get(big.dataset.artist);
+    if (started === undefined) belowNamesPlayed.set(big.dataset.artist, performance.now());
+    else big.style.setProperty('--name-skip', `${(performance.now() - started) / 1000}s`); // neu aufgebaut: weiter, nicht von vorn
+    void big.offsetWidth;
+    big.classList.add('play');
+  }
+  const belowNameObserver = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (e.isIntersecting && e.intersectionRatio >= 0.5) {
+        belowNameObserver.unobserve(e.target);
+        const big = e.target.querySelector('.artist-big.is-below');
+        if (big) playBelowName(big);
+      }
+    });
+  }, { threshold: [0.5] });
+  // Name steht jetzt unter dem Bild: laeuft die Schrift-Einblendung noch, startet er mit ihr; sonst, sobald das Bild zu sehen ist
+  function belowNameReady(big) {
+    if (belowNamesPlayed.has(big.dataset.artist)) { playBelowName(big); return; }
+    if (TextIntro.isPending('artist')) { TextIntro.check('artist'); return; }
+    belowNameObserver.observe(big.parentElement);
+  }
+  document.addEventListener('nena:textintro', (e) => {
+    if (e.detail !== 'artist') return;
+    document.querySelectorAll('#artistMain .artist-big.is-below').forEach(playBelowName);
+  });
+
+  // "2026-12-12" -> "12. Dezember 2026" / "12 December 2026"
+  function formatIsoDay(iso) {
+    const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return '';
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return d.toLocaleDateString(LANG === 'en' ? 'en-GB' : 'de-CH', { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+
+  // ----- Versionen im Vollbild: neueste zuerst, aeltere nach rechts wischen (Cover Flow wie beim iPod) -----
+  let versionFlowEl = null;
+  function versionFlow() {
+    if (versionFlowEl) return versionFlowEl;
+    const el = document.createElement('div');
+    el.className = 'vflow';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.innerHTML = '<div class="vflow-head"><span class="vflow-kicker"></span><span class="vflow-title"></span>'
+      + '<span class="vflow-artist"></span></div><div class="vflow-track"></div>'
+      + '<div class="vflow-foot"><button type="button" class="vflow-step" data-step="-1" aria-label="←">←</button>'
+      + '<span class="vflow-count"></span><button type="button" class="vflow-step" data-step="1" aria-label="→">→</button></div>'
+      + '<button type="button" class="event-close-btn vflow-close"><span class="red-dot-btn"></span></button>';
+    document.body.appendChild(el);
+    const track = el.querySelector('.vflow-track');
+    let raf = 0;
+    track.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; versionFlowPaint(); }); }, { passive: true });
+    el.querySelector('.vflow-close').addEventListener('click', closeVersionFlow);
+    el.querySelectorAll('.vflow-step').forEach((b) => b.addEventListener('click', () => versionFlowGo(versionFlowIndex() + Number(b.dataset.step))));
+    el.addEventListener('click', (e) => { if (e.target === el || e.target === track) closeVersionFlow(); });
+    document.addEventListener('keydown', (e) => {
+      if (!el.classList.contains('active')) return;
+      if (e.key === 'Escape') { e.stopPropagation(); closeVersionFlow(); }
+      if (e.key === 'ArrowRight') versionFlowGo(versionFlowIndex() + 1);
+      if (e.key === 'ArrowLeft') versionFlowGo(versionFlowIndex() - 1);
+    }, true);
+    window.addEventListener('resize', () => { if (el.classList.contains('active')) versionFlowPaint(); });
+    versionFlowEl = el;
+    return el;
+  }
+
+  function versionFlowSlides() { return Array.from(versionFlow().querySelectorAll('.vflow-slide')); }
+  function versionFlowIndex() {
+    const track = versionFlow().querySelector('.vflow-track');
+    const mid = track.scrollLeft + track.clientWidth / 2;
+    let best = 0;
+    let dist = Infinity;
+    versionFlowSlides().forEach((s, i) => {
+      const d = Math.abs(s.offsetLeft + s.offsetWidth / 2 - mid);
+      if (d < dist) { dist = d; best = i; }
+    });
+    return best;
+  }
+  function versionFlowGo(i, instant) {
+    const slides = versionFlowSlides();
+    const s = slides[Math.max(0, Math.min(slides.length - 1, i))];
+    if (!s) return;
+    const track = versionFlow().querySelector('.vflow-track');
+    track.scrollTo({ left: s.offsetLeft + s.offsetWidth / 2 - track.clientWidth / 2, behavior: instant ? 'auto' : 'smooth' });
+  }
+  // Cover Flow: die Version in der Mitte gerade und gross, die daneben gedreht, kleiner und blasser
+  function versionFlowPaint() {
+    const el = versionFlow();
+    const track = el.querySelector('.vflow-track');
+    const mid = track.scrollLeft + track.clientWidth / 2;
+    const slides = versionFlowSlides();
+    const pull = parseFloat(getComputedStyle(track).getPropertyValue('--vf-pull')) || 0;
+    slides.forEach((s) => {
+      const d = (s.offsetLeft + s.offsetWidth / 2 - mid) / s.offsetWidth; // 0 = Mitte, 1 = eine Version daneben
+      const a = Math.max(-1.6, Math.min(1.6, d));
+      const near = Math.min(1, Math.abs(a));
+      s.firstElementChild.style.transform = `translateX(${-a * pull}%) perspective(1100px) rotateY(${-a * 42}deg) scale(${1 - near * 0.2})`;
+      s.firstElementChild.style.opacity = String(1 - Math.min(1, Math.abs(a) / 1.6) * 0.55);
+      s.style.zIndex = String(100 - Math.round(Math.abs(d) * 10));
+      s.classList.toggle('is-center', Math.abs(d) < 0.5);
+    });
+    const i = versionFlowIndex();
+    el.querySelector('.vflow-count').textContent = `${i + 1} / ${slides.length}`;
+    el.querySelectorAll('.vflow-step')[0].disabled = i === 0;
+    el.querySelectorAll('.vflow-step')[1].disabled = i === slides.length - 1;
+  }
+
+  function openVersionFlow(wip, artist, start) {
+    const el = versionFlow();
+    el.querySelector('.vflow-kicker').textContent = t('inProgress');
+    el.querySelector('.vflow-title').textContent = wip.title || t('untitled');
+    el.querySelector('.vflow-artist').textContent = artist ? artistName(artist) : '';
+    el.querySelector('.vflow-close').setAttribute('aria-label', t('close'));
+    const track = el.querySelector('.vflow-track');
+    track.innerHTML = '';
+    wip.versions.forEach((v, i) => {
+      const slide = document.createElement('figure');
+      slide.className = 'vflow-slide';
+      const inner = document.createElement('div');
+      inner.className = 'vflow-card';
+      const img = document.createElement('img');
+      img.alt = `${wip.title || ''} ${formatIsoDay(v.date)}`.trim();
+      img.decoding = 'async';
+      setSizedSrc(img, v.src, 'hero');
+      const cap = document.createElement('figcaption');
+      const date = document.createElement('span');
+      date.className = 'vflow-date';
+      date.textContent = formatIsoDay(v.date);
+      cap.appendChild(date);
+      if (i === 0 && wip.versions.length > 1) {
+        const tag = document.createElement('span');
+        tag.className = 'vflow-tag';
+        tag.textContent = t('newest');
+        cap.appendChild(tag);
+      }
+      inner.append(img, cap);
+      slide.appendChild(inner);
+      // Version daneben antippen: in die Mitte holen
+      slide.addEventListener('click', (e) => { e.stopPropagation(); if (!slide.classList.contains('is-center')) versionFlowGo(i); });
+      track.appendChild(slide);
+    });
+    el.classList.add('active');
+    document.documentElement.classList.add('vflow-open');
+    requestAnimationFrame(() => { versionFlowGo(start || 0, true); versionFlowPaint(); });
+  }
+
+  function closeVersionFlow() {
+    if (!versionFlowEl) return;
+    versionFlowEl.classList.remove('active');
+    document.documentElement.classList.remove('vflow-open');
   }
 
   // Initialer Aufruf beider Lade-Funktionen
