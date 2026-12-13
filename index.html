@@ -445,6 +445,9 @@
         transform: translateX(-8px) !important;
     }
 
+    /* nie seitlich verschieben lassen (sonst wackelt das Scrollen am Handy) */
+    html, body { overflow-x: clip; }
+
     /* VIEWS MANAGEMENT */
     .view-section {
         display: none;
@@ -1761,7 +1764,7 @@
         left: 0;
         width: 100%;
         padding: 4.5rem 0 7rem;
-        gap: 3.2rem;
+        gap: 2rem; /* gleicher Abstand rundum wie im Zeitstrahl */
         background: #0a0a0a;
         transform: translateX(100%);
     }
@@ -1777,7 +1780,7 @@
     .overlay-backdrop.broll-open .overlay-nav { opacity: 0; pointer-events: none; } /* Pfeile gehoeren zum Bild, nicht zur B-Roll */
     .broll-back {
         align-self: flex-start;
-        margin: 0 2rem -1.6rem;
+        margin: 0 2rem;
         padding: 0;
         border: 0;
         background: none;
@@ -1795,7 +1798,8 @@
     .broll-item { width: 100%; }
     .broll-item img { width: 100%; height: auto; }
     .broll-item .bx-date {
-        padding: 0 2rem 0.8rem;
+        padding: 0 2rem 2rem;
+        line-height: 1;
         color: #888;
         font-size: 0.68rem;
         letter-spacing: 0.16em;
@@ -1807,7 +1811,8 @@
         align-items: baseline;
         gap: 1.5rem;
         margin: 0;
-        padding: 0.8rem 2rem 0;
+        padding: 2rem 2rem 0;
+        line-height: 1.2;
         font-size: 0.72rem;
         letter-spacing: 0.14em;
         text-transform: uppercase;
@@ -1824,7 +1829,6 @@
     }
     @media (max-width: 900px), (hover: none) and (pointer: coarse) {
         .broll-panel { width: 100%; padding: 4.5rem 0 7rem; transform: translateX(100%); }
-        .broll-back { margin-left: 1.4rem; }
     }
 
     /* LIGHTBOX RED LINE & EXPANDABLE DRAWER WRAPPER */
@@ -2535,10 +2539,13 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     /* ===== STARTSEITE: JEDE KOLLEKTION NUR ALS TITELBILD =====
        Kollektionsname rot unter dem Bild, Kuenstler klein rechts. Gibt es mehr Bilder, liegt eine Stapel-Kante
        unter dem Titelbild; ein Klick oeffnet die ganze Kollektion. */
+    /* gleicher Abstand rundum: Seitenrand = Abstand Bild-Text = Abstand Text-naechstes Bild (--gap) */
     #dynamicGallery .collection-wrapper.cover-mode {
+        --gap: 2rem;
         display: block;
-        padding: 3.2rem 2rem 1.2rem;
+        padding: var(--gap) var(--gap) 0;
     }
+    #dynamicGallery .collection-wrapper.cover-mode:last-child { padding-bottom: var(--gap); }
     #dynamicGallery .cover-mode .hero-item.gallery-hero-item {
         position: static;
         top: auto;
@@ -2567,30 +2574,38 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         .cover-mode.has-more .gallery-hero:hover ~ .cover-stack span { height: 8px; }
     }
     #dynamicGallery .cover-mode .single-line-label {
-        align-items: baseline;
-        flex-wrap: wrap;
-        gap: 0.2rem 0.8rem;
-        margin-top: 0.75rem;
+        display: block;
+        margin-top: var(--gap);
         white-space: normal;
         overflow: visible;
     }
-    #dynamicGallery .cover-mode .single-line-label strong {
-        flex-shrink: 1;
-        min-width: 0;
+    /* Kollektionsname: rot, in die Breite gezogen wie frueher der grosse Name (Groesse rechnet das Script) */
+    #dynamicGallery .cover-mode .single-line-label strong.cover-title {
+        display: block;
+        width: max-content;
         color: var(--accent-red);
         font-family: "Anton", Impact, "Arial Narrow", sans-serif;
-        font-size: clamp(1.5rem, 2.4vw, 2.3rem);
+        font-size: 2rem;
         font-weight: 400;
-        letter-spacing: 0.01em;
+        letter-spacing: 0;
         line-height: 1;
-        overflow-wrap: anywhere;
+        white-space: nowrap;
+        transform-origin: left top;
     }
-    #dynamicGallery .cover-mode .single-line-label .label-subtitle { white-space: nowrap; }
-    #dynamicGallery .cover-mode .single-line-label .like-btn,
-    #dynamicGallery .cover-mode .single-line-label .broll-badge { margin-left: 0; }
+    #dynamicGallery .cover-mode .cover-meta {
+        display: flex;
+        align-items: baseline;
+        gap: 0.8rem;
+        margin-top: 0.9rem;
+        min-width: 0;
+    }
+    #dynamicGallery .cover-mode .cover-meta .label-subtitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #dynamicGallery .cover-mode .cover-meta .label-artist { margin-left: auto; padding-left: 0; }
+    #dynamicGallery .cover-mode .cover-meta .like-btn,
+    #dynamicGallery .cover-mode .cover-meta .broll-badge { margin-left: 0; }
+    #dynamicGallery .cover-mode .gallery-hero img { aspect-ratio: auto 4 / 3; }
     #dynamicGallery .cover-mode .single-line-label .label-artist { font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; }
     @media (max-width: 900px) {
-        #dynamicGallery .collection-wrapper.cover-mode { padding-top: 2.6rem; }
         #dynamicGallery .cover-mode .image-wrapper.gallery-hero img { max-height: none; }
         #dynamicGallery .cover-mode .cover-stack { align-self: stretch; }
     }
@@ -2621,7 +2636,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         display: block;
         height: auto !important;
         min-height: 0 !important;
-        padding: 0 0 4.5rem;
+        padding: 0 0 2rem; /* gleicher Abstand rundum (2rem): Rand, Datum-Bild, Bild-Titel, Titel-naechstes Datum */
         cursor: pointer;
     }
     #timelineStack .timeline-item-container,
@@ -2632,7 +2647,8 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     }
     #timelineStack .timeline-figure { display: block; width: 100%; max-width: none; }
     #timelineStack .tl-date {
-        padding: 0 2rem 0.8rem;
+        padding: 0 2rem 2rem;
+        line-height: 1;
         color: var(--subtext-color);
         font-size: 0.68rem;
         letter-spacing: 0.16em;
@@ -2646,14 +2662,15 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         max-height: none;
         object-fit: unset;
     }
-    /* noch nicht geladen: Platzhalter, damit die Seite beim Laden nicht so springt */
-    #timelineStack .timeline-item-wrapper img:not(.is-loaded) { aspect-ratio: 4 / 3; }
+    /* noch nicht geladen: Platzhalter (bekanntes Seitenverhaeltnis, sonst 4:3), damit die Seite nicht springt */
+    #timelineStack .timeline-item-wrapper img { aspect-ratio: auto 4 / 3; }
     #timelineStack .timeline-caption {
         width: auto;
         min-width: 0;
-        margin: 0.8rem 0 0;
+        margin: 2rem 0 0;
         padding: 0 2rem;
         font-size: 0.75rem;
+        line-height: 1.2;
     }
     #timelineStack .tl-title { opacity: 0.85; }
     #timelineStack .tl-artist { opacity: 0.55; }
@@ -5249,7 +5266,7 @@ function switchView(viewName, updateUrl = true, artistSlug = null) {
     if (viewName === 'gallery' && typeof noteDailyPickShown === 'function') noteDailyPickShown();
 
     // Handy: Galerie und Kuenstlerseite rasten beim Scrollen an jeder Collection ein (wie Reels)
-    document.documentElement.classList.toggle('reels', viewName === 'gallery' || viewName === 'artist');
+    document.documentElement.classList.toggle('reels', viewName === 'artist'); // Startseite scrollt frei (nur Titelbilder)
 }
 
 // Support browser back and forward buttons
@@ -6465,13 +6482,18 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         const label = document.createElement('div');
         label.className = 'single-line-label';
         const strong = document.createElement('strong');
+        strong.className = 'cover-title';
         strong.textContent = info.title;
         label.appendChild(makeCollectionLink(strong, wrapper));
+        // darunter klein: Untertitel links, Kuenstler, B-Roll und Like rechts
+        const meta = document.createElement('div');
+        meta.className = 'cover-meta';
+        label.appendChild(meta);
         if (info.subtitle) {
           const sub = document.createElement('span');
           sub.className = 'label-subtitle';
           sub.textContent = info.subtitle;
-          label.appendChild(sub);
+          meta.appendChild(sub);
         }
         if (wrapper.dataset.artist) {
           const art = document.createElement('span');
@@ -6484,10 +6506,10 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
             letter.style.setProperty('--i', i);
             art.appendChild(letter);
           });
-          label.appendChild(art);
+          meta.appendChild(art);
         }
         const likeBtn = createLikeButton(wrapper);
-        label.appendChild(likeBtn);
+        meta.appendChild(likeBtn);
         heroStack.appendChild(label);
         // B-Roll der Kollektion (Skizzen usw.): beim Hauptbild, wie bei einem Zeitstrahl-Eintrag
         if (artist) {
@@ -6495,7 +6517,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
             if (!set) return;
             set.artist = artist;
             entry.broll = set;
-            label.insertBefore(createBrollBadge(set.images.length, () => openCollectionWithBroll(images)), likeBtn);
+            meta.insertBefore(createBrollBadge(set.images.length, () => openCollectionWithBroll(images)), likeBtn);
           }).catch(() => {});
         }
         wrapper.appendChild(hero);
@@ -6505,8 +6527,13 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         // Zeile und Stapel-Kante so breit wie das Bild
         const layoutHero = () => {
           layoutGalleryHero(heroImg, label, null);
-          if (heroImg.offsetWidth) edges.style.width = `${heroImg.offsetWidth}px`;
+          if (!heroImg.offsetWidth) return;
+          edges.style.width = `${heroImg.offsetWidth}px`;
+          const cs = getComputedStyle(label);
+          fitStretchedTitle(strong, label.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), heroImg.offsetHeight);
         };
+        rememberRatio(heroImg);
+        applyKnownRatio(heroImg, path);
         heroImg.addEventListener('load', layoutHero);
         // Hauptbild da: Texte einblenden und den grossen Namen erst jetzt abspielen
         const markHeroReady = () => {
@@ -6723,6 +6750,66 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       if (show) firstShown.add(a);
       w.classList.toggle('repeat-artist', a !== '' && !show);
     });
+  }
+
+  // Kollektionsname wie frueher der grosse Name: Anton, in die Breite gezogen, genau so breit wie die Zeile.
+  // Die Box ist so hoch wie die Buchstaben (ohne Leerraum der Schrift oben/unten): gleiche Abstaende rundum.
+  function fitStretchedTitle(el, width, imgHeight) {
+    const text = (el.textContent || '').replace(/\u00a0/g, ' ').toUpperCase().trim();
+    if (!text || !(width > 0)) return;
+    el.style.transform = 'none';
+    el.style.fontSize = '100px';
+    el.style.margin = '0';
+    const advance = el.scrollWidth;
+    const inkStart = letterInk(text.charAt(0)).left;
+    const inkEnd = letterInk(text.charAt(text.length - 1)).right;
+    const inkWidth = advance - inkStart - inkEnd;
+    if (!(inkWidth > 0)) return;
+    const MIN = 20;
+    let s = 2.6; // wie der grosse Name (--name-stretch)
+    let size = 100 * width / (inkWidth * s);
+    if (size < MIN) { s = Math.max(1, 100 * width / (inkWidth * MIN)); size = 100 * width / (inkWidth * s); }
+    if (imgHeight) size = Math.min(size, imgHeight * 0.45); // kurze Namen nicht riesig
+    const k = size / 100;
+    const ctx = (fitStretchedTitle._ctx ||= document.createElement('canvas').getContext('2d'));
+    ctx.font = '100px Anton, Impact, "Arial Narrow", sans-serif';
+    const m = ctx.measureText(text);
+    const ascent = (m.fontBoundingBoxAscent || 110) * k;
+    const descent = (m.fontBoundingBoxDescent || 30) * k;
+    const inkAscent = (m.actualBoundingBoxAscent || 72) * k;
+    const lineBox = size; // line-height 1
+    const halfLeading = (lineBox - (ascent + descent)) / 2;
+    el.style.fontSize = `${size}px`;
+    el.style.transform = `scaleX(${s})`;
+    el.style.marginLeft = `${-inkStart * k * s}px`;
+    el.style.marginTop = `${-(halfLeading + ascent - inkAscent)}px`;   // Oberkante der Buchstaben = Oberkante der Box
+    el.style.marginBottom = `${-(halfLeading + descent)}px`;         // Grundlinie = Unterkante der Box
+  }
+
+  // Seitenverhaeltnis der Bilder merken: beim naechsten Besuch hat der Platzhalter gleich die richtige Hoehe
+  // (sonst springt die Seite, wenn Bilder ueber der aktuellen Stelle fertig laden)
+  const knownRatios = (() => {
+    try { return JSON.parse(localStorage.getItem('nena-ratios') || '{}') || {}; } catch (e) { return {}; }
+  })();
+  let ratiosSaveTimer = 0;
+  function rememberRatio(img) {
+    img.addEventListener('load', () => {
+      const key = img.dataset.orig;
+      if (!key || !img.naturalWidth || !img.naturalHeight) return;
+      const r = Math.round((img.naturalWidth / img.naturalHeight) * 1000) / 1000;
+      if (knownRatios[key] === r) return;
+      knownRatios[key] = r;
+      clearTimeout(ratiosSaveTimer);
+      ratiosSaveTimer = setTimeout(() => {
+        const keys = Object.keys(knownRatios);
+        if (keys.length > 800) keys.slice(0, keys.length - 800).forEach((k2) => delete knownRatios[k2]);
+        try { localStorage.setItem('nena-ratios', JSON.stringify(knownRatios)); } catch (e) { /* voll: egal */ }
+      }, 800);
+    });
+  }
+  function applyKnownRatio(img, src) {
+    const r = knownRatios[src];
+    if (r) img.style.aspectRatio = `auto ${r}`;
   }
 
   // Sobald die Schrift geladen ist, alle Namen neu einpassen
@@ -8872,6 +8959,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         img.addEventListener('load', () => { thumb.src = img.currentSrc || img.src; }, { once: true });
 
         // Das Spotlight-Bild (aktuell aktiv) laedt zuerst, die anderen schrittweise danach
+        rememberRatio(img);
+        applyKnownRatio(img, item.src);
         ImageLoader.add(img, item.src, timelinePriority(idx), idx === 0 && timelineIsActive(), 'timeline');
 
         const tick = document.createElement('span');
