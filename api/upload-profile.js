@@ -1,5 +1,5 @@
 // /api/upload-profile   (nur angemeldet, nach Zustimmung zur Vereinbarung)
-//   GET  -> { profile: { text, picture, pictureOff, order, spotlight, works }, images: [{ path, group }], collections: [...],
+//   GET  -> { profile: { text, picture, pictureOff, order, profileOrder, spotlight, works }, images: [{ path, group }], collections: [...],
 //            site: { dailyPick } (nur Admin) }
 //           images = alle eigenen Bilder (Galerie, Zeitstrahl, B-Roll, eigenes Profilbild) fuer die Auswahl
 //   POST { text, picture: null | { path } | { sha, receipt }, order: ["collection3", "collection1", ...],
@@ -9,6 +9,7 @@
 //                   broll: (weglassen = bleibt) | [{ src, title } | { sha, receipt, title }], brollTitle, brollText }]
 //                 (ganze Liste; collection = "collection2": steht zusaetzlich am Ende dieser eigenen Kollektion),
 //          pictureOff: true | false (Profilbild ausblenden, ohne die Auswahl zu verlieren),
+//          profileOrder: ["picture", "text"] | ["text", "picture"] (was oben steht),
 //          site: { dailyPick: true | false } (nur Admin: Zufallsbild auf der Startseite an/aus),
 //          partial: true (aus dem Hochladen-Menue: nur spotlight/works aendern; Text, Profilbild, Reihenfolge bleiben) }
 //        -> speichert profiles/<kuenstler>.json (+ neues Profilbild profiles/<kuenstler>-<id>.jpg,
@@ -26,6 +27,8 @@
 //               Erscheinen im Zeitstrahl (Datum der neuesten Version). Eine neue Version verlaengert ein laufendes
 //               Spotlight auf dieses Werk.
 //   pictureOff = true: Profilbild ausgeblendet
+//   profileOrder = ["picture", "text"] (Standard) | ["text", "picture"]: was oben steht. Am Handy laeuft mit dem Bild oben die
+//               Kreis-Animation (Profilbild -> Punkt); steht der Text oben, gibt es sie nicht.
 const {
   send, currentArtist, sameOrigin, overLimit, agreementOk, checkReceipt, cleanText, cleanLine, readRepoFile, repoPaths, commitFiles,
   isAdmin
@@ -33,6 +36,11 @@ const {
 const { readBody } = require('./_redis');
 
 const IMG = '(?:jpe?g|png|webp)';
+
+// Reihenfolge Profilbild/Profiltext: immer beide, jedes einmal; sonst der Standard (Bild oben)
+function cleanProfileOrder(o) {
+  return Array.isArray(o) && o.length === 2 && o.includes('picture') && o.includes('text') ? [o[0], o[1]] : ['picture', 'text'];
+}
 
 function ownImages(paths, artist) {
   const a = artist.replace(/[^0-9]/g, '');
@@ -137,11 +145,12 @@ async function currentProfile(artist) {
       picture: typeof p.picture === 'string' ? p.picture : '',
       pictureOff: p.pictureOff === true,
       order: Array.isArray(p.order) ? p.order : [],
+      profileOrder: cleanProfileOrder(p.profileOrder),
       spotlight: cleanSpotlight(p.spotlight),
       works: cleanWorks(p, artist)
     };
   } catch (e) {
-    return { text: '', picture: '', pictureOff: false, order: [], spotlight: null, works: [] };
+    return { text: '', picture: '', pictureOff: false, order: [], profileOrder: ['picture', 'text'], spotlight: null, works: [] };
   }
 }
 
@@ -306,8 +315,11 @@ module.exports = async function handler(req, res) {
     // Profilbild ein/aus (die Auswahl bleibt erhalten)
     const pictureOff = !partial && typeof body.pictureOff === 'boolean' ? body.pictureOff : profile.pictureOff;
 
+    const profileOrder = !partial && body.profileOrder !== undefined ? cleanProfileOrder(body.profileOrder) : profile.profileOrder;
+
     const json = { text, picture, order };
     if (pictureOff) json.pictureOff = true;
+    if (profileOrder[0] === 'text') json.profileOrder = profileOrder; // Standard (Bild oben) wird nicht gespeichert
     if (spotlight) json.spotlight = spotlight;
     if (works.length) json.works = works;
     files.push({ path: `profiles/${artist}.json`, content: `${JSON.stringify(json, null, 2)}\n` });

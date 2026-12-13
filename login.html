@@ -181,6 +181,7 @@
         padding: 0.6rem 0;
         border-bottom: 1px solid var(--line);
     }
+    #profOrderList li { grid-template-columns: 1fr auto; }
     .broll-list img { width: 64px; height: 80px; object-fit: cover; display: block; }
     .broll-list input { padding: 0.5rem 0.6rem; }
     .broll-list .meta { margin-top: 0.25rem; font-size: 0.7rem; }
@@ -778,6 +779,12 @@
             <label class="check" style="margin-top:1rem"><input type="checkbox" id="picShow" checked>
                 <span>Profilbild auf meiner Seite zeigen</span></label>
             <p class="hint">Ausgeschaltet bleibt die Auswahl gespeichert; die Seite zeigt dann nur Name und Text.</p>
+
+            <h2>Reihenfolge Profil</h2>
+            <p class="hint" style="margin-top:0">Was oben steht. Mit dem Profilbild oben läuft am Handy die Animation:
+                das Bild erscheint als Kreis neben dem roten Punkt, dein Name rollt ein und das Bild wird zum Punkt, der zu den
+                Künstlern führt. Steht der Text oben, gibt es sie nicht.</p>
+            <ul class="broll-list" id="profOrderList"></ul>
 
             <h2>Spotlight</h2>
             <p class="hint" style="margin-top:0">Pinne ein Werk oben auf deine Seite, zum Beispiel ein Bild, an dem du gerade
@@ -2335,6 +2342,37 @@
         renderSpotlight();
     }
 
+    // Profil: Bild oder Text oben (↑ wie bei den Kollektionen)
+    const PROFILE_PARTS = { picture: ['Profilbild', 'Kreis am roten Punkt, wird zum Punkt (Handy)'], text: ['Profiltext', 'Dein Text über dich'] };
+    function renderProfOrder() {
+        const list = $('profOrderList');
+        list.innerHTML = '';
+        profile.profileOrder.forEach((part, i) => {
+            const li = document.createElement('li');
+            const mid = document.createElement('div');
+            const title = document.createElement('div');
+            title.className = 'order-title';
+            title.textContent = PROFILE_PARTS[part][0];
+            const meta = document.createElement('div');
+            meta.className = 'meta';
+            meta.textContent = (i === 0 ? 'zuoberst · ' : '') + PROFILE_PARTS[part][1];
+            mid.append(title, meta);
+            const buttons = document.createElement('div');
+            buttons.className = 'row-buttons';
+            if (i > 0) {
+                const up = document.createElement('button');
+                up.type = 'button';
+                up.className = 'quiet';
+                up.textContent = '↑';
+                up.setAttribute('aria-label', 'Nach oben');
+                up.addEventListener('click', () => { profile.profileOrder.reverse(); renderProfOrder(); });
+                buttons.appendChild(up);
+            }
+            li.append(mid, buttons);
+            list.appendChild(li);
+        });
+    }
+
     function renderOrder() {
         const list = $('orderList');
         list.innerHTML = '';
@@ -2407,6 +2445,7 @@
                 images: data.images || [],
                 worksChanged: false,
                 pictureOff: p.pictureOff === true,
+                profileOrder: Array.isArray(p.profileOrder) && p.profileOrder[0] === 'text' ? ['text', 'picture'] : ['picture', 'text'],
                 spotPaths: [],
                 site: data.site || null
             };
@@ -2435,6 +2474,7 @@
             renderPicCurrent();
             renderSpotlight();
             renderOrder();
+            renderProfOrder();
             // Titel der Kollektionen aus info.txt (wie in der Galerie)
             await Promise.all(profile.order.map(async (c) => {
                 try {
@@ -2513,7 +2553,7 @@
                 ? { dailyPick: $('siteDailyPick').checked } : undefined;
             $('profileProgress').textContent = 'Profil wird gespeichert …';
             lastEntry = await api('/api/upload-profile', { method: 'POST', body: JSON.stringify({
-                text: $('profileText').value, picture, pictureOff: !$('picShow').checked, order: profile.order, spotlight, works, site
+                text: $('profileText').value, picture, pictureOff: !$('picShow').checked, profileOrder: profile.profileOrder, order: profile.order, spotlight, works, site
             }) });
             profileLoadedFor = null; // beim naechsten Oeffnen frisch laden
             showDone('profile', 'Profil gespeichert');
