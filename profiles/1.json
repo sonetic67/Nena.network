@@ -5,5 +5,20 @@
     "collection3",
     "collection1",
     "collection2"
-  ]
+  ],
+  "spotlight": {
+    "path": "wip",
+    "days": 14,
+    "until": "2026-12-27T01:10:35.721Z"
+  },
+  "wip": {
+    "title": "wiese an der sonne",
+    "text": "",
+    "versions": [
+      {
+        "src": "/profiles/1-v-cb83363d.jpg",
+        "date": "2026-12-07"
+      }
+    ]
+  }
 }
