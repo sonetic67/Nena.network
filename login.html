@@ -185,6 +185,21 @@
     .broll-list input { padding: 0.5rem 0.6rem; }
     .broll-list .meta { margin-top: 0.25rem; font-size: 0.7rem; }
     .broll-extra[hidden] { display: none; }
+    .broll-box { margin-top: 0.4rem; }
+    /* Kollektion: Bilder aus dem eigenen Repertoire */
+    .own-picker { margin-top: 1rem; padding: 0.9rem 0 0.2rem; border-top: 1px solid var(--line); }
+    .own-picker[hidden] { display: none; }
+    .own-picker .hint { margin-top: 0; }
+    .own-group { margin-top: 1rem; }
+    .own-group h3 {
+        margin: 0; font-size: 0.62rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--sub);
+    }
+    .own-group .pic-grid button { position: relative; }
+    .own-group .pic-grid button[aria-pressed="true"]::after {
+        content: "✓"; position: absolute; top: 4px; right: 4px; width: 18px; height: 18px; border-radius: 50%;
+        background: var(--red); color: #fff; font-size: 0.65rem; line-height: 18px; text-align: center;
+    }
+    .broll-list li .own-tag { color: var(--red); }
     .text-captions li { grid-template-columns: 64px 1fr auto; }
     .text-captions .row-buttons button { padding: 0.45rem 0.7rem; }
     .text-captions .meta { margin: 0 0 0.3rem; }
@@ -626,26 +641,7 @@
 
             <div class="result-name" id="resultName" hidden></div>
 
-            <div id="brollSection">
-            <h2>B-Roll (optional)</h2>
-            <p class="hint" style="margin-top:0">Skizzen, Studien, Zwischenschritte – erscheinen hinter dem Hauptbild.
-                Mit ↑ die Reihenfolge ändern.</p>
-            <ul class="broll-list" id="brollList"></ul>
-            <div class="actions" style="margin-top:0.8rem">
-                <label class="button quiet" style="margin:0;color:var(--text)">
-                    B-Roll hinzufügen
-                    <input type="file" id="brollFiles" accept="image/*" multiple hidden>
-                </label>
-            </div>
-
-            <div class="broll-extra" id="brollExtra" hidden>
-                <label for="brollTitle">Überschrift der B-Roll (optional)</label>
-                <input type="text" id="brollTitle" maxlength="80" autocomplete="off">
-                <label for="brollDesc">Beschreibung (optional)</label>
-                <textarea id="brollDesc" maxlength="3000"></textarea>
-                <p class="hint">Leerzeile = neuer Absatz.</p>
-            </div>
-            </div>
+            <div class="broll-box" id="brollSection" data-broll=""></div>
 
             <div class="spot-days spot-choice">
                 <span class="spot-days-label">Ins Spotlight?</span>
@@ -686,10 +682,18 @@
             <ul class="broll-list" id="galList"></ul>
             <div class="actions" style="margin-top:0.8rem">
                 <label class="button quiet" style="margin:0;color:var(--text)">
-                    Bilder hinzufügen
+                    Neue Bilder hochladen
                     <input type="file" id="galFiles" accept="image/*" multiple hidden>
                 </label>
+                <button type="button" class="quiet" id="galPickOwn" aria-expanded="false" aria-controls="galOwn">Aus deinen Bildern wählen</button>
             </div>
+            <div class="own-picker" id="galOwn" hidden>
+                <p class="hint">Schon hochgeladen – antippen zum Hinzufügen, nochmal antippen zum Entfernen.
+                    Das Bild wird in die Kollektion kopiert; das Original bleibt, wo es ist.</p>
+                <div id="galOwnGroups"></div>
+            </div>
+
+            <div class="broll-box" data-broll="gal"></div>
 
             <div class="spot-days spot-choice">
                 <span class="spot-days-label">Ins Spotlight?</span>
@@ -735,6 +739,7 @@
                 <select id="wipFormCollection"></select>
                 <p class="hint" id="wipFormReplace"></p>
             </div>
+            <div class="broll-box" data-broll="wipForm"></div>
             <div class="spot-days spot-choice">
                 <span class="spot-days-label">Ins Spotlight?</span>
                 <button type="button" class="quiet" data-days="0" aria-pressed="true">Nein</button>
@@ -1011,9 +1016,11 @@
     let artistNames = {};
     let session = { setup: { ready: false, missing: [], artists: [] }, artist: null };
     let mainImage = null;          // { blob, meta, url, w, h }
-    let broll = [];                // [{ blob, meta, url, w, h, title }]
     let dateTouched = false;
     let busy = false;
+    let tlBroll = null;            // B-Roll-Felder der Formulare (makeBroll), beim Start angelegt
+    let galBroll = null;
+    let wipBroll = null;
     let lastEntry = null;          // Antwort des letzten Speicherns (Pfad bzw. Profil), um zu sehen, wann es online ist
 
     const nameOf = (code) => artistNames[code] || `Künstler ${code}`;
@@ -1285,29 +1292,57 @@
         }
     }
 
-    function renderBroll() {
-        const list = $('brollList');
-        list.innerHTML = '';
-        broll.forEach((b, i) => {
-            const li = document.createElement('li');
-            const img = document.createElement('img');
-            img.src = b.url;
-            img.alt = '';
-            const mid = document.createElement('div');
-            const input = document.createElement('input');
-            input.type = 'text';
-            input.maxLength = 60;
-            input.placeholder = `Titel (optional)`;
-            input.title = `Ohne Titel heisst es „Bild ${i + 1}“`;
-            input.value = b.title;
-            input.addEventListener('input', () => { b.title = input.value; });
-            const meta = document.createElement('div');
-            meta.className = 'meta';
-            meta.textContent = metaText(b.meta);
-            mid.append(input, meta);
-            const buttons = document.createElement('div');
-            buttons.className = 'row-buttons';
-            {
+    // ---------- B-Roll: in jedem Upload-Fenster gleich (Zeitstrahl, Kollektion, Werk in Arbeit) ----------
+    // box = <div class="broll-box" data-broll="gal">; ohne Praefix heissen die Felder brollList, brollTitle ... (Zeitstrahl)
+    function makeBroll(box, errorEl, progressEl, hint) {
+        const p = box.dataset.broll || '';
+        const id = (x) => (p ? `${p}Broll${x}` : `broll${x}`);
+        box.innerHTML = `<h2>B-Roll (optional)</h2>
+            <p class="hint broll-hint" style="margin-top:0"></p>
+            <ul class="broll-list" id="${id('List')}"></ul>
+            <div class="actions" style="margin-top:0.8rem">
+                <label class="button quiet" style="margin:0;color:var(--text)">B-Roll hinzufügen
+                    <input type="file" id="${id('Files')}" accept="image/*" multiple hidden></label>
+            </div>
+            <div class="broll-extra" id="${id('Extra')}" hidden>
+                <label for="${id('Title')}">Überschrift der B-Roll (optional)</label>
+                <input type="text" id="${id('Title')}" maxlength="80" autocomplete="off">
+                <label for="${id('Desc')}">Beschreibung (optional)</label>
+                <textarea id="${id('Desc')}" maxlength="3000"></textarea>
+                <p class="hint">Leerzeile = neuer Absatz.</p>
+            </div>`;
+        const list = box.querySelector('.broll-list');
+        const input = box.querySelector('input[type=file]');
+        const extra = box.querySelector('.broll-extra');
+        const titleEl = $(id('Title'));
+        const descEl = $(id('Desc'));
+        const hintEl = box.querySelector('.broll-hint');
+        let items = [];   // [{ blob, meta, url, w, h, title }]
+        let existing = 0; // schon vorhandene B-Roll (Werk: neue kommen dazu)
+        const baseHint = hint || 'Skizzen, Studien, Zwischenschritte – erscheinen in der Bildansicht hinter dem Hauptbild. Mit ↑ die Reihenfolge ändern.';
+        hintEl.textContent = baseHint;
+
+        function render() {
+            list.innerHTML = '';
+            items.forEach((b, i) => {
+                const li = document.createElement('li');
+                const img = document.createElement('img');
+                img.src = b.url;
+                img.alt = '';
+                const mid = document.createElement('div');
+                const field = document.createElement('input');
+                field.type = 'text';
+                field.maxLength = 60;
+                field.placeholder = 'Titel (optional)';
+                field.title = `Ohne Titel heisst es „Bild ${existing + i + 1}“`;
+                field.value = b.title;
+                field.addEventListener('input', () => { b.title = field.value; });
+                const meta = document.createElement('div');
+                meta.className = 'meta';
+                meta.textContent = metaText(b.meta);
+                mid.append(field, meta);
+                const buttons = document.createElement('div');
+                buttons.className = 'row-buttons';
                 // Reihenfolge: nach oben schieben (so heissen die Bilder dann b1, b2, ...); beim ersten unsichtbar,
                 // damit alle Zeilen gleich breit bleiben
                 const up = document.createElement('button');
@@ -1318,45 +1353,96 @@
                 if (i === 0) { up.style.visibility = 'hidden'; up.tabIndex = -1; up.setAttribute('aria-hidden', 'true'); }
                 up.addEventListener('click', () => {
                     if (i === 0) return;
-                    [broll[i - 1], broll[i]] = [broll[i], broll[i - 1]];
-                    renderBroll();
-                    const moved = $('brollList').children[i - 1];
+                    [items[i - 1], items[i]] = [items[i], items[i - 1]];
+                    render();
+                    const moved = list.children[i - 1];
                     const btn = moved && moved.querySelector('.row-buttons button[aria-label="Nach oben"]');
                     if (btn) btn.focus();
                 });
-                buttons.appendChild(up);
-            }
-            const remove = document.createElement('button');
-            remove.type = 'button';
-            remove.className = 'quiet';
-            remove.textContent = '✕';
-            remove.setAttribute('aria-label', 'Entfernen');
-            remove.addEventListener('click', () => {
-                URL.revokeObjectURL(b.url);
-                broll.splice(i, 1);
-                renderBroll();
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.className = 'quiet';
+                remove.textContent = '✕';
+                remove.setAttribute('aria-label', 'Entfernen');
+                remove.addEventListener('click', () => {
+                    URL.revokeObjectURL(b.url);
+                    items.splice(i, 1);
+                    render();
+                });
+                buttons.append(up, remove);
+                li.append(img, mid, buttons);
+                list.appendChild(li);
             });
-            buttons.appendChild(remove);
-            li.append(img, mid, buttons);
-            list.appendChild(li);
-        });
-        $('brollExtra').hidden = broll.length === 0;
-    }
-
-    async function addBroll(files) {
-        $('uploadError').textContent = '';
-        for (const file of files) {
-            if (broll.length >= MAX_BROLL) { $('uploadError').textContent = `Höchstens ${MAX_BROLL} B-Roll-Bilder.`; break; }
-            $('progress').textContent = `B-Roll wird vorbereitet: ${file.name}`;
-            try {
-                broll.push({ ...(await processImage(file)), title: '' });
-                renderBroll();
-            } catch (e) {
-                $('uploadError').textContent = `${file.name}: ${e.message}`;
-            }
+            extra.hidden = items.length === 0 && existing === 0;
         }
-        $('progress').textContent = '';
-        $('brollFiles').value = '';
+
+        async function add(files) {
+            errorEl.textContent = '';
+            for (const file of files) {
+                if (existing + items.length >= MAX_BROLL) { errorEl.textContent = `Höchstens ${MAX_BROLL} B-Roll-Bilder.`; break; }
+                progressEl.textContent = `B-Roll wird vorbereitet: ${file.name}`;
+                try {
+                    items.push({ ...(await processImage(file)), title: '' });
+                    render();
+                } catch (e) {
+                    errorEl.textContent = `${file.name}: ${e.message}`;
+                }
+            }
+            progressEl.textContent = '';
+            input.value = '';
+        }
+        input.addEventListener('change', (e) => add(Array.from(e.target.files)));
+
+        return {
+            get items() { return items; },
+            get title() { return titleEl.value; },
+            get text() { return descEl.value; },
+            get shown() { return items.length > 0 || existing > 0; },
+            // Werk mit B-Roll: neue Bilder kommen dazu, Ueberschrift und Text stehen schon drin
+            setExisting(n, title, text) {
+                existing = n;
+                titleEl.value = title || '';
+                descEl.value = text || '';
+                hintEl.textContent = n
+                    ? `Bisher ${n} B-Roll-${n === 1 ? 'Bild' : 'Bilder'}; neue kommen dazu. Skizzen, Studien, Zwischenschritte.`
+                    : baseHint;
+                render();
+            },
+            problem() {
+                for (const b of items) {
+                    const pr = titleProblem(cleanTitle(b.title), false);
+                    if (pr) return `B-Roll „${b.title}“: ${pr}`;
+                }
+                return '';
+            },
+            // fuer die Rechtschreibpruefung
+            fields() {
+                return items.length || existing ? [
+                    { key: `${p || 'tl'}BrollTitle`, label: 'Überschrift der B-Roll', el: titleEl },
+                    { key: `${p || 'tl'}BrollText`, label: 'Beschreibung der B-Roll', el: descEl }
+                ] : [];
+            },
+            // hochladen; Bild start von total (fuer die Anzeige)
+            async send(start, total) {
+                const out = [];
+                for (let i = 0; i < items.length; i += 1) {
+                    const label = `Bild ${start + i} von ${total} wird hochgeladen`;
+                    progressEl.textContent = `${label} …`;
+                    const r = await sendImage(items[i], progressFor(progressEl, label, items[i]));
+                    out.push({ sha: r.sha, receipt: r.receipt, title: cleanTitle(items[i].title) });
+                }
+                return out;
+            },
+            reset() {
+                items.forEach((b) => URL.revokeObjectURL(b.url));
+                items = [];
+                existing = 0;
+                titleEl.value = '';
+                descEl.value = '';
+                hintEl.textContent = baseHint;
+                render();
+            }
+        };
     }
 
     function blobToBase64(blob) {
@@ -1416,18 +1502,12 @@
         if (!$('entryDate').value) { err.textContent = 'Bitte ein Datum wählen.'; return; }
         const problem = titleProblem(title, true);
         if (problem) { err.textContent = problem; return; }
-        for (const b of broll) {
-            const p = titleProblem(cleanTitle(b.title), false);
-            if (p) { err.textContent = `B-Roll „${b.title}“: ${p}`; return; }
-        }
+        const brollProblem = tlBroll.problem();
+        if (brollProblem) { err.textContent = brollProblem; return; }
 
-        if (broll.length) {
+        if (tlBroll.items.length) {
             try {
-                const ok = await checkTexts($('uploadForm'), [
-                    { key: 'brollTitle', label: 'Überschrift der B-Roll', el: $('brollTitle') },
-                    { key: 'description', label: 'Beschreibung', el: $('brollDesc') }
-                ]);
-                if (!ok) return;
+                if (!(await checkTexts($('uploadForm'), tlBroll.fields()))) return;
             } catch (e) {
                 await refresh();
                 return;
@@ -1436,16 +1516,12 @@
 
         busy = true;
         $('uploadButton').disabled = true;
-        const total = 1 + broll.length;
+        const brollCount = tlBroll.items.length;
+        const total = 1 + brollCount;
         try {
             $('progress').textContent = `Bild 1 von ${total} wird hochgeladen …`;
             const main = await sendImage(mainImage, progressFor($('progress'), `Bild 1 von ${total} wird hochgeladen`, mainImage));
-            const brollSent = [];
-            for (let i = 0; i < broll.length; i += 1) {
-                $('progress').textContent = `Bild ${i + 2} von ${total} wird hochgeladen …`;
-                const r = await sendImage(broll[i], progressFor($('progress'), `Bild ${i + 2} von ${total} wird hochgeladen`, broll[i]));
-                brollSent.push({ sha: r.sha, receipt: r.receipt, title: cleanTitle(broll[i].title) });
-            }
+            const brollSent = await tlBroll.send(2, total);
             $('progress').textContent = 'Eintrag wird gespeichert …';
             lastEntry = await api('/api/upload-entry', {
                 method: 'POST',
@@ -1454,11 +1530,11 @@
                     title,
                     main: { sha: main.sha, receipt: main.receipt },
                     broll: brollSent,
-                    brollTitle: $('brollTitle').value,
-                    description: $('brollDesc').value
+                    brollTitle: tlBroll.title,
+                    description: tlBroll.text
                 })
             });
-            const doneTitle = `${title.charAt(0).toUpperCase()}${title.slice(1)}${broll.length ? ` · ${broll.length} B-Roll` : ''}`;
+            const doneTitle = `${title.charAt(0).toUpperCase()}${title.slice(1)}${brollCount ? ` · ${brollCount} B-Roll` : ''}`;
             const pinned = await pinSpotlight(lastEntry.path, spotChoice($('uploadForm')), $('progress'));
             resetForm();
             resetSpotChoice($('uploadForm'));
@@ -1475,9 +1551,7 @@
 
     function resetForm() {
         if (mainImage) URL.revokeObjectURL(mainImage.url);
-        broll.forEach((b) => URL.revokeObjectURL(b.url));
         mainImage = null;
-        broll = [];
         dateTouched = false;
         $('uploadForm').reset();
         syncAutocorrect();
@@ -1486,7 +1560,7 @@
         $('mainPreview').hidden = true;
         $('mainPick').hidden = false;
         $('resultName').hidden = true;
-        renderBroll();
+        tlBroll.reset();
     }
 
     // ---------- Reiter ----------
@@ -1723,16 +1797,22 @@
     }
 
     // ---------- Galerie ----------
-    let gallery = []; // [{ blob, meta, url, w, h, caption, input }]
+    // neue Bilder: { blob, meta, url, w, h, caption, input }; schon hochgeladene: { path, source, caption, input }
+    let gallery = [];
 
     function renderGallery() {
         const list = $('galList');
         list.innerHTML = '';
         gallery.forEach((g, i) => {
             const li = document.createElement('li');
-            const img = document.createElement('img');
-            img.src = g.url;
-            img.alt = '';
+            let img;
+            if (g.path) {
+                img = thumbImg(g.path, '');
+            } else {
+                img = document.createElement('img');
+                img.src = g.url;
+                img.alt = '';
+            }
             const mid = document.createElement('div');
             if (i === 0) {
                 const badge = document.createElement('div');
@@ -1749,7 +1829,14 @@
             g.input = input;
             const meta = document.createElement('div');
             meta.className = 'meta';
-            meta.textContent = metaText(g.meta);
+            if (g.path) {
+                const tag = document.createElement('span');
+                tag.className = 'own-tag';
+                tag.textContent = 'Schon hochgeladen';
+                meta.append(tag, document.createTextNode(` · ${g.source}`));
+            } else {
+                meta.textContent = metaText(g.meta);
+            }
             mid.append(input, meta);
             const buttons = document.createElement('div');
             buttons.className = 'row-buttons';
@@ -1767,11 +1854,12 @@
             remove.className = 'quiet';
             remove.textContent = '✕';
             remove.setAttribute('aria-label', 'Entfernen');
-            remove.addEventListener('click', () => { URL.revokeObjectURL(g.url); gallery.splice(i, 1); renderGallery(); });
+            remove.addEventListener('click', () => { if (g.url) URL.revokeObjectURL(g.url); gallery.splice(i, 1); renderGallery(); });
             buttons.appendChild(remove);
             li.append(img, mid, buttons);
             list.appendChild(li);
         });
+        markOwnPicks();
     }
 
     async function addGallery(files) {
@@ -1790,6 +1878,95 @@
         $('galFiles').value = '';
     }
 
+    // ----- Bilder aus dem eigenen Repertoire (schon hochgeladen): Zeitstrahl, Werke, Kollektionen, B-Roll -----
+    // "14112026_mann im fenster_1.jpg" -> "14.11.2026"
+    function dateOfPath(path) {
+        const m = path.split('/').pop().match(/^(\d{2})(\d{2})(\d{4})[_-]/) || path.match(/\/(\d{2})(\d{2})(\d{4})[_-][^/]*\/[^/]+$/);
+        return m ? `${Number(m[1])}.${Number(m[2])}.${m[3]}` : '';
+    }
+    function ownGroups() {
+        const groups = new Map(); // Ueberschrift -> [{ path, caption, label }]
+        const add = (heading, path, caption, label) => {
+            if (!groups.has(heading)) groups.set(heading, []);
+            groups.get(heading).push({ path, caption, label });
+        };
+        const imgs = profile.images || [];
+        imgs.filter((im) => im.group === 'timeline').forEach((im) => {
+            const title = workTitle(im.path);
+            const day = dateOfPath(im.path);
+            add('Zeitstrahl', im.path, [title, day].filter(Boolean).join(' — '), [title, day].filter(Boolean).join(' · '));
+        });
+        profile.works.forEach((w) => {
+            const name = w.title || 'Ohne Titel';
+            w.versions.filter((v) => v.src).forEach((v) => {
+                add(`Werk in Arbeit: ${name}`, v.src, `${name} — ${fmtIsoShort(v.date)}`, `${name} · ${fmtIsoShort(v.date)}`);
+            });
+        });
+        imgs.filter((im) => /^collection\d+$/.test(im.group)).forEach((im) => {
+            const title = profile.titles[im.group] || im.group;
+            add(`Kollektion: ${title}`, im.path, '', title);
+        });
+        imgs.filter((im) => im.group === 'broll').forEach((im) => add('B-Roll', im.path, '', 'B-Roll'));
+        profile.works.forEach((w) => (w.broll || []).forEach((b) => add('B-Roll', b.src, b.title || '', `B-Roll · ${w.title || 'Werk'}`)));
+        imgs.filter((im) => im.group === 'profile').forEach((im) => add('Profilbild', im.path, '', 'Profilbild'));
+        return groups;
+    }
+    function renderOwnPicker() {
+        const wrap = $('galOwnGroups');
+        wrap.innerHTML = '';
+        const groups = profile ? ownGroups() : new Map();
+        if (!groups.size) {
+            wrap.innerHTML = '<p class="hint">Noch keine Bilder hochgeladen.</p>';
+            return;
+        }
+        groups.forEach((items, heading) => {
+            const box = document.createElement('div');
+            box.className = 'own-group';
+            const h = document.createElement('h3');
+            h.textContent = heading;
+            const grid = document.createElement('div');
+            grid.className = 'pic-grid';
+            items.forEach((it) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.dataset.path = it.path;
+                b.title = it.label;
+                b.setAttribute('aria-label', it.label);
+                b.appendChild(thumbImg(it.path, ''));
+                b.addEventListener('click', () => {
+                    $('galError').textContent = '';
+                    const at = gallery.findIndex((g) => g.path === it.path);
+                    if (at !== -1) {
+                        gallery.splice(at, 1);
+                    } else {
+                        if (gallery.length >= 31) { $('galError').textContent = 'Höchstens 31 Bilder pro Kollektion.'; return; }
+                        gallery.push({ path: it.path, source: heading, caption: it.caption });
+                    }
+                    renderGallery();
+                });
+                grid.appendChild(b);
+            });
+            box.append(h, grid);
+            wrap.appendChild(box);
+        });
+        markOwnPicks();
+    }
+    function markOwnPicks() {
+        document.querySelectorAll('#galOwnGroups button[data-path]').forEach((b) => {
+            b.setAttribute('aria-pressed', String(gallery.some((g) => g.path === b.dataset.path)));
+        });
+    }
+    async function toggleOwnPicker() {
+        const box = $('galOwn');
+        const open = box.hidden;
+        box.hidden = !open;
+        $('galPickOwn').setAttribute('aria-expanded', String(open));
+        if (!open) return;
+        $('galOwnGroups').innerHTML = '<p class="hint">Deine Bilder werden geladen …</p>';
+        await loadProfile();
+        renderOwnPicker();
+    }
+
     async function submitGallery(ev) {
         ev.preventDefault();
         if (busy) return;
@@ -1797,9 +1974,12 @@
         err.textContent = '';
         if (!$('galTitle').value.trim()) { err.textContent = 'Bitte einen Titel eingeben.'; return; }
         if (!gallery.length) { err.textContent = 'Bitte mindestens ein Bild auswählen.'; return; }
+        const brollProblem = galBroll.problem();
+        if (brollProblem) { err.textContent = brollProblem; return; }
         try {
             const fields = [{ key: 'description', label: 'Beschreibung', el: $('galDesc') }]
-                .concat(gallery.map((g, i) => ({ key: `caption${i}`, label: i === 0 ? 'Bildtext Hauptbild' : `Bildtext Bild ${i}`, el: g.input })));
+                .concat(gallery.map((g, i) => ({ key: `caption${i}`, label: i === 0 ? 'Bildtext Hauptbild' : `Bildtext Bild ${i}`, el: g.input })))
+                .concat(galBroll.fields());
             if (!(await checkTexts($('galleryForm'), fields))) return;
         } catch (e) {
             await refresh();
@@ -1810,24 +1990,41 @@
         busy = true;
         $('galButton').disabled = true;
         try {
+            // nur neue Bilder werden hochgeladen; schon hochgeladene kopiert der Server (ohne neues Hochladen)
+            const fresh = gallery.filter((g) => !g.path);
+            const brollCount = galBroll.items.length;
+            const total = fresh.length + brollCount;
             const sent = [];
-            for (let i = 0; i < gallery.length; i += 1) {
-                $('galProgress').textContent = `Bild ${i + 1} von ${gallery.length} wird hochgeladen …`;
-                const r = await sendImage(gallery[i], progressFor($('galProgress'), `Bild ${i + 1} von ${gallery.length} wird hochgeladen`, gallery[i]));
-                sent.push({ sha: r.sha, receipt: r.receipt, caption: gallery[i].caption });
+            let n = 0;
+            for (const g of gallery) {
+                if (g.path) { sent.push({ path: g.path, caption: g.caption }); continue; }
+                n += 1;
+                const label = `Bild ${n} von ${total} wird hochgeladen`;
+                $('galProgress').textContent = `${label} …`;
+                const r = await sendImage(g, progressFor($('galProgress'), label, g));
+                sent.push({ sha: r.sha, receipt: r.receipt, caption: g.caption });
             }
+            const brollSent = await galBroll.send(n + 1, total);
             $('galProgress').textContent = 'Kollektion wird gespeichert …';
             lastEntry = await api('/api/upload-entry', {
                 method: 'POST',
-                body: JSON.stringify({ type: 'collection', title: $('galTitle').value, subtitle: $('galSubtitle').value, description: $('galDesc').value, images: sent })
+                body: JSON.stringify({
+                    type: 'collection', title: $('galTitle').value, subtitle: $('galSubtitle').value, description: $('galDesc').value, images: sent,
+                    broll: brollSent, brollTitle: galBroll.title, brollText: galBroll.text
+                })
             });
-            const pinned = await pinSpotlight(lastEntry.path ? `${lastEntry.path}/main.jpg` : '', spotChoice($('galleryForm')), $('galProgress'));
+            const cover = (lastEntry.files || []).find((f) => /\/main\.[a-z]+$/i.test(f)) || (lastEntry.path ? `${lastEntry.path}/main.jpg` : '');
+            const pinned = await pinSpotlight(cover, spotChoice($('galleryForm')), $('galProgress'));
             resetSpotChoice($('galleryForm'));
-            showDone('gallery', `${$('galTitle').value.trim().toUpperCase()} · ${gallery.length} Bilder`, pinned);
-            gallery.forEach((g) => URL.revokeObjectURL(g.url));
+            showDone('gallery', `${$('galTitle').value.trim().toUpperCase()} · ${gallery.length} Bilder${brollCount ? ` · ${brollCount} B-Roll` : ''}`, pinned);
+            gallery.forEach((g) => { if (g.url) URL.revokeObjectURL(g.url); });
             gallery = [];
             $('galleryForm').reset();
             syncAutocorrect();
+            galBroll.reset();
+            $('galOwn').hidden = true;
+            $('galPickOwn').setAttribute('aria-expanded', 'false');
+            profileLoadedFor = null; // neue Bilder: das Repertoire beim naechsten Mal neu laden
             renderGallery();
         } catch (e) {
             if (e.status === 401 || e.code === 'agreement') { await refresh(); return; }
@@ -2175,9 +2372,15 @@
         });
     }
 
-    async function loadProfile(force) {
-        if (!session.artist || (!force && profileLoadedFor === session.artist)) return;
+    let profilePromise = null;
+    function loadProfile(force) {
+        if (!session.artist) return Promise.resolve();
+        if (!force && profileLoadedFor === session.artist) return profilePromise || Promise.resolve(); // laeuft schon / ist da
         profileLoadedFor = session.artist;
+        profilePromise = fetchProfileNow();
+        return profilePromise;
+    }
+    async function fetchProfileNow() {
         $('profileError').textContent = '';
         $('profileProgress').textContent = 'Profil wird geladen …';
         try {
@@ -2197,8 +2400,11 @@
                 collections: data.collections || [],
                 works: (Array.isArray(p.works) ? p.works : []).map((w) => ({
                     id: w.id, title: w.title || '', text: w.text || '', collection: w.collection || '',
-                    versions: (w.versions || []).map((v) => ({ src: v.src.replace(/^\/+/, ''), date: v.date }))
+                    versions: (w.versions || []).map((v) => ({ src: v.src.replace(/^\/+/, ''), date: v.date })),
+                    broll: (w.broll || []).map((b) => ({ src: b.src.replace(/^\/+/, ''), title: b.title || '' })),
+                    brollTitle: w.brollTitle || '', brollText: w.brollText || ''
                 })),
+                images: data.images || [],
                 worksChanged: false,
                 pictureOff: p.pictureOff === true,
                 spotPaths: [],
@@ -2322,7 +2528,8 @@
     }
 
     // ---------- Hochladen: Menues zum Durchklicken ----------
-    // Hochladen -> Zeitstrahl (Neuer Eintrag / mit B-Roll) | Galerie (Neue Kollektion) | Werk in Arbeit (Neue Version / Neues Werk)
+    // Hochladen -> Zeitstrahl (gleich das Formular) | Galerie (Neue Kollektion) | Werk in Arbeit (Neue Version / Neues Werk)
+    // B-Roll ist in jedem Formular optional dabei.
     // Profil und Spotlight stehen separat in den Profil-Einstellungen.
     let menuStack = [];
     function uploadMenu() {
@@ -2336,12 +2543,9 @@
         return {
             title: 'Was möchtest du hochladen?',
             items: [
-                { label: 'Zeitstrahl', hint: 'Ein Bild mit Datum', items: [
-                    { label: 'Neuer Eintrag', hint: 'Ein Bild', go: () => openTimelineForm(false) },
-                    { label: 'Eintrag mit B-Roll', hint: 'Hauptbild und weitere Bilder dahinter', go: () => openTimelineForm(true) }
-                ] },
+                { label: 'Zeitstrahl', hint: 'Ein Bild mit Datum, B-Roll optional', go: openTimelineForm },
                 { label: 'Galerie', hint: 'Mehrere Bilder als Kollektion', items: [
-                    { label: 'Neue Kollektion', hint: 'Bis 31 Bilder, das erste ist das Hauptbild', go: openGalleryForm }
+                    { label: 'Neue Kollektion', hint: 'Bis 31 Bilder – neue oder schon hochgeladene', go: openGalleryForm }
                 ] },
                 { label: 'Werk in Arbeit', hint: 'Versionen eines Bildes, die neueste zuerst', items: wipItems, needsProfile: true }
             ]
@@ -2400,9 +2604,8 @@
     function showPanel(name) {
         document.querySelectorAll('[data-tab-panel]').forEach((f) => { f.hidden = f.dataset.tabPanel !== name; });
     }
-    function openTimelineForm(withBroll) {
-        $('brollSection').hidden = !withBroll && !broll.length; // schon gewaehlte B-Roll bleibt sichtbar
-        $('uploadHeading').textContent = withBroll ? 'Zeitstrahl-Eintrag mit B-Roll' : 'Neuer Zeitstrahl-Eintrag';
+    function openTimelineForm() {
+        $('uploadHeading').textContent = 'Neuer Zeitstrahl-Eintrag';
         openSheet('uploadView');
         showPanel('timeline');
     }
@@ -2414,6 +2617,7 @@
     // ----- Werk in Arbeit (aus dem Menue): neues Werk mit einem oder mehreren Staenden, oder neue Staende -----
     const fmtIsoShort = (iso) => { const [y, m, d] = iso.split('-'); return `${Number(d)}.${Number(m)}.${y}`; };
     let wipMode = 'new';
+    let wipBrollFor = 'new'; // fuer welches Werk das B-Roll-Feld gerade steht
     let wipWorkId = null;
     let wipFormVersions = []; // [{ item, date }]
     function renderWipFormList() {
@@ -2436,6 +2640,8 @@
         $('wipFormText').value = '';
         $('wipFormError').textContent = '';
         resetSpotChoice($('wipForm'));
+        wipBroll.reset();
+        wipBrollFor = 'new';
         renderWipFormList();
     }
     function openWipForm(mode, workId) {
@@ -2450,6 +2656,13 @@
         $('wipFormReplace').textContent = '';
         if (profile) fillCollectionSelect($('wipFormCollection'), '');
         $('wipFormError').textContent = '';
+        // B-Roll: bei einem bestehenden Werk kommen neue Bilder zur bisherigen B-Roll dazu
+        // (beim Wechsel zu einem anderen Werk: dessen Ueberschrift und Text; gewaehlte Bilder bleiben)
+        const brollFor = w ? w.id : 'new';
+        if (brollFor !== wipBrollFor) {
+            wipBrollFor = brollFor;
+            wipBroll.setExisting(w ? (w.broll || []).length : 0, w ? w.brollTitle : '', w ? w.brollText : '');
+        }
         renderWipFormList();
         openSheet('uploadView');
         showPanel('wip');
@@ -2464,6 +2677,8 @@
         if (!wipFormVersions.length) { err.textContent = 'Bitte mindestens ein Foto auswählen.'; return; }
         if (isNew && !$('wipFormName').value.trim()) { err.textContent = 'Bitte einen Titel eingeben.'; return; }
         if (!isNew && !target) { err.textContent = 'Dieses Werk gibt es nicht mehr.'; return; }
+        const brollProblem = wipBroll.problem();
+        if (brollProblem) { err.textContent = brollProblem; return; }
         const days = spotChoice($('wipForm'));
         busy = true;
         $('wipFormButton').disabled = true;
@@ -2478,13 +2693,22 @@
                     collection: $('wipFormCollection').value, versions: wipFormVersions.slice() });
             }
             const payload = await worksPayload(works, $('wipFormProgress'));
+            // B-Roll des Werks: die bisherige bleibt, neue Bilder kommen hinten dazu
+            if (wipBroll.shown) {
+                const entry = payload.find((x) => x.id === id);
+                const sent = await wipBroll.send(1, wipBroll.items.length);
+                const before = isNew ? [] : (target.broll || []).map((b) => ({ src: `/${b.src.replace(/^\/+/, '')}`, title: b.title || '' }));
+                if (entry) Object.assign(entry, { broll: before.concat(sent), brollTitle: wipBroll.title, brollText: wipBroll.text });
+            }
             const body = { partial: true, works: payload };
             if (days) body.spotlight = { path: `work:${id}`, days };
             $('wipFormProgress').textContent = 'Wird gespeichert …';
             lastEntry = await api('/api/upload-profile', { method: 'POST', body: JSON.stringify(body) });
             profileLoadedFor = null;
             const n = wipFormVersions.length;
-            const title = isNew ? `Werk gestartet: ${$('wipFormName').value.trim()}` : `${n === 1 ? 'Neuer Stand' : `${n} neue Stände`}: ${target.title || 'Ohne Titel'}`;
+            const nb = wipBroll.items.length;
+            const title = (isNew ? `Werk gestartet: ${$('wipFormName').value.trim()}` : `${n === 1 ? 'Neuer Stand' : `${n} neue Stände`}: ${target.title || 'Ohne Titel'}`)
+                + (nb ? ` · ${nb} B-Roll` : '');
             resetWipForm();
             showDone('profile', title, days ? `Oben auf deinem Profil angepinnt (${days} Tage).` : 'Es steht jetzt im Zeitstrahl.');
         } catch (e) {
@@ -3623,11 +3847,15 @@
     });
 
     // ---------- Start ----------
+    tlBroll = makeBroll($('brollSection'), $('uploadError'), $('progress'));
+    galBroll = makeBroll(document.querySelector('#galleryForm .broll-box'), $('galError'), $('galProgress'),
+        'Skizzen, Studien, Zwischenschritte zur Kollektion – erscheinen in der Bildansicht beim Hauptbild. Mit ↑ die Reihenfolge ändern.');
+    wipBroll = makeBroll(document.querySelector('#wipForm .broll-box'), $('wipFormError'), $('wipFormProgress'),
+        'Skizzen, Studien, Notizen zum Werk – erscheinen hinter den Ständen. Mit ↑ die Reihenfolge ändern.');
     $('loginForm').addEventListener('submit', submitLogin);
     $('uploadForm').addEventListener('submit', submitUpload);
     $('mainFile').addEventListener('change', (e) => pickMain(e.target.files[0]));
     $('mainChange').addEventListener('click', () => $('mainFile').click());
-    $('brollFiles').addEventListener('change', (e) => addBroll(Array.from(e.target.files)));
     $('entryDate').addEventListener('input', () => { dateTouched = true; updateResultName(); });
     $('entryTitle').addEventListener('input', updateResultName);
     $('again').addEventListener('click', () => { openMenu(); $('sheet').scrollTop = 0; });
@@ -3662,6 +3890,7 @@
     $('newSecret').addEventListener('click', newSecret);
     $('agreementForm').addEventListener('submit', submitAgreement);
     $('galFiles').addEventListener('change', (e) => addGallery(Array.from(e.target.files)));
+    $('galPickOwn').addEventListener('click', toggleOwnPicker);
     $('galleryForm').addEventListener('submit', submitGallery);
     $('profileForm').addEventListener('submit', submitProfile);
     $('picFile').addEventListener('change', (e) => pickProfilePicture(e.target.files[0]));

@@ -79,13 +79,28 @@ jobs:
 
           scan('.', '')
 
+          # B-Roll einer Kollektion: collection/<kuenstler>/<ordner>/broll/b1_....jpg
+          # -> { "collection/1/collection3": ["collection/1/collection3/broll/b1_skizze.jpg", ...] }
+          if os.path.isdir('../collection'):
+              for artist in sorted(os.listdir('../collection')):
+                  adir = os.path.join('../collection', artist)
+                  if artist.startswith('.') or not os.path.isdir(adir):
+                      continue
+                  for folder in sorted(os.listdir(adir)):
+                      bdir = os.path.join(adir, folder, 'broll')
+                      if folder.startswith('.') or not os.path.isdir(bdir):
+                          continue
+                      files = broll_in(bdir, f'collection/{artist}/{folder}/broll')
+                      if files:
+                          broll[f'collection/{artist}/{folder}'] = files
+
           with open('timeline.json', 'w', encoding='utf-8') as f:
               json.dump(entries, f, indent=2, ensure_ascii=False)
               f.write('\n')
           with open('broll.json', 'w', encoding='utf-8') as f:
               json.dump(broll, f, indent=2, ensure_ascii=False)
               f.write('\n')
-          print(f'{len(entries)} Eintraege, B-Roll fuer {len(broll)} Bilder')
+          print(f'{len(entries)} Eintraege, B-Roll fuer {len(broll)} Bilder/Kollektionen')
 
           # Upload-Datum jeder Collection, z.B. { "1/collection1": "2026-11-01" }.
           # Bestehende Eintraege bleiben (auch von Hand aenderbar), neue Ordner bekommen das heutige Datum

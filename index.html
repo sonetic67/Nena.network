@@ -3784,6 +3784,54 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         text-transform: uppercase;
     }
 
+    /* ===== SPOTLIGHT ALS VOLLBILD (Kuenstlerseite): kein Profilbild, Name oben rechts beim Zeitstrahl ===== */
+    .artist-aside-name,
+    .artist-spot-name { display: none; }
+    @media (min-width: 901px) {
+        .artist-layout.spot-hero .artist-timeline { padding-top: var(--artist-top); }
+        .artist-layout.spot-hero .artist-aside-name,
+        .artist-layout.spot-hero.no-timeline .artist-spot-name {
+            display: block;
+            margin: 0 0 1.8rem;
+            color: var(--accent-red);
+            font-family: "Anton", Impact, "Arial Narrow", sans-serif;
+            font-size: clamp(2.2rem, 3.4vw, 3.6rem);
+            font-weight: 400;
+            line-height: 0.92;
+            letter-spacing: 0.01em;
+            text-transform: uppercase;
+            overflow-wrap: anywhere;
+        }
+        .artist-layout.spot-hero.no-timeline .artist-spot-name { align-self: flex-end; text-align: right; margin: -0.5rem 0 1rem; }
+        #artistMain .artist-spotlight.is-hero {
+            min-height: calc(100vh - var(--artist-top) - 3.5rem);
+            grid-template-columns: fit-content(70%) minmax(240px, 1fr);
+            align-items: end;
+            gap: 2.6rem;
+            margin-bottom: 3.5rem;
+            padding-bottom: 2.6rem;
+        }
+        #artistMain .artist-spotlight.is-hero .artist-spotlight-frame img {
+            max-height: calc(100vh - var(--artist-top) - 4.5rem);
+            min-height: 0;
+        }
+        #artistMain .artist-spotlight.is-hero .pick-title { font-size: clamp(1.5rem, 2.6vw, 2.6rem); }
+        #artistMain .artist-spotlight.is-hero .artist-big { display: none; } /* Name steht oben rechts */
+        #artistMain .artist-spotlight.is-hero .artist-spotlight-frame.artist-hero-frame { margin-top: 0 !important; }
+        /* Querformat: das Bild nimmt die ganze Spaltenbreite (bis Bildschirmhoehe), der Text steht darunter */
+        #artistMain .artist-spotlight.is-hero.is-wide { grid-template-columns: minmax(0, 1fr); align-items: start; gap: 1.8rem; }
+        #artistMain .artist-spotlight.is-hero.is-wide .artist-spotlight-frame img { max-height: calc(100vh - var(--artist-top) - 2.5rem); }
+        #artistMain .artist-spotlight.is-hero.is-wide .artist-spotlight-text { max-width: 46rem; }
+    }
+    @media (max-width: 900px) {
+        /* randlos ueber die ganze Breite (die negativen Raender brauchen eine freie Breite) */
+        body #artistMain .artist-spotlight-frame.artist-hero-frame { width: auto; max-width: none; }
+        /* beim Einrasten bleibt das Logo ueber dem Bild frei */
+        html.reels #artistMain .artist-spotlight.is-hero { scroll-margin-top: 64px; }
+        /* ganz oben ist auch ein Rastpunkt: die Seite springt beim Laden nicht unter das Logo */
+        html.reels #artistMain > .artist-back { scroll-snap-align: start; scroll-margin-top: 100vh; }
+    }
+
     /* ===== SPOTLIGHT MIT VERSIONEN: neueste gross, aeltere als Leiste zum Durchscrollen ===== */
     .artist-spotlight .spot-versions {
         grid-column: 1 / -1;
@@ -3836,7 +3884,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         .spot-version-date { padding: 0 0.6rem 0.2rem; }
     }
 
-    /* ===== VERSIONEN IM VOLLBILD (Cover Flow): Mitte gerade und gross, daneben gedreht ===== */
+    /* ===== STAENDE IM VOLLBILD: grosses Bild, darunter ein Fader mit den Daten ===== */
     .vflow {
         position: fixed;
         inset: 0;
@@ -3883,56 +3931,40 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         letter-spacing: 0.14em;
         text-transform: uppercase;
     }
-    .vflow-track {
-        --vf-w: min(36vw, 560px);
-        --vf-pull: 16;                  /* so viel (in % der Breite) ruecken die Versionen daneben zur Mitte */
+    /* alle Staende uebereinander, das Bild so gross wie moeglich */
+    .vflow-stage {
+        position: relative;
         flex: 1;
         min-height: 0;
-        display: flex;
-        align-items: center;
-        overflow-x: auto;
-        overflow-y: hidden;
-        scroll-snap-type: x mandatory;
-        scrollbar-width: none;
-        padding: 0 calc(50vw - var(--vf-w) / 2);
-        perspective: 1100px;
+        margin: 0 2rem;
+        touch-action: pan-y;
+        cursor: ew-resize;
+        user-select: none;
     }
-    .vflow-track::-webkit-scrollbar { display: none; }
-    .vflow-slide {
+    .vflow-stage img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        opacity: 0;
+        pointer-events: none;
+    }
+    .vflow-fader {
         flex: none;
-        width: var(--vf-w);
-        margin: 0;
-        position: relative;
-        display: flex;
-        justify-content: center;
-        scroll-snap-align: center;
+        width: min(720px, calc(100% - 4rem));
+        margin: 0 auto;
+        padding: 1rem 0 1.6rem;
     }
-    .vflow-slide:not(.is-center) { cursor: pointer; }
-    .vflow-card {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 0.8rem;
-        will-change: transform, opacity;
-    }
-    .vflow-card img {
-        display: block;
-        max-width: 100%;
-        max-height: calc(100vh - 260px);
-        max-height: calc(100svh - 260px);
-        width: auto;
-        height: auto;
-        /* Spiegelung unter dem Bild wie beim iPod */
-        -webkit-box-reflect: below 3px linear-gradient(transparent 72%, rgba(255, 255, 255, 0.22));
-    }
-    .vflow-card figcaption {
+    .vflow-now {
         display: flex;
         align-items: baseline;
-        gap: 0.7rem;
-        order: -1; /* Datum ueber dem Bild, darunter bleibt Platz fuer die Spiegelung */
+        justify-content: center;
+        gap: 0.8rem;
+        margin-bottom: 0.9rem;
     }
     .vflow-date {
-        font-size: 0.65rem;
+        font-size: 0.75rem;
         font-weight: 700;
         letter-spacing: 0.2em;
         text-transform: uppercase;
@@ -3944,37 +3976,95 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         letter-spacing: 0.2em;
         text-transform: uppercase;
     }
-    .vflow-foot {
-        flex: none;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 1.6rem;
-        height: 64px;
-    }
     .vflow-count {
-        min-width: 4.5em;
-        text-align: center;
         color: var(--subtext-color);
-        font-size: 0.7rem;
-        letter-spacing: 0.2em;
+        font-size: 0.65rem;
+        letter-spacing: 0.16em;
     }
-    .vflow-step {
-        padding: 0.4rem 0.8rem;
+    .vflow-rail { position: relative; padding-bottom: 1.6rem; }
+    .vflow-range {
+        -webkit-appearance: none;
+        appearance: none;
+        display: block;
+        width: 100%;
+        height: 24px;
+        margin: 0;
+        background: transparent;
+        cursor: pointer;
+    }
+    .vflow-range::-webkit-slider-runnable-track { height: 1px; background: var(--text-color); }
+    .vflow-range::-moz-range-track { height: 1px; background: var(--text-color); }
+    .vflow-range::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 18px;
+        height: 18px;
+        margin-top: -9px;
+        border: 0;
+        border-radius: 50%;
+        background: var(--accent-red);
+    }
+    .vflow-range::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--accent-red); }
+    .vflow-range:focus-visible { outline: none; }
+    .vflow-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(153, 15, 2, 0.25); }
+    /* Daten unter dem Fader, je an der Stelle ihres Stands */
+    .vflow-ticks { position: absolute; left: 9px; right: 9px; top: 18px; height: 1.6rem; }
+    .vflow-tick {
+        position: absolute;
+        top: 0;
+        transform: translateX(-50%);
+        padding: 8px 4px 0;
         border: 0;
         background: none;
-        color: var(--text-color);
-        font-size: 1.1rem;
+        color: var(--subtext-color);
+        font-size: 0.6rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        white-space: nowrap;
         cursor: pointer;
-        transition: color 0.2s ease, opacity 0.2s ease;
     }
-    .vflow-step:hover { color: var(--accent-red); }
-    .vflow-step:disabled { opacity: 0.2; cursor: default; }
+    .vflow-tick::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 50%;
+        width: 1px;
+        height: 5px;
+        background: var(--subtext-color);
+    }
+    .vflow-tick.is-now { color: var(--accent-red); }
+    .vflow-tick.is-now::before { background: var(--accent-red); }
     .vflow-close { padding: 0; border: 0; background: none; }
+    .vflow-broll {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        margin-left: auto;
+        padding: 0.4rem 0;
+        border: 0;
+        background: none;
+        color: var(--accent-red);
+        font: inherit;
+        font-size: 0.62rem;
+        font-weight: 700;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        cursor: pointer;
+    }
+    .vflow-broll[hidden] { display: none; }
+    .vflow-broll svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+    @media (hover: hover) {
+        .vflow-broll:hover svg rect { fill: var(--accent-red); }
+    }
     @media (max-width: 900px) {
-        .vflow-track { --vf-w: 74vw; --vf-pull: 34; }
         .vflow-head { padding-left: 1.4rem; }
         .vflow-artist { display: none; }
+        .vflow-stage { margin: 0; }
+        .vflow-fader { width: calc(100% - 3rem); padding-bottom: 1.2rem; }
+        .vflow-range { height: 36px; }
+        .vflow-range::-webkit-slider-thumb { width: 26px; height: 26px; margin-top: -13px; }
+        .vflow-range::-moz-range-thumb { width: 26px; height: 26px; }
+        .vflow-ticks { left: 13px; right: 13px; top: 26px; }
     }
 
     /* ===== ZUFALLSBILD (Startseite) & SPOTLIGHT (Kuenstlerseite) =====
@@ -4258,6 +4348,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         <section class="artist-main" id="artistMain"></section>
         <div class="artist-divider" aria-hidden="true"></div>
         <aside class="artist-timeline">
+            <p class="artist-aside-name" id="artistAsideName" aria-hidden="true"></p>
             <p class="artist-timeline-title" data-i18n="artistTimeline">Zeitstrahl</p>
             <div class="artist-timeline-list" id="artistTimelineList"></div>
         </aside>
@@ -6133,8 +6224,17 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
           });
           label.appendChild(art);
         }
-        label.appendChild(createLikeButton(wrapper));
+        const likeBtn = createLikeButton(wrapper);
+        label.appendChild(likeBtn);
         heroStack.appendChild(label);
+        // B-Roll der Kollektion (Skizzen usw.): beim Hauptbild, wie bei einem Zeitstrahl-Eintrag
+        if (artist) {
+          brollMapOnce().then((map) => loadBrollSet(map[`collection/${artist}/${folder}`] || [])).then((set) => {
+            if (!set) return;
+            entry.broll = set;
+            label.insertBefore(createBrollBadge(set.images.length, () => openCollectionWithBroll(images)), likeBtn);
+          }).catch(() => {});
+        }
         wrapper.appendChild(hero);
         const knownLikes = likeState[wrapper.dataset.key]; // schon vorab geholt: gleich mit den richtigen Likes einsortieren
         wrapper.dataset.likes = String(knownLikes ? knownLikes.count : 0);
@@ -7342,7 +7442,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       };
       let bigUsed = false;
       let host = main; // hierhin kommen Sortierung und Collections
-      if (prof && prof.picture) {
+      // Spotlight aktiv: es steht als Vollbild ganz oben, ohne Profilbild (der Name steht am Desktop oben rechts)
+      if (prof && prof.picture && !spot) {
         const section = document.createElement('section');
         section.className = 'artist-collection artist-profile-section';
         section.classList.toggle('has-text', !!prof.text); // Handy: Bild schwebt links, Text fliesst daneben
@@ -7375,21 +7476,39 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         section.appendChild(right);
         main.appendChild(section);
         host = right;
-      } else if (prof && prof.text) {
+      } else if (prof && prof.text && !spot) {
         const box = document.createElement('div');
         box.className = 'artist-profile';
         box.appendChild(profText());
         main.appendChild(box);
       }
 
-      // Spotlight: ueber den Collections angepinnt (wie ein angehefteter Beitrag).
-      // Ohne Profilbild steht es ganz oben und traegt den grossen Namen.
+      // Spotlight: Vollbild ganz oben. Am Desktop steht der Name oben rechts beim Zeitstrahl,
+      // am Handy gross unter dem Bild (verschwindet wie sonst). Der Profiltext folgt darunter.
       const side = host !== main; // Collections neben dem Profilbild (andere Darstellung)
       let feed = host;            // hierhin kommen Sortierung und Collections
       if (spot) {
-        const spotEl = buildSpotlight(spot, bigUsed ? null : code);
+        const nameEl = document.createElement('h1');
+        nameEl.className = 'artist-spot-name'; // nur ohne Zeitstrahl-Spalte (Desktop): oben rechts
+        nameEl.textContent = artistName(code);
+        host.appendChild(nameEl);
+        const spotEl = buildSpotlight(spot, code);
+        spotEl.classList.add('is-hero');
+        // Querformat oder Hochformat? Danach richtet sich das Vollbild auf dem Desktop
+        const heroImg = spotEl.querySelector('.artist-spotlight-frame img');
+        const markWide = () => {
+          if (heroImg.naturalWidth) spotEl.classList.toggle('is-wide', heroImg.naturalWidth / heroImg.naturalHeight > 1.15);
+        };
+        heroImg.addEventListener('load', markWide);
+        if (heroImg.complete) markWide();
         host.appendChild(spotEl);
         bigUsed = true;
+        if (prof && prof.text) {
+          const box = document.createElement('div');
+          box.className = 'artist-profile';
+          box.appendChild(profText());
+          host.appendChild(box);
+        }
         // Handy: passt das Spotlight auf den Bildschirm, bleibt es stehen und der Rest schiebt sich darueber (wie Reels)
         feed = document.createElement('div');
         feed.className = 'artist-after-spot';
@@ -7518,6 +7637,11 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     });
 
     requestAnimationFrame(updateArtistDivider);
+
+    // Spotlight aktiv: Name oben rechts ueber dem Zeitstrahl (Desktop)
+    layoutEl.classList.toggle('spot-hero', !!spot);
+    const asideName = document.getElementById('artistAsideName');
+    if (asideName) asideName.textContent = artistName(code);
 
     // --- Rechts: Zeitstrahl dieses Kuenstlers (ohne Eintraege: Spalte und Linie ausgeblendet) ---
     const items = timelineAllItems.filter((it) => it.artistCode === code);
@@ -7734,8 +7858,32 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     return btn;
   }
 
+  // Wie in der Bildansicht selbst: erst erscheint das Bild (mit der B-Roll am Rand),
+  // dann gleitet die Liste genau so heraus wie beim Klick auf das Symbol
+  function openBrollSoon() {
+    const openedIndex = lightboxIndex;
+    setTimeout(() => {
+      if (lightboxOverlay.classList.contains('active') && lightboxIndex === openedIndex) setBrollOpen(true);
+    }, 380);
+  }
+  // Kollektion: Hauptbild mit seiner B-Roll
+  function openCollectionWithBroll(images) {
+    openLightbox(images[0].src, images[0].title, images[0].description, images, 0);
+    openBrollSoon();
+  }
+  // Werk in Arbeit: ein Stand (sonst der neueste) mit der B-Roll des Werks
+  function openWorkBroll(work, src) {
+    const entry = { src: src || work.versions[0].src, title: work.title || t('untitled'), description: work.text || '', broll: work.broll };
+    openLightbox(entry.src, entry.title, entry.description, [entry], 0);
+    openBrollSoon();
+  }
+
   // Oeffnet ein Timeline-Bild in der Bildansicht und klappt gleich die B-Roll-Liste auf
   function openTimelineItemWithBroll(item, pool) {
+    if (item.isWork) {
+      openWorkBroll(item.work);
+      return;
+    }
     if (item.isCollection) {
       openLightbox(item.images[0].src, item.images[0].title, item.images[0].description, item.images, 0);
     } else {
@@ -7746,12 +7894,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       openLightbox(list[idx].src, list[idx].title, list[idx].description, list, idx);
       if (!pool) followTimelineOnClose(singles);
     }
-    // Wie in der Bildansicht selbst: erst erscheint das Bild (mit der B-Roll am Rand),
-    // dann gleitet die Liste genau so heraus wie beim Klick auf das Symbol
-    const openedIndex = lightboxIndex;
-    setTimeout(() => {
-      if (lightboxOverlay.classList.contains('active') && lightboxIndex === openedIndex) setBrollOpen(true);
-    }, 380);
+    openBrollSoon();
   }
 
   // Zentraler Klick-Handler für das aktive Timeline-Bild
@@ -8104,7 +8247,13 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
 
   let timelineAllItems = [];
 
-  // timeline/broll.json: { "28102026_wanderweg im herbstwald_1.jpg": ["28102026_wanderweg im herbstwald_1/b1_28102026_skizze.jpg", ...] }
+  // timeline/broll.json: { "28102026_wanderweg im herbstwald_1.jpg": ["28102026_wanderweg im herbstwald_1/b1_28102026_skizze.jpg", ...],
+  //                        "collection/1/collection3": ["collection/1/collection3/broll/b1_skizze.jpg", ...] }
+  let brollMapPromise = null;
+  function brollMapOnce() {
+    if (!brollMapPromise) brollMapPromise = loadBrollMap();
+    return brollMapPromise;
+  }
   async function loadBrollMap() {
     try {
       const res = await fetch('/timeline/broll.json', { cache: 'no-cache' });
@@ -8124,10 +8273,13 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     return paths.slice().sort((a, b) => num(a) - num(b)).map((p) => {
       const file = String(p).split('/').pop().replace(/^b\d+[_-]?/i, '');
       const meta = parseFilenameToMetadata(file);
+      const clean = String(p).replace(/^\.?\/+/, '');
+      const rel = clean.replace(/^timeline\//, '');
       return {
         num: num(p),
-        path: String(p).replace(/^\.?\/+/, '').replace(/^timeline\//, ''),
-        src: '/timeline/' + String(p).replace(/^\.?\/+/, '').replace(/^timeline\//, ''),
+        path: rel,
+        // B-Roll einer Kollektion liegt unter /collection/..., die vom Zeitstrahl unter /timeline/...
+        src: /^collection\//.test(clean) ? `/${clean}` : `/timeline/${rel}`,
         title: meta.title || meta.location || meta.dateText || 'B-Roll',
         description: [meta.location && meta.title ? meta.location : '', meta.dateText].filter(Boolean).join(' · ')
       };
@@ -8145,9 +8297,9 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const set = { title: '', images, blocks: [] };
     const texts = []; // { after, text }
 
-    const folder = images[0].path.slice(0, images[0].path.lastIndexOf('/'));
+    const folder = images[0].src.slice(0, images[0].src.lastIndexOf('/'));
     try {
-      const res = await fetch(`/timeline/${folder}/info.txt`);
+      const res = await fetch(`${folder}/info.txt`);
       const type = res.headers.get('content-type') || '';
       if (res.ok && !type.includes('text/html')) {
         let last = 0;
@@ -8210,7 +8362,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       if (!response.ok) return;
       const candidateFiles = await response.json();
       await artistsReady;
-      const brollMap = await loadBrollMap();
+      const brollMap = await brollMapOnce();
 
       // B-Roll-Dateien ("ORDNER/b1_....jpg") sind nie eigene Timeline-Eintraege. Steht so eine Datei
       // in timeline.json (z.B. vom alten Workflow) und fehlt broll.json, wird sie hier dem Bild
@@ -8825,9 +8977,25 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       if (!versions.length) return null;
       return {
         id: String(w.id), title: typeof w.title === 'string' ? w.title : '', text: typeof w.text === 'string' ? w.text : '', versions,
-        collection: /^collection\d+$/.test(String(w.collection || '')) ? String(w.collection) : ''
+        collection: /^collection\d+$/.test(String(w.collection || '')) ? String(w.collection) : '',
+        broll: workBrollSet(w)
       };
     }).filter(Boolean);
+  }
+
+  // B-Roll eines Werks (Skizzen usw.) als Liste fuer die Bildansicht: Ueberschrift, Text, dann die Bilder
+  function workBrollSet(w) {
+    const list = (Array.isArray(w.broll) ? w.broll : [])
+      .filter((b) => b && typeof b.src === 'string' && /^\/profiles\/\d+-b-[0-9a-f]{8}\.jpg$/.test(b.src));
+    if (!list.length) return null;
+    const images = list.map((b, i) => ({
+      num: i + 1, path: b.src.slice(1), src: b.src, description: '',
+      title: (typeof b.title === 'string' && b.title.trim()) || `${LANG === 'en' ? 'Image' : 'Bild'} ${i + 1}`
+    }));
+    const blocks = [];
+    if (typeof w.brollText === 'string' && w.brollText.trim()) blocks.push({ type: 'text', text: w.brollText.trim() });
+    images.forEach((img) => blocks.push({ type: 'img', ...img }));
+    return { title: typeof w.brollTitle === 'string' ? w.brollTitle.trim() : '', images, blocks };
   }
 
   // Werke in Arbeit, die einer Collection zugeordnet sind (werden ans Ende der Collection gesetzt)
@@ -8877,7 +9045,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         items.push({
           src: newest.src, title: work.title || t('untitled'), location: '', artistCode: codes[i],
           dateText: formatIsoDay(newest.date), dateObj: new Date(y, m - 1, d), order: 0,
-          description: work.text || '', isWork: true, work
+          description: work.text || '', isWork: true, work, broll: work.broll
         });
         if (work.collection) {
           // steht auch in einer Collection (am Ende, wie ein weiteres Bild)
@@ -8897,8 +9065,10 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     return d.toLocaleDateString(LANG === 'en' ? 'en-GB' : 'de-CH', { day: 'numeric', month: 'long', year: 'numeric' });
   }
 
-  // ----- Versionen im Vollbild: neueste zuerst, aeltere nach rechts wischen (Cover Flow wie beim iPod) -----
+  // ----- Staende im Vollbild: ein grosses Bild, darunter ein Fader mit den Daten -----
+  // Links der aelteste, rechts der neueste Stand; beim Schieben blendet ein Stand in den naechsten ueber.
   let versionFlowEl = null;
+  let vf = null; // { versions (alt -> neu), imgs, value, raf }
   function versionFlow() {
     if (versionFlowEl) return versionFlowEl;
     const el = document.createElement('div');
@@ -8906,110 +9076,150 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
     el.innerHTML = '<div class="vflow-head"><span class="vflow-kicker"></span><span class="vflow-title"></span>'
-      + '<span class="vflow-artist"></span></div><div class="vflow-track"></div>'
-      + '<div class="vflow-foot"><button type="button" class="vflow-step" data-step="-1" aria-label="←">←</button>'
-      + '<span class="vflow-count"></span><button type="button" class="vflow-step" data-step="1" aria-label="→">→</button></div>'
+      + '<span class="vflow-artist"></span><button type="button" class="vflow-broll" hidden>'
+      + '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="14" height="14"></rect><polyline points="3,7 3,21 17,21"></polyline></svg>'
+      + '<span class="vflow-broll-label"></span></button></div><div class="vflow-stage"></div>'
+      + '<div class="vflow-fader"><div class="vflow-now"><span class="vflow-date"></span><span class="vflow-tag"></span>'
+      + '<span class="vflow-count"></span></div><div class="vflow-rail"><input type="range" class="vflow-range" min="0" max="1" step="0.001" value="0">'
+      + '<div class="vflow-ticks"></div></div></div>'
       + '<button type="button" class="event-close-btn vflow-close"><span class="red-dot-btn"></span></button>';
     document.body.appendChild(el);
-    const track = el.querySelector('.vflow-track');
-    let raf = 0;
-    track.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; versionFlowPaint(); }); }, { passive: true });
+    const range = el.querySelector('.vflow-range');
+    range.addEventListener('input', () => { cancelAnimationFrame(vf && vf.raf); versionFlowPaint(Number(range.value)); });
+    // loslassen: auf den naechsten Stand einrasten (Zwischenstellungen gehen beim Schieben)
+    range.addEventListener('change', () => versionFlowGo(Math.round(Number(range.value))));
     el.querySelector('.vflow-close').addEventListener('click', closeVersionFlow);
-    el.querySelectorAll('.vflow-step').forEach((b) => b.addEventListener('click', () => versionFlowGo(versionFlowIndex() + Number(b.dataset.step))));
-    el.addEventListener('click', (e) => { if (e.target === el || e.target === track) closeVersionFlow(); });
+    // B-Roll des Werks: oeffnet die Bildansicht darueber (mit dem gerade gezeigten Stand), schliessen fuehrt hierher zurueck
+    el.querySelector('.vflow-broll').addEventListener('click', () => {
+      if (!vf || !vf.work.broll) return;
+      openWorkBroll(vf.work, vf.versions[Math.round(vf.value)].src);
+    });
+    // auf dem Bild wischen = am Fader schieben
+    const stage = el.querySelector('.vflow-stage');
+    let drag = null;
+    stage.addEventListener('pointerdown', (e) => {
+      if (!vf || vf.versions.length < 2) return;
+      drag = { x: e.clientX, v: vf.value, moved: false };
+      stage.setPointerCapture(e.pointerId);
+    });
+    stage.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x;
+      if (Math.abs(dx) > 6) drag.moved = true;
+      // eine Bildbreite = zwei Staende
+      const v = Math.max(0, Math.min(vf.versions.length - 1, drag.v - (dx / stage.clientWidth) * 2));
+      cancelAnimationFrame(vf.raf);
+      versionFlowPaint(v);
+    });
+    const end = () => {
+      if (!drag) return;
+      const moved = drag.moved;
+      drag = null;
+      if (moved) versionFlowGo(Math.round(vf.value));
+    };
+    stage.addEventListener('pointerup', end);
+    stage.addEventListener('pointercancel', end);
+    el.addEventListener('click', (e) => { if (e.target === el) closeVersionFlow(); });
     document.addEventListener('keydown', (e) => {
       if (!el.classList.contains('active')) return;
+      if (lightboxOverlay.classList.contains('active')) return; // B-Roll darueber offen: die Bildansicht ist dran
       if (e.key === 'Escape') { e.stopPropagation(); closeVersionFlow(); }
-      if (e.key === 'ArrowRight') versionFlowGo(versionFlowIndex() + 1);
-      if (e.key === 'ArrowLeft') versionFlowGo(versionFlowIndex() - 1);
+      if (e.key === 'ArrowRight') { e.preventDefault(); versionFlowGo(Math.round(vf.value) + 1); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); versionFlowGo(Math.round(vf.value) - 1); }
     }, true);
-    window.addEventListener('resize', () => { if (el.classList.contains('active')) versionFlowPaint(); });
     versionFlowEl = el;
     return el;
   }
 
-  function versionFlowSlides() { return Array.from(versionFlow().querySelectorAll('.vflow-slide')); }
-  function versionFlowIndex() {
-    const track = versionFlow().querySelector('.vflow-track');
-    const mid = track.scrollLeft + track.clientWidth / 2;
-    let best = 0;
-    let dist = Infinity;
-    versionFlowSlides().forEach((s, i) => {
-      const d = Math.abs(s.offsetLeft + s.offsetWidth / 2 - mid);
-      if (d < dist) { dist = d; best = i; }
-    });
-    return best;
-  }
-  function versionFlowGo(i, instant) {
-    const slides = versionFlowSlides();
-    const s = slides[Math.max(0, Math.min(slides.length - 1, i))];
-    if (!s) return;
-    const track = versionFlow().querySelector('.vflow-track');
-    track.scrollTo({ left: s.offsetLeft + s.offsetWidth / 2 - track.clientWidth / 2, behavior: instant ? 'auto' : 'smooth' });
-  }
-  // Cover Flow: die Version in der Mitte gerade und gross, die daneben gedreht, kleiner und blasser
-  function versionFlowPaint() {
+  // Stellung v (0 = aeltester Stand, n-1 = neuester): jedes Bild so sichtbar, wie nah v an ihm ist
+  function versionFlowPaint(v) {
     const el = versionFlow();
-    const track = el.querySelector('.vflow-track');
-    const mid = track.scrollLeft + track.clientWidth / 2;
-    const slides = versionFlowSlides();
-    const pull = parseFloat(getComputedStyle(track).getPropertyValue('--vf-pull')) || 0;
-    slides.forEach((s) => {
-      const d = (s.offsetLeft + s.offsetWidth / 2 - mid) / s.offsetWidth; // 0 = Mitte, 1 = eine Version daneben
-      const a = Math.max(-1.6, Math.min(1.6, d));
-      const near = Math.min(1, Math.abs(a));
-      s.firstElementChild.style.transform = `translateX(${-a * pull}%) perspective(1100px) rotateY(${-a * 42}deg) scale(${1 - near * 0.2})`;
-      s.firstElementChild.style.opacity = String(1 - Math.min(1, Math.abs(a) / 1.6) * 0.55);
-      s.style.zIndex = String(100 - Math.round(Math.abs(d) * 10));
-      s.classList.toggle('is-center', Math.abs(d) < 0.5);
+    const n = vf.versions.length;
+    vf.value = v;
+    vf.imgs.forEach((img, i) => {
+      const o = Math.max(0, 1 - Math.abs(v - i));
+      img.style.opacity = String(o);
+      img.style.zIndex = String(Math.round(o * 10));
     });
-    const i = versionFlowIndex();
-    el.querySelector('.vflow-count').textContent = `${i + 1} / ${slides.length}`;
-    el.querySelectorAll('.vflow-step')[0].disabled = i === 0;
-    el.querySelectorAll('.vflow-step')[1].disabled = i === slides.length - 1;
+    const i = Math.max(0, Math.min(n - 1, Math.round(v)));
+    el.querySelector('.vflow-range').value = String(v);
+    el.querySelector('.vflow-date').textContent = formatIsoDay(vf.versions[i].date);
+    el.querySelector('.vflow-tag').textContent = i === n - 1 && n > 1 ? t('newest') : '';
+    el.querySelector('.vflow-count').textContent = n > 1 ? `${i + 1} / ${n}` : '';
+    el.querySelectorAll('.vflow-tick').forEach((tk, k) => tk.classList.toggle('is-now', k === i));
   }
 
+  // weich zum Stand i blenden
+  function versionFlowGo(i) {
+    const n = vf.versions.length;
+    const to = Math.max(0, Math.min(n - 1, i));
+    const from = vf.value;
+    const start = performance.now();
+    const dur = Math.min(520, 180 + Math.abs(to - from) * 220);
+    cancelAnimationFrame(vf.raf);
+    const step = (now) => {
+      const k = Math.min(1, (now - start) / dur);
+      const e = 1 - Math.pow(1 - k, 3);
+      versionFlowPaint(from + (to - from) * e);
+      if (k < 1) vf.raf = requestAnimationFrame(step);
+    };
+    vf.raf = requestAnimationFrame(step);
+  }
+
+  // start = Index in der Liste "neueste zuerst" (0 = neuester)
   function openVersionFlow(wip, artist, start) {
     const el = versionFlow();
+    const versions = wip.versions.slice().reverse(); // alt -> neu
+    const n = versions.length;
     el.querySelector('.vflow-kicker').textContent = t('inProgress');
     el.querySelector('.vflow-title').textContent = wip.title || t('untitled');
     el.querySelector('.vflow-artist').textContent = artist ? artistName(artist) : '';
     el.querySelector('.vflow-close').setAttribute('aria-label', t('close'));
-    const track = el.querySelector('.vflow-track');
-    track.innerHTML = '';
-    wip.versions.forEach((v, i) => {
-      const slide = document.createElement('figure');
-      slide.className = 'vflow-slide';
-      const inner = document.createElement('div');
-      inner.className = 'vflow-card';
+    const brollBtn = el.querySelector('.vflow-broll');
+    brollBtn.hidden = !wip.broll;
+    brollBtn.title = t('broll');
+    brollBtn.querySelector('.vflow-broll-label').textContent = wip.broll ? `B-Roll · ${wip.broll.images.length}` : '';
+    const stage = el.querySelector('.vflow-stage');
+    stage.innerHTML = '';
+    const imgs = versions.map((v) => {
       const img = document.createElement('img');
       img.alt = `${wip.title || ''} ${formatIsoDay(v.date)}`.trim();
       img.decoding = 'async';
-      setSizedSrc(img, v.src, 'hero');
-      const cap = document.createElement('figcaption');
-      const date = document.createElement('span');
-      date.className = 'vflow-date';
-      date.textContent = formatIsoDay(v.date);
-      cap.appendChild(date);
-      if (i === 0 && wip.versions.length > 1) {
-        const tag = document.createElement('span');
-        tag.className = 'vflow-tag';
-        tag.textContent = t('newest');
-        cap.appendChild(tag);
-      }
-      inner.append(img, cap);
-      slide.appendChild(inner);
-      // Version daneben antippen: in die Mitte holen
-      slide.addEventListener('click', (e) => { e.stopPropagation(); if (!slide.classList.contains('is-center')) versionFlowGo(i); });
-      track.appendChild(slide);
+      img.draggable = false;
+      setSizedSrc(img, v.src, 'full');
+      stage.appendChild(img);
+      return img;
     });
+    const range = el.querySelector('.vflow-range');
+    range.max = String(Math.max(1, n - 1));
+    range.disabled = n < 2;
+    range.setAttribute('aria-label', t('inProgress'));
+    el.querySelector('.vflow-rail').hidden = n < 2;
+    // Daten unter dem Fader: alle, wenn es wenige sind; sonst erster, letzter und jeder k-te
+    const ticks = el.querySelector('.vflow-ticks');
+    ticks.innerHTML = '';
+    const every = n <= 7 ? 1 : Math.ceil(n / 6);
+    versions.forEach((v, i) => {
+      const tk = document.createElement('button');
+      tk.type = 'button';
+      tk.className = 'vflow-tick';
+      tk.style.left = n > 1 ? `${(i / (n - 1)) * 100}%` : '50%';
+      const [y, m, d] = v.date.split('-');
+      tk.textContent = i === 0 || i === n - 1 || i % every === 0 ? `${Number(d)}.${Number(m)}.` : '';
+      tk.title = formatIsoDay(v.date);
+      tk.setAttribute('aria-label', formatIsoDay(v.date));
+      tk.addEventListener('click', () => versionFlowGo(i));
+      ticks.appendChild(tk);
+    });
+    vf = { versions, imgs, value: 0, raf: 0, work: wip };
+    versionFlowPaint(Math.max(0, n - 1 - (start || 0)));
     el.classList.add('active');
     document.documentElement.classList.add('vflow-open');
-    requestAnimationFrame(() => { versionFlowGo(start || 0, true); versionFlowPaint(); });
   }
 
   function closeVersionFlow() {
     if (!versionFlowEl) return;
+    if (vf) cancelAnimationFrame(vf.raf);
     versionFlowEl.classList.remove('active');
     document.documentElement.classList.remove('vflow-open');
   }
