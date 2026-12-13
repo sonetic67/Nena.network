@@ -781,9 +781,10 @@
             <p class="hint">Ausgeschaltet bleibt die Auswahl gespeichert; die Seite zeigt dann nur Name und Text.</p>
 
             <h2>Reihenfolge Profil</h2>
-            <p class="hint" style="margin-top:0">Was oben steht. Mit dem Profilbild oben läuft am Handy die Animation:
-                das Bild erscheint als Kreis neben dem roten Punkt, dein Name rollt ein und das Bild wird zum Punkt, der zu den
-                Künstlern führt. Steht der Text oben, gibt es sie nicht.</p>
+            <p class="hint" style="margin-top:0">Ohne Profiltext erscheint dein Profilbild am Handy als Kreis neben dem roten Punkt,
+                dein Name rollt ein und das Bild wird zum weissen Punkt unter dem roten (antippen klappt es wieder auf).
+                Mit Profiltext steht das Bild im Text: Profilbild oben = links im Text wie bisher, Text oben = Text zuerst,
+                das Bild darunter.</p>
             <ul class="broll-list" id="profOrderList"></ul>
 
             <h2>Spotlight</h2>
@@ -2343,7 +2344,7 @@
     }
 
     // Profil: Bild oder Text oben (↑ wie bei den Kollektionen)
-    const PROFILE_PARTS = { picture: ['Profilbild', 'Kreis am roten Punkt, wird zum Punkt (Handy)'], text: ['Profiltext', 'Dein Text über dich'] };
+    const PROFILE_PARTS = { picture: ['Profilbild', 'im Text (ohne Text: Kreis am roten Punkt)'], text: ['Profiltext', 'Dein Text über dich'] };
     function renderProfOrder() {
         const list = $('profOrderList');
         list.innerHTML = '';
