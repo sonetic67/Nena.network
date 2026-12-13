@@ -263,6 +263,21 @@
     .spot-days-label { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--sub); margin-right: 0.3rem; }
     .spot-days button { padding: 0.6rem 0.9rem; }
     .spot-days button[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
+    .pic-grid .spot-wip { position: relative; }
+    .pic-grid .spot-wip span {
+        position: absolute; left: 0; right: 0; bottom: 0; padding: 0.25rem 0.3rem;
+        background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 0.55rem; font-weight: 700;
+        letter-spacing: 0.08em; text-transform: uppercase; line-height: 1.2;
+    }
+    .pic-grid .spot-wip span:empty { display: none; }
+
+    /* Werk mit Versionen: neueste zuerst, jede mit eigenem Datum */
+    .wip-list { list-style: none; margin: 1rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+    .wip-list li { display: flex; align-items: center; gap: 0.8rem; }
+    .wip-list img { width: 64px; height: 64px; object-fit: cover; display: block; flex: none; }
+    .wip-list input[type=date] { width: auto; flex: 1; min-width: 0; margin: 0; }
+    .wip-list .wip-tag { font-size: 0.6rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--red); flex: none; }
+    .wip-list .link { flex: none; }
     .order-title { font-weight: 700; font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; }
 
     /* ---------- Nach dem Anmelden: die echte Seite, oben die Leiste, Formulare im Seitenfenster ---------- */
@@ -671,7 +686,7 @@
             <p class="hint" style="margin-top:0">Pinne ein Werk oben auf deine Seite, zum Beispiel ein Bild, an dem du gerade
                 mehrere Tage arbeitest. Nach Ablauf verschwindet es von selbst und muss neu angepinnt werden.</p>
             <div class="spot-current" id="spotCurrent"></div>
-            <p class="hint">Kollektion oder Zeitstrahl-Eintrag antippen:</p>
+            <p class="hint">Antippen, was ins Spotlight soll (Werk mit Versionen, Kollektion oder Zeitstrahl-Eintrag):</p>
             <div class="pic-grid" id="spotGrid"></div>
             <div class="spot-days">
                 <span class="spot-days-label">Ins Spotlight für</span>
@@ -681,6 +696,30 @@
             </div>
             <div class="actions" style="margin-top:0.8rem">
                 <button type="button" class="link" id="spotNone">Spotlight entfernen</button>
+            </div>
+
+            <h2>Werk mit Versionen</h2>
+            <p class="hint" style="margin-top:0">Für ein Bild, an dem du gerade arbeitest: Füge ein neues Foto hinzu, sobald es
+                weitergeht. Die neueste Version steht vorne, ältere kann man durchblättern. Ins Spotlight kommt es über die
+                Kachel «Werk mit Versionen» oben. Läuft das Spotlight darauf noch, beginnt es mit jeder neuen Version von vorn.</p>
+            <label for="wipTitle">Titel</label>
+            <input type="text" id="wipTitle" maxlength="80" autocomplete="off">
+            <label for="wipText">Text (optional)</label>
+            <textarea id="wipText" maxlength="1200" style="min-height:4.5rem"></textarea>
+            <ul class="wip-list" id="wipList"></ul>
+            <div class="actions" style="margin-top:0.8rem">
+                <label class="button quiet" style="margin:0;color:var(--text)">
+                    Neue Version hinzufügen
+                    <input type="file" id="wipFile" accept="image/*" hidden>
+                </label>
+                <button type="button" class="link" id="wipDelete">Werk löschen</button>
+            </div>
+
+            <div id="siteBox" hidden>
+                <h2>Startseite</h2>
+                <label class="check"><input type="checkbox" id="siteDailyPick">
+                    <span>Zufallsbild beim ersten Besuch des Tages zeigen</span></label>
+                <p class="hint">Nur für dich als Admin sichtbar. Gilt für alle Besucher.</p>
             </div>
 
             <h2>Reihenfolge deiner Kollektionen</h2>
@@ -1716,11 +1755,12 @@
     }
 
     // ---------- Profil ----------
-    let profile = null; // { text, picture: {kind:'path', path} | {kind:'new', item} | {kind:'none'}, order: [...], spot }
+    let profile = null; // { text, picture: {kind:'path', path} | {kind:'new', item} | {kind:'none'}, order: [...], spot, wip, site }
     let profileLoadedFor = null;
 
     // Titel eines Werks fuers Spotlight: Kollektion aus info.txt, Zeitstrahl aus dem Dateinamen
     function workTitle(path) {
+        if (path === 'wip') return profile.wip.title || 'Werk mit Versionen';
         const m = path.match(/^collection\/\d+\/(collection\d+)\//);
         if (m) return profile.titles[m[1]] || m[1];
         const parts = path.replace(/^timeline\//, '').replace(/\/main\.[a-z]+$/i, '').replace(/\.[a-z]+$/i, '').split('_');
@@ -1737,6 +1777,110 @@
         img.src = `/_vercel/image?url=${encodeURIComponent('/' + path.replace(/^\/+/, ''))}&w=640&q=60`;
         img.addEventListener('error', () => { if (!img.dataset.fallback) { img.dataset.fallback = '1'; img.src = '/' + path.replace(/^\/+/, ''); } });
         return img;
+    }
+
+    // Vorschau fuers Spotlight: "wip" = neueste Version (auch eine noch nicht gespeicherte)
+    function spotThumb(path) {
+        if (path !== 'wip') return thumbImg(path, '');
+        const v = profile.wip.versions[0];
+        if (!v) { const img = document.createElement('img'); img.alt = ''; return img; }
+        if (v.item) { const img = document.createElement('img'); img.src = v.item.url; img.alt = ''; return img; }
+        return thumbImg(v.src, '');
+    }
+
+    // ----- Werk mit Versionen: wip = { title, text, versions: [{ src, date } | { item, date }], changed } -----
+    function sortWip() {
+        // neueste zuerst (gleicher Tag: die zuletzt hinzugefuegte vorne)
+        profile.wip.versions = profile.wip.versions.map((v, i) => ({ v, i }))
+            .sort((a, b) => b.v.date.localeCompare(a.v.date) || a.i - b.i).map((x) => x.v);
+    }
+    function renderWip() {
+        const list = $('wipList');
+        list.innerHTML = '';
+        profile.wip.versions.forEach((v, i) => {
+            const li = document.createElement('li');
+            const img = v.item ? Object.assign(document.createElement('img'), { src: v.item.url, alt: '' }) : thumbImg(v.src, '');
+            const date = document.createElement('input');
+            date.type = 'date';
+            date.value = v.date;
+            date.max = todayIso();
+            date.setAttribute('aria-label', 'Datum der Version');
+            date.addEventListener('change', () => {
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(date.value)) { date.value = v.date; return; }
+                v.date = date.value;
+                profile.wip.changed = true;
+                sortWip();
+                renderWip();
+            });
+            li.append(img, date);
+            if (i === 0 && profile.wip.versions.length > 1) {
+                const tag = document.createElement('span');
+                tag.className = 'wip-tag';
+                tag.textContent = 'Neueste';
+                li.appendChild(tag);
+            }
+            const del = document.createElement('button');
+            del.type = 'button';
+            del.className = 'link';
+            del.textContent = 'Entfernen';
+            del.addEventListener('click', () => {
+                if (v.item) URL.revokeObjectURL(v.item.url);
+                profile.wip.versions.splice(i, 1);
+                profile.wip.changed = true;
+                renderWip();
+            });
+            li.appendChild(del);
+            list.appendChild(li);
+        });
+        $('wipDelete').hidden = !profile.wip.versions.length;
+        renderSpotGrid();
+        renderSpotlight();
+    }
+    async function addWipVersion(file) {
+        if (!file) return;
+        $('profileError').textContent = '';
+        if (profile.wip.versions.length >= 30) { $('profileError').textContent = 'Höchstens 30 Versionen.'; $('wipFile').value = ''; return; }
+        $('profileProgress').textContent = 'Bild wird vorbereitet …';
+        try {
+            const item = await processImage(file);
+            profile.wip.versions.unshift({ item, date: todayIso() });
+            profile.wip.changed = true;
+            sortWip();
+            renderWip();
+        } catch (e) {
+            $('profileError').textContent = e.message;
+        } finally {
+            $('profileProgress').textContent = '';
+            $('wipFile').value = '';
+        }
+    }
+    function deleteWip() {
+        profile.wip.versions.forEach((v) => { if (v.item) URL.revokeObjectURL(v.item.url); });
+        profile.wip.versions = [];
+        profile.wip.changed = true;
+        renderWip();
+    }
+
+    // Auswahl fuers Spotlight: Werk mit Versionen (falls vorhanden), Kollektionen, Zeitstrahl-Eintraege
+    function renderSpotGrid() {
+        const grid = $('spotGrid');
+        grid.innerHTML = '';
+        const paths = (profile.wip.versions.length ? ['wip'] : []).concat(profile.spotPaths);
+        paths.forEach((path) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.dataset.path = path;
+            b.title = path === 'wip' ? 'Werk mit Versionen' : path.split('/').slice(-2).join('/');
+            b.appendChild(spotThumb(path));
+            if (path === 'wip') {
+                b.classList.add('spot-wip');
+                const label = document.createElement('span');
+                label.textContent = 'Versionen';
+                b.appendChild(label);
+            }
+            b.addEventListener('click', () => pickSpotlight(path));
+            grid.appendChild(b);
+        });
     }
 
     function renderPicCurrent() {
@@ -1763,8 +1907,9 @@
         };
         const cur = spot.current;
         const curUntil = cur ? Date.parse(cur.until) : 0;
+        if (spot.changed && spot.pick === 'wip' && !profile.wip.versions.length) { spot.pick = null; spot.days = null; }
         if (spot.changed && spot.pick) {
-            box.appendChild(thumbImg(spot.pick, ''));
+            box.appendChild(spotThumb(spot.pick));
             box.appendChild(spot.days
                 ? line(workTitle(spot.pick), `Wird beim Speichern für ${spot.days} Tage angepinnt (bis ${fmtDay(Date.now() + spot.days * 86400000)}).`)
                 : line(workTitle(spot.pick), 'Wie lange? Unten 3, 7 oder 14 Tage wählen.'));
@@ -1772,11 +1917,11 @@
             box.appendChild(line('Spotlight wird beim Speichern entfernt.'));
         } else if (cur && curUntil > Date.now()) {
             const left = Math.max(1, Math.ceil((curUntil - Date.now()) / 86400000));
-            box.appendChild(thumbImg(cur.path, ''));
+            box.appendChild(spotThumb(cur.path));
             box.appendChild(line(workTitle(cur.path), `Im Spotlight bis ${fmtDay(curUntil)} (${left === 1 ? 'noch 1 Tag' : `noch ${left} Tage`}).`));
         } else if (cur) {
             box.classList.add('expired');
-            box.appendChild(thumbImg(cur.path, ''));
+            box.appendChild(spotThumb(cur.path));
             box.appendChild(line(workTitle(cur.path), `Abgelaufen am ${fmtDay(curUntil)}. Zum Verlängern neu anpinnen.`));
         } else {
             box.appendChild(line('Gerade ist nichts im Spotlight.'));
@@ -1869,26 +2014,28 @@
                 order: (p.order || []).filter((c) => data.collections.includes(c)).concat(data.collections.filter((c) => !(p.order || []).includes(c))),
                 titles: {},
                 covers: {}, // Hauptbild je Kollektion (Dateiname kann "Main.jpg" o.ae. sein)
-                spot: { current: spot, pick: null, days: null, remove: false, changed: false }
+                spot: { current: spot, pick: null, days: null, remove: false, changed: false },
+                wip: {
+                    title: p.wip && typeof p.wip.title === 'string' ? p.wip.title : '',
+                    text: p.wip && typeof p.wip.text === 'string' ? p.wip.text : '',
+                    versions: p.wip && Array.isArray(p.wip.versions) ? p.wip.versions.map((v) => ({ src: v.src.replace(/^\/+/, ''), date: v.date })) : [],
+                    changed: false
+                },
+                spotPaths: [],
+                site: data.site || null
             };
+            $('wipTitle').value = profile.wip.title;
+            $('wipText').value = profile.wip.text;
+            $('siteBox').hidden = !data.site;
+            if (data.site) $('siteDailyPick').checked = data.site.dailyPick !== false;
             data.images.forEach((im) => {
                 if (!/^collection\d+$/.test(im.group)) return;
                 if (/\/main\.[a-z]+$/i.test(im.path) || !profile.covers[im.group]) profile.covers[im.group] = im.path;
             });
-            // Spotlight-Auswahl: jede Kollektion (ihr Hauptbild) und jeder Zeitstrahl-Eintrag
-            const spotGrid = $('spotGrid');
-            spotGrid.innerHTML = '';
-            data.collections.map((c) => profile.covers[c]).filter(Boolean)
-                .concat(data.images.filter((im) => im.group === 'timeline').map((im) => im.path))
-                .forEach((path) => {
-                    const b = document.createElement('button');
-                    b.type = 'button';
-                    b.dataset.path = path;
-                    b.title = path.split('/').slice(-2).join('/');
-                    b.appendChild(thumbImg(path, ''));
-                    b.addEventListener('click', () => pickSpotlight(path));
-                    spotGrid.appendChild(b);
-                });
+            // Spotlight-Auswahl: jede Kollektion (ihr Hauptbild) und jeder Zeitstrahl-Eintrag (+ Werk mit Versionen)
+            profile.spotPaths = data.collections.map((c) => profile.covers[c]).filter(Boolean)
+                .concat(data.images.filter((im) => im.group === 'timeline').map((im) => im.path));
+            renderWip(); // baut auch die Spotlight-Auswahl
             const grid = $('picGrid');
             grid.innerHTML = '';
             data.images.forEach((im) => {
@@ -1959,6 +2106,14 @@
         } else if (spot.changed && spot.remove) {
             spotlight = null;
         }
+        // Werk mit Versionen: nur senden, wenn etwas geaendert wurde (Titel und Text zaehlen auch)
+        const wipTitle = $('wipTitle').value.trim();
+        const wipText = $('wipText').value.trim();
+        const wipTouched = profile.wip.changed || wipTitle !== profile.wip.title || wipText !== profile.wip.text;
+        if (spotlight && spotlight.path === 'wip' && !profile.wip.versions.length) {
+            $('profileError').textContent = 'Fürs Spotlight braucht das Werk mindestens eine Version.';
+            return;
+        }
         busy = true;
         $('profileButton').disabled = true;
         try {
@@ -1969,8 +2124,30 @@
                 const r = await sendImage(profile.picture.item, progressFor($('profileProgress'), 'Profilbild wird hochgeladen', profile.picture.item));
                 picture = { sha: r.sha, receipt: r.receipt };
             }
+            let wip; // undefined = bleibt wie es ist
+            if (wipTouched) {
+                if (!profile.wip.versions.length) {
+                    wip = null;
+                } else {
+                    const fresh = profile.wip.versions.filter((v) => v.item);
+                    const versions = [];
+                    let n = 0;
+                    for (const v of profile.wip.versions) {
+                        if (!v.item) { versions.push({ src: '/' + v.src, date: v.date }); continue; }
+                        n += 1;
+                        const label = fresh.length > 1 ? `Version ${n} von ${fresh.length} wird hochgeladen` : 'Neue Version wird hochgeladen';
+                        $('profileProgress').textContent = label + ' …';
+                        const r = await sendImage(v.item, progressFor($('profileProgress'), label, v.item));
+                        versions.push({ sha: r.sha, receipt: r.receipt, date: v.date });
+                    }
+                    wip = { title: wipTitle, text: wipText, versions };
+                }
+            }
+            // Admin: Zufallsbild auf der Startseite an/aus (nur senden, wenn umgestellt)
+            const site = profile.site && $('siteDailyPick').checked !== (profile.site.dailyPick !== false)
+                ? { dailyPick: $('siteDailyPick').checked } : undefined;
             $('profileProgress').textContent = 'Profil wird gespeichert …';
-            lastEntry = await api('/api/upload-profile', { method: 'POST', body: JSON.stringify({ text: $('profileText').value, picture, order: profile.order, spotlight }) });
+            lastEntry = await api('/api/upload-profile', { method: 'POST', body: JSON.stringify({ text: $('profileText').value, picture, order: profile.order, spotlight, wip, site }) });
             profileLoadedFor = null; // beim naechsten Oeffnen frisch laden
             showDone('profile', 'Profil gespeichert');
         } catch (e) {
@@ -2024,8 +2201,8 @@
             profile: async () => {
                 const want = entry.profile;
                 const got = await json(`/profiles/${encodeURIComponent(session.artist)}.json`);
-                return Boolean(want && got) && JSON.stringify([got.text, got.picture, got.order, got.spotlight || null])
-                    === JSON.stringify([want.text, want.picture, want.order, want.spotlight || null]);
+                return Boolean(want && got) && JSON.stringify([got.text, got.picture, got.order, got.spotlight || null, got.wip || null])
+                    === JSON.stringify([want.text, want.picture, want.order, want.spotlight || null, want.wip || null]);
             }
         };
         const started = Date.now();
@@ -3121,6 +3298,9 @@
     $('picFile').addEventListener('change', (e) => pickProfilePicture(e.target.files[0]));
     $('picNone').addEventListener('click', () => { profile.picture = { kind: 'none' }; renderPicCurrent(); });
     $('spotNone').addEventListener('click', () => { if (profile) removeSpotlight(); });
+    $('wipFile').addEventListener('change', (e) => { if (profile) addWipVersion(e.target.files[0]); });
+    $('wipDelete').addEventListener('click', () => { if (profile) deleteWip(); });
+    $('wipTitle').addEventListener('input', () => { if (profile && profile.spot.pick === 'wip') renderSpotlight(); });
     document.querySelectorAll('.spot-days button').forEach((b) => b.addEventListener('click', () => { if (profile) spotlightDays(Number(b.dataset.days)); }));
     initAutocorrect();
     $('agreementBack').addEventListener('click', () => {
