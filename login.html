@@ -295,6 +295,10 @@
     .wip-list input[type=date] { width: auto; flex: 1; min-width: 0; margin: 0; }
     .wip-list .wip-tag { font-size: 0.6rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--red); flex: none; }
     .wip-list .link { flex: none; }
+    .work-block { border-top: 1px solid var(--line); padding-top: 1.2rem; margin-top: 1.2rem; }
+    .work-block:first-child { border-top: 0; margin-top: 0.4rem; padding-top: 0; }
+    .work-block textarea { margin-top: 0.6rem; }
+    .work-block select { margin-bottom: 0.4rem; }
     .order-title { font-weight: 700; font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; }
 
     /* ---------- Nach dem Anmelden: die echte Seite, oben die Leiste, Formulare im Seitenfenster ---------- */
@@ -709,22 +713,26 @@
             <button type="button" class="link back-to-menu">← Zurück</button>
             <h1 id="wipFormHeading">Neue Version</h1>
             <p class="hint" id="wipFormWhere" style="margin-top:0"></p>
-            <span class="label">Foto</span>
+            <span class="label">Stände</span>
             <label class="pick" id="wipFormPick">
-                <input type="file" id="wipFormFile" accept="image/*">
-                <span>Bild auswählen</span>
+                <input type="file" id="wipFormFile" accept="image/*" multiple>
+                <span>Fotos auswählen (eins oder mehrere)</span>
             </label>
-            <div class="preview" id="wipFormPreview" hidden>
-                <img id="wipFormImg" alt="">
-                <div class="actions" style="margin-top:0.6rem"><button type="button" class="quiet" id="wipFormChange">Anderes Bild</button></div>
+            <ul class="wip-list" id="wipFormList"></ul>
+            <div class="actions" id="wipFormMore" style="margin-top:0.8rem" hidden>
+                <label class="button quiet" style="margin:0;color:var(--text)">
+                    Weitere Fotos
+                    <input type="file" id="wipFormMoreFile" accept="image/*" multiple hidden>
+                </label>
             </div>
-            <label for="wipFormDate">Datum</label>
-            <input type="date" id="wipFormDate">
+            <p class="hint">Jeder Stand bekommt sein eigenes Datum (aus dem Foto, sonst heute) – die neueste steht vorne.</p>
             <div id="wipFormNew">
                 <label for="wipFormName">Titel</label>
                 <input type="text" id="wipFormName" maxlength="80" autocomplete="off" placeholder="z.B. Mann im Fenster">
                 <label for="wipFormText">Text (optional)</label>
                 <textarea id="wipFormText" maxlength="1200" style="min-height:4.5rem"></textarea>
+                <label for="wipFormCollection">Auch in einer Kollektion zeigen (optional)</label>
+                <select id="wipFormCollection"></select>
                 <p class="hint" id="wipFormReplace"></p>
             </div>
             <div class="spot-days spot-choice">
@@ -762,12 +770,15 @@
             </div>
             <p class="hint">Oder eines deiner Bilder antippen:</p>
             <div class="pic-grid" id="picGrid"></div>
+            <label class="check" style="margin-top:1rem"><input type="checkbox" id="picShow" checked>
+                <span>Profilbild auf meiner Seite zeigen</span></label>
+            <p class="hint">Ausgeschaltet bleibt die Auswahl gespeichert; die Seite zeigt dann nur Name und Text.</p>
 
             <h2>Spotlight</h2>
             <p class="hint" style="margin-top:0">Pinne ein Werk oben auf deine Seite, zum Beispiel ein Bild, an dem du gerade
                 mehrere Tage arbeitest. Nach Ablauf verschwindet es von selbst und muss neu angepinnt werden.</p>
             <div class="spot-current" id="spotCurrent"></div>
-            <p class="hint">Antippen, was ins Spotlight soll (Werk mit Versionen, Kollektion oder Zeitstrahl-Eintrag):</p>
+            <p class="hint">Antippen, was ins Spotlight soll (Werk in Arbeit, Kollektion oder Zeitstrahl-Eintrag), dann die Dauer:</p>
             <div class="pic-grid" id="spotGrid"></div>
             <div class="spot-days">
                 <span class="spot-days-label">Ins Spotlight für</span>
@@ -779,22 +790,11 @@
                 <button type="button" class="link" id="spotNone">Spotlight entfernen</button>
             </div>
 
-            <h2>Werk in Arbeit</h2>
-            <p class="hint" style="margin-top:0">Neue Versionen lädst du am schnellsten über «+ Hochladen → Werk in Arbeit» hoch.
-                Hier kannst du Titel, Text und Daten ändern oder Versionen entfernen. Die neueste steht vorne; ins Spotlight
-                kommt das Werk über die Kachel «Versionen» oben. Läuft das Spotlight darauf, beginnt es mit jeder neuen Version von vorn.</p>
-            <label for="wipTitle">Titel</label>
-            <input type="text" id="wipTitle" maxlength="80" autocomplete="off">
-            <label for="wipText">Text (optional)</label>
-            <textarea id="wipText" maxlength="1200" style="min-height:4.5rem"></textarea>
-            <ul class="wip-list" id="wipList"></ul>
-            <div class="actions" style="margin-top:0.8rem">
-                <label class="button quiet" style="margin:0;color:var(--text)">
-                    Neue Version hinzufügen
-                    <input type="file" id="wipFile" accept="image/*" hidden>
-                </label>
-                <button type="button" class="link" id="wipDelete">Werk löschen</button>
-            </div>
+            <h2>Werke in Arbeit</h2>
+            <p class="hint" style="margin-top:0">Neue Werke und Versionen lädst du über «+ Hochladen → Werk in Arbeit» hoch.
+                Sie stehen im Zeitstrahl wie ein Eintrag (mit dem Datum der neuesten Version) und öffnen alle Versionen zum
+                Durchblättern. Hier änderst du Titel, Text und Daten oder entfernst Versionen.</p>
+            <div id="worksBox"></div>
 
             <div id="siteBox" hidden>
                 <h2>Startseite</h2>
@@ -1845,7 +1845,7 @@
 
     // Titel eines Werks fuers Spotlight: Kollektion aus info.txt, Zeitstrahl aus dem Dateinamen
     function workTitle(path) {
-        if (path === 'wip') return profile.wip.title || 'Werk mit Versionen';
+        if (path.startsWith('work:')) { const w = workOf(path); return (w && w.title) || 'Werk in Arbeit'; }
         const m = path.match(/^collection\/\d+\/(collection\d+)\//);
         if (m) return profile.titles[m[1]] || m[1];
         const parts = path.replace(/^timeline\//, '').replace(/\/main\.[a-z]+$/i, '').replace(/\.[a-z]+$/i, '').split('_');
@@ -1864,41 +1864,45 @@
         return img;
     }
 
-    // Vorschau fuers Spotlight: "wip" = neueste Version (auch eine noch nicht gespeicherte)
-    function spotThumb(path) {
-        if (path !== 'wip') return thumbImg(path, '');
-        const v = profile.wip.versions[0];
+    // ----- Werke in Arbeit: profile.works = [{ id, title, text, versions: [{ src, date } | { item, date }] }] -----
+    const workOf = (path) => (path && path.startsWith('work:') ? profile.works.find((w) => w.id === path.slice(5)) : null);
+    const newestFirst = (versions) => versions.map((v, i) => ({ v, i }))
+        .sort((a, b) => b.v.date.localeCompare(a.v.date) || a.i - b.i).map((x) => x.v); // gleicher Tag: neu hinzugefuegte vorne
+    // Datum eines Fotos (Aufnahme), sonst heute
+    function photoDay(item) {
+        const m = String((item.meta && item.meta.taken) || '').match(/^(\d{4}):(\d{2}):(\d{2})/);
+        const iso = m ? `${m[1]}-${m[2]}-${m[3]}` : '';
+        return iso && iso <= todayIso() ? iso : todayIso();
+    }
+    function versionThumb(v) {
         if (!v) { const img = document.createElement('img'); img.alt = ''; return img; }
-        if (v.item) { const img = document.createElement('img'); img.src = v.item.url; img.alt = ''; return img; }
-        return thumbImg(v.src, '');
+        return v.item ? Object.assign(document.createElement('img'), { src: v.item.url, alt: '' }) : thumbImg(v.src, '');
     }
 
-    // ----- Werk mit Versionen: wip = { title, text, versions: [{ src, date } | { item, date }], changed } -----
-    function sortWip() {
-        // neueste zuerst (gleicher Tag: die zuletzt hinzugefuegte vorne)
-        profile.wip.versions = profile.wip.versions.map((v, i) => ({ v, i }))
-            .sort((a, b) => b.v.date.localeCompare(a.v.date) || a.i - b.i).map((x) => x.v);
+    // Vorschau fuers Spotlight: Werk = neueste Version (auch eine noch nicht gespeicherte)
+    function spotThumb(path) {
+        if (!path.startsWith('work:')) return thumbImg(path, '');
+        const w = workOf(path);
+        return versionThumb(w && w.versions[0]);
     }
-    function renderWip() {
-        const list = $('wipList');
+
+    // Liste von Staenden (Bild + Datum + Entfernen), fuer die Profil-Einstellungen und das Hochladen-Formular
+    function renderVersionList(list, versions, onChange) {
         list.innerHTML = '';
-        profile.wip.versions.forEach((v, i) => {
+        versions.forEach((v, i) => {
             const li = document.createElement('li');
-            const img = v.item ? Object.assign(document.createElement('img'), { src: v.item.url, alt: '' }) : thumbImg(v.src, '');
             const date = document.createElement('input');
             date.type = 'date';
             date.value = v.date;
             date.max = todayIso();
-            date.setAttribute('aria-label', 'Datum der Version');
+            date.setAttribute('aria-label', 'Datum dieses Stands');
             date.addEventListener('change', () => {
                 if (!/^\d{4}-\d{2}-\d{2}$/.test(date.value)) { date.value = v.date; return; }
                 v.date = date.value;
-                profile.wip.changed = true;
-                sortWip();
-                renderWip();
+                onChange(newestFirst(versions));
             });
-            li.append(img, date);
-            if (i === 0 && profile.wip.versions.length > 1) {
+            li.append(versionThumb(v), date);
+            if (i === 0 && versions.length > 1) {
                 const tag = document.createElement('span');
                 tag.className = 'wip-tag';
                 tag.textContent = 'Neueste';
@@ -1910,57 +1914,147 @@
             del.textContent = 'Entfernen';
             del.addEventListener('click', () => {
                 if (v.item) URL.revokeObjectURL(v.item.url);
-                profile.wip.versions.splice(i, 1);
-                profile.wip.changed = true;
-                renderWip();
+                onChange(versions.filter((x) => x !== v));
             });
             li.appendChild(del);
             list.appendChild(li);
         });
-        $('wipDelete').hidden = !profile.wip.versions.length;
+    }
+
+    // Auswahl "Auch in einer Kollektion zeigen": keine oder eine der eigenen Kollektionen
+    function fillCollectionSelect(sel, value) {
+        sel.innerHTML = '';
+        [['', 'Keine Kollektion']].concat((profile.collections || []).map((c) => [c, profile.titles[c] || c])).forEach(([v, label]) => {
+            const o = document.createElement('option');
+            o.value = v;
+            o.textContent = label;
+            sel.appendChild(o);
+        });
+        sel.value = (profile.collections || []).includes(value) ? value : '';
+    }
+
+    // Profil-Einstellungen: jedes Werk mit Titel, Text und Staenden
+    function renderWorks() {
+        const box = $('worksBox');
+        box.innerHTML = '';
+        if (!profile.works.length) {
+            const p = document.createElement('p');
+            p.className = 'hint';
+            p.textContent = 'Noch kein Werk in Arbeit.';
+            box.appendChild(p);
+        }
+        profile.works.forEach((w) => {
+            const block = document.createElement('div');
+            block.className = 'work-block';
+            const title = document.createElement('input');
+            title.type = 'text';
+            title.maxLength = 80;
+            title.value = w.title;
+            title.placeholder = 'Titel';
+            title.setAttribute('aria-label', 'Titel des Werks');
+            title.addEventListener('input', () => { w.title = title.value; profile.worksChanged = true; renderSpotlight(); });
+            const text = document.createElement('textarea');
+            text.maxLength = 1200;
+            text.value = w.text;
+            text.placeholder = 'Text (optional)';
+            text.style.minHeight = '4rem';
+            text.addEventListener('input', () => { w.text = text.value; profile.worksChanged = true; });
+            const collLabel = document.createElement('span');
+            collLabel.className = 'label';
+            collLabel.textContent = 'Auch in einer Kollektion zeigen';
+            const coll = document.createElement('select');
+            fillCollectionSelect(coll, w.collection);
+            coll.addEventListener('change', () => { w.collection = coll.value; profile.worksChanged = true; });
+            const list = document.createElement('ul');
+            list.className = 'wip-list';
+            const change = (versions) => { w.versions = versions; profile.worksChanged = true; renderWorks(); };
+            renderVersionList(list, w.versions, change);
+            const actions = document.createElement('div');
+            actions.className = 'actions';
+            actions.style.marginTop = '0.8rem';
+            const add = document.createElement('label');
+            add.className = 'button quiet';
+            add.style.cssText = 'margin:0;color:var(--text)';
+            add.textContent = 'Stand hinzufügen';
+            const file = document.createElement('input');
+            file.type = 'file';
+            file.accept = 'image/*';
+            file.multiple = true;
+            file.hidden = true;
+            file.addEventListener('change', async () => {
+                const items = await prepareImages(file.files, $('profileProgress'), $('profileError'));
+                file.value = '';
+                if (!items.length) return;
+                change(newestFirst(items.map((item) => ({ item, date: photoDay(item) })).concat(w.versions)).slice(0, 30));
+            });
+            add.appendChild(file);
+            const del = document.createElement('button');
+            del.type = 'button';
+            del.className = 'link';
+            del.textContent = 'Werk löschen';
+            del.addEventListener('click', () => {
+                w.versions.forEach((v) => { if (v.item) URL.revokeObjectURL(v.item.url); });
+                profile.works = profile.works.filter((x) => x !== w);
+                profile.worksChanged = true;
+                renderWorks();
+            });
+            actions.append(add, del);
+            block.append(title, text, collLabel, coll, list, actions);
+            box.appendChild(block);
+        });
         renderSpotGrid();
         renderSpotlight();
     }
-    async function addWipVersion(file) {
-        if (!file) return;
-        $('profileError').textContent = '';
-        if (profile.wip.versions.length >= 30) { $('profileError').textContent = 'Höchstens 30 Versionen.'; $('wipFile').value = ''; return; }
-        $('profileProgress').textContent = 'Bild wird vorbereitet …';
-        try {
-            const item = await processImage(file);
-            profile.wip.versions.unshift({ item, date: todayIso() });
-            profile.wip.changed = true;
-            sortWip();
-            renderWip();
-        } catch (e) {
-            $('profileError').textContent = e.message;
-        } finally {
-            $('profileProgress').textContent = '';
-            $('wipFile').value = '';
+
+    // mehrere Fotos vorbereiten (Fehler einzelner Bilder melden, die anderen behalten)
+    async function prepareImages(fileList, progressEl, errorEl) {
+        const files = Array.from(fileList || []);
+        const items = [];
+        errorEl.textContent = '';
+        for (let i = 0; i < files.length; i += 1) {
+            progressEl.textContent = files.length > 1 ? `Bild ${i + 1} von ${files.length} wird vorbereitet …` : 'Bild wird vorbereitet …';
+            try { items.push(await processImage(files[i])); } catch (e) { errorEl.textContent = e.message; }
         }
-    }
-    function deleteWip() {
-        profile.wip.versions.forEach((v) => { if (v.item) URL.revokeObjectURL(v.item.url); });
-        profile.wip.versions = [];
-        profile.wip.changed = true;
-        renderWip();
+        progressEl.textContent = '';
+        return items;
     }
 
-    // Auswahl fuers Spotlight: Werk mit Versionen (falls vorhanden), Kollektionen, Zeitstrahl-Eintraege
+    // Werke fuers Speichern: neue Fotos hochladen, bestehende Staende als Verweis
+    async function worksPayload(works, progressEl) {
+        const fresh = works.flatMap((w) => w.versions.filter((v) => v.item));
+        let n = 0;
+        const out = [];
+        for (const w of works) {
+            const versions = [];
+            for (const v of w.versions) {
+                if (!v.item) { versions.push({ src: '/' + v.src.replace(/^\/+/, ''), date: v.date }); continue; }
+                n += 1;
+                const label = fresh.length > 1 ? `Stand ${n} von ${fresh.length} wird hochgeladen` : 'Stand wird hochgeladen';
+                progressEl.textContent = label + ' …';
+                const r = await sendImage(v.item, progressFor(progressEl, label, v.item));
+                versions.push({ sha: r.sha, receipt: r.receipt, date: v.date });
+            }
+            if (versions.length) out.push({ id: w.id, title: (w.title || '').trim(), text: (w.text || '').trim(), collection: w.collection || '', versions });
+        }
+        return out;
+    }
+
+    // Auswahl fuers Spotlight: Werke in Arbeit, Kollektionen, Zeitstrahl-Eintraege
     function renderSpotGrid() {
         const grid = $('spotGrid');
         grid.innerHTML = '';
-        const paths = (profile.wip.versions.length ? ['wip'] : []).concat(profile.spotPaths);
+        const paths = profile.works.filter((w) => w.versions.length).map((w) => `work:${w.id}`).concat(profile.spotPaths);
         paths.forEach((path) => {
             const b = document.createElement('button');
             b.type = 'button';
             b.dataset.path = path;
-            b.title = path === 'wip' ? 'Werk mit Versionen' : path.split('/').slice(-2).join('/');
+            const w = workOf(path);
+            b.title = w ? (w.title || 'Werk in Arbeit') : path.split('/').slice(-2).join('/');
             b.appendChild(spotThumb(path));
-            if (path === 'wip') {
+            if (w) {
                 b.classList.add('spot-wip');
                 const label = document.createElement('span');
-                label.textContent = 'Versionen';
+                label.textContent = 'In Arbeit';
                 b.appendChild(label);
             }
             b.addEventListener('click', () => pickSpotlight(path));
@@ -1992,7 +2086,7 @@
         };
         const cur = spot.current;
         const curUntil = cur ? Date.parse(cur.until) : 0;
-        if (spot.changed && spot.pick === 'wip' && !profile.wip.versions.length) { spot.pick = null; spot.days = null; }
+        if (spot.changed && spot.pick && spot.pick.startsWith('work:') && !workOf(spot.pick)) { spot.pick = null; spot.days = null; }
         if (spot.changed && spot.pick) {
             box.appendChild(spotThumb(spot.pick));
             box.appendChild(spot.days
@@ -2100,17 +2194,17 @@
                 titles: {},
                 covers: {}, // Hauptbild je Kollektion (Dateiname kann "Main.jpg" o.ae. sein)
                 spot: { current: spot, pick: null, days: null, remove: false, changed: false },
-                wip: {
-                    title: p.wip && typeof p.wip.title === 'string' ? p.wip.title : '',
-                    text: p.wip && typeof p.wip.text === 'string' ? p.wip.text : '',
-                    versions: p.wip && Array.isArray(p.wip.versions) ? p.wip.versions.map((v) => ({ src: v.src.replace(/^\/+/, ''), date: v.date })) : [],
-                    changed: false
-                },
+                collections: data.collections || [],
+                works: (Array.isArray(p.works) ? p.works : []).map((w) => ({
+                    id: w.id, title: w.title || '', text: w.text || '', collection: w.collection || '',
+                    versions: (w.versions || []).map((v) => ({ src: v.src.replace(/^\/+/, ''), date: v.date }))
+                })),
+                worksChanged: false,
+                pictureOff: p.pictureOff === true,
                 spotPaths: [],
                 site: data.site || null
             };
-            $('wipTitle').value = profile.wip.title;
-            $('wipText').value = profile.wip.text;
+            $('picShow').checked = !profile.pictureOff;
             $('siteBox').hidden = !data.site;
             if (data.site) $('siteDailyPick').checked = data.site.dailyPick !== false;
             data.images.forEach((im) => {
@@ -2120,7 +2214,7 @@
             // Spotlight-Auswahl: jede Kollektion (ihr Hauptbild) und jeder Zeitstrahl-Eintrag (+ Werk mit Versionen)
             profile.spotPaths = data.collections.map((c) => profile.covers[c]).filter(Boolean)
                 .concat(data.images.filter((im) => im.group === 'timeline').map((im) => im.path));
-            renderWip(); // baut auch die Spotlight-Auswahl
+            renderWorks(); // baut auch die Spotlight-Auswahl
             const grid = $('picGrid');
             grid.innerHTML = '';
             data.images.forEach((im) => {
@@ -2146,6 +2240,7 @@
             }));
             renderOrder();
             renderSpotlight(); // jetzt mit den Titeln der Kollektionen
+            renderWorks();
         } catch (e) {
             profileLoadedFor = null;
             if (e.status === 401 || e.code === 'agreement') { await refresh(); return; }
@@ -2191,12 +2286,8 @@
         } else if (spot.changed && spot.remove) {
             spotlight = null;
         }
-        // Werk mit Versionen: nur senden, wenn etwas geaendert wurde (Titel und Text zaehlen auch)
-        const wipTitle = $('wipTitle').value.trim();
-        const wipText = $('wipText').value.trim();
-        const wipTouched = profile.wip.changed || wipTitle !== profile.wip.title || wipText !== profile.wip.text;
-        if (spotlight && spotlight.path === 'wip' && !profile.wip.versions.length) {
-            $('profileError').textContent = 'Fürs Spotlight braucht das Werk mindestens eine Version.';
+        if (spotlight && spotlight.path.startsWith('work:') && !workOf(spotlight.path)) {
+            $('profileError').textContent = 'Dieses Werk gibt es nicht mehr – bitte etwas anderes anpinnen.';
             return;
         }
         busy = true;
@@ -2209,30 +2300,15 @@
                 const r = await sendImage(profile.picture.item, progressFor($('profileProgress'), 'Profilbild wird hochgeladen', profile.picture.item));
                 picture = { sha: r.sha, receipt: r.receipt };
             }
-            let wip; // undefined = bleibt wie es ist
-            if (wipTouched) {
-                if (!profile.wip.versions.length) {
-                    wip = null;
-                } else {
-                    const fresh = profile.wip.versions.filter((v) => v.item);
-                    const versions = [];
-                    let n = 0;
-                    for (const v of profile.wip.versions) {
-                        if (!v.item) { versions.push({ src: '/' + v.src, date: v.date }); continue; }
-                        n += 1;
-                        const label = fresh.length > 1 ? `Version ${n} von ${fresh.length} wird hochgeladen` : 'Neue Version wird hochgeladen';
-                        $('profileProgress').textContent = label + ' …';
-                        const r = await sendImage(v.item, progressFor($('profileProgress'), label, v.item));
-                        versions.push({ sha: r.sha, receipt: r.receipt, date: v.date });
-                    }
-                    wip = { title: wipTitle, text: wipText, versions };
-                }
-            }
+            // Werke in Arbeit: nur senden, wenn etwas geaendert wurde
+            const works = profile.worksChanged ? await worksPayload(profile.works, $('profileProgress')) : undefined;
             // Admin: Zufallsbild auf der Startseite an/aus (nur senden, wenn umgestellt)
             const site = profile.site && $('siteDailyPick').checked !== (profile.site.dailyPick !== false)
                 ? { dailyPick: $('siteDailyPick').checked } : undefined;
             $('profileProgress').textContent = 'Profil wird gespeichert …';
-            lastEntry = await api('/api/upload-profile', { method: 'POST', body: JSON.stringify({ text: $('profileText').value, picture, order: profile.order, spotlight, wip, site }) });
+            lastEntry = await api('/api/upload-profile', { method: 'POST', body: JSON.stringify({
+                text: $('profileText').value, picture, pictureOff: !$('picShow').checked, order: profile.order, spotlight, works, site
+            }) });
             profileLoadedFor = null; // beim naechsten Oeffnen frisch laden
             showDone('profile', 'Profil gespeichert');
         } catch (e) {
@@ -2250,11 +2326,13 @@
     // Profil und Spotlight stehen separat in den Profil-Einstellungen.
     let menuStack = [];
     function uploadMenu() {
-        const w = profile && profile.wip && profile.wip.versions.length ? profile.wip : null;
-        const name = w ? `«${w.title || 'Ohne Titel'}»` : '';
-        const wipItems = [];
-        if (w) wipItems.push({ label: 'Neue Version', hint: `${name} · bisher ${w.versions.length} ${w.versions.length === 1 ? 'Version' : 'Versionen'}`, go: () => openWipForm('version') });
-        wipItems.push({ label: 'Neues Werk starten', hint: w ? `Ersetzt ${name} mit allen Versionen` : 'Erste Version eines Bildes', go: () => openWipForm('new') });
+        const works = profile && profile.works ? profile.works.filter((w) => w.versions.length) : [];
+        const wipItems = [{ label: 'Neues Werk starten', hint: 'Ein oder mehrere Stände, jeder mit Datum', go: () => openWipForm('new') }];
+        works.forEach((w) => wipItems.push({
+            label: `Neuer Stand: ${w.title || 'Ohne Titel'}`,
+            hint: `bisher ${w.versions.length} ${w.versions.length === 1 ? 'Stand' : 'Stände'}, zuletzt ${fmtIsoShort(w.versions[0].date)}`,
+            go: () => openWipForm('version', w.id)
+        }));
         return {
             title: 'Was möchtest du hochladen?',
             items: [
@@ -2333,86 +2411,82 @@
         showPanel('gallery');
     }
 
-    // ----- Werk in Arbeit (aus dem Menue): neue Version oder neues Werk -----
-    let wipMode = 'version';
-    let wipFormItem = null;
-    function resetWipForm() {
-        if (wipFormItem) URL.revokeObjectURL(wipFormItem.url);
-        wipFormItem = null;
+    // ----- Werk in Arbeit (aus dem Menue): neues Werk mit einem oder mehreren Staenden, oder neue Staende -----
+    const fmtIsoShort = (iso) => { const [y, m, d] = iso.split('-'); return `${Number(d)}.${Number(m)}.${y}`; };
+    let wipMode = 'new';
+    let wipWorkId = null;
+    let wipFormVersions = []; // [{ item, date }]
+    function renderWipFormList() {
+        renderVersionList($('wipFormList'), wipFormVersions, (versions) => { wipFormVersions = versions; renderWipFormList(); });
+        $('wipFormPick').hidden = wipFormVersions.length > 0;
+        $('wipFormMore').hidden = wipFormVersions.length === 0;
+    }
+    async function addWipFormFiles(fileList) {
+        const items = await prepareImages(fileList, $('wipFormProgress'), $('wipFormError'));
         $('wipFormFile').value = '';
-        $('wipFormPreview').hidden = true;
-        $('wipFormPick').hidden = false;
+        $('wipFormMoreFile').value = '';
+        if (!items.length) return;
+        wipFormVersions = newestFirst(items.map((item) => ({ item, date: photoDay(item) })).concat(wipFormVersions)).slice(0, 30);
+        renderWipFormList();
+    }
+    function resetWipForm() {
+        wipFormVersions.forEach((v) => URL.revokeObjectURL(v.item.url));
+        wipFormVersions = [];
         $('wipFormName').value = '';
         $('wipFormText').value = '';
         $('wipFormError').textContent = '';
         resetSpotChoice($('wipForm'));
+        renderWipFormList();
     }
-    function openWipForm(mode) {
-        wipMode = mode;
-        const w = profile && profile.wip && profile.wip.versions.length ? profile.wip : null;
-        const isNew = mode === 'new' || !w;
-        $('wipFormHeading').textContent = isNew ? 'Neues Werk starten' : 'Neue Version';
-        $('wipFormWhere').textContent = isNew
-            ? 'Ein Bild, an dem du gerade arbeitest. Weitere Versionen fügst du später hier hinzu.'
-            : `Für «${w.title || 'Ohne Titel'}». Die neue Version steht vorne; läuft das Spotlight darauf, beginnt es von vorn.`;
-        $('wipFormNew').hidden = !isNew;
-        $('wipFormReplace').textContent = isNew && w ? `Ersetzt «${w.title || 'Ohne Titel'}» mit allen ${w.versions.length} Versionen.` : '';
-        $('wipFormDate').value = todayIso();
-        $('wipFormDate').max = todayIso();
+    function openWipForm(mode, workId) {
+        const w = mode === 'version' && profile ? profile.works.find((x) => x.id === workId) : null;
+        wipMode = w ? 'version' : 'new';
+        wipWorkId = w ? w.id : null;
+        $('wipFormHeading').textContent = w ? `Neuer Stand: ${w.title || 'Ohne Titel'}` : 'Neues Werk starten';
+        $('wipFormWhere').textContent = w
+            ? `Bisher ${w.versions.length} ${w.versions.length === 1 ? 'Stand' : 'Stände'}. Neue Stände kommen dazu; der neueste steht vorne und rückt das Werk im Zeitstrahl nach oben.`
+            : 'Ein Bild, an dem du arbeitest – gleich mit allen bisherigen Ständen. Es erscheint im Zeitstrahl wie ein Eintrag und öffnet alle Stände zum Durchblättern.';
+        $('wipFormNew').hidden = Boolean(w);
+        $('wipFormReplace').textContent = '';
+        if (profile) fillCollectionSelect($('wipFormCollection'), '');
         $('wipFormError').textContent = '';
+        renderWipFormList();
         openSheet('uploadView');
         showPanel('wip');
-    }
-    async function pickWipFormFile(file) {
-        if (!file) return;
-        $('wipFormError').textContent = '';
-        $('wipFormProgress').textContent = 'Bild wird vorbereitet …';
-        try {
-            const item = await processImage(file);
-            if (wipFormItem) URL.revokeObjectURL(wipFormItem.url);
-            wipFormItem = item;
-            $('wipFormImg').src = item.url;
-            $('wipFormPreview').hidden = false;
-            $('wipFormPick').hidden = true;
-        } catch (e) {
-            $('wipFormError').textContent = e.message;
-        } finally {
-            $('wipFormProgress').textContent = '';
-            $('wipFormFile').value = '';
-        }
     }
     async function submitWipForm(ev) {
         ev.preventDefault();
         if (busy) return;
         const err = $('wipFormError');
         err.textContent = '';
-        const w = profile && profile.wip && profile.wip.versions.length ? profile.wip : null;
-        const isNew = wipMode === 'new' || !w;
-        const date = $('wipFormDate').value;
-        if (!wipFormItem) { err.textContent = 'Bitte ein Foto auswählen.'; return; }
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { err.textContent = 'Bitte ein Datum wählen.'; return; }
+        const isNew = wipMode === 'new';
+        const target = isNew ? null : profile.works.find((x) => x.id === wipWorkId);
+        if (!wipFormVersions.length) { err.textContent = 'Bitte mindestens ein Foto auswählen.'; return; }
         if (isNew && !$('wipFormName').value.trim()) { err.textContent = 'Bitte einen Titel eingeben.'; return; }
+        if (!isNew && !target) { err.textContent = 'Dieses Werk gibt es nicht mehr.'; return; }
         const days = spotChoice($('wipForm'));
         busy = true;
         $('wipFormButton').disabled = true;
         try {
-            const label = 'Version wird hochgeladen';
-            $('wipFormProgress').textContent = label + ' …';
-            const r = await sendImage(wipFormItem, progressFor($('wipFormProgress'), label, wipFormItem));
-            const older = isNew ? [] : w.versions.map((v) => ({ src: '/' + v.src, date: v.date }));
-            const wip = {
-                title: isNew ? $('wipFormName').value.trim() : w.title,
-                text: isNew ? $('wipFormText').value.trim() : w.text,
-                versions: [{ sha: r.sha, receipt: r.receipt, date }].concat(older)
-            };
-            const body = { partial: true, wip };
-            if (days) body.spotlight = { path: 'wip', days };
+            // alle Werke schicken: die anderen unveraendert, dieses mit den neuen Staenden
+            const id = isNew ? Array.from(crypto.getRandomValues(new Uint8Array(3)), (x) => x.toString(16).padStart(2, '0')).join('') : target.id;
+            const works = profile.works.map((w) => (w === target
+                ? { ...w, versions: newestFirst(wipFormVersions.concat(w.versions)) }
+                : w));
+            if (isNew) {
+                works.push({ id, title: $('wipFormName').value.trim(), text: $('wipFormText').value.trim(),
+                    collection: $('wipFormCollection').value, versions: wipFormVersions.slice() });
+            }
+            const payload = await worksPayload(works, $('wipFormProgress'));
+            const body = { partial: true, works: payload };
+            if (days) body.spotlight = { path: `work:${id}`, days };
             $('wipFormProgress').textContent = 'Wird gespeichert …';
             lastEntry = await api('/api/upload-profile', { method: 'POST', body: JSON.stringify(body) });
             profileLoadedFor = null;
-            const title = isNew ? `Werk gestartet: ${wip.title}` : `Neue Version: ${wip.title || 'Ohne Titel'}`;
+            const n = wipFormVersions.length;
+            const title = isNew ? `Werk gestartet: ${$('wipFormName').value.trim()}` : `${n === 1 ? 'Neuer Stand' : `${n} neue Stände`}: ${target.title || 'Ohne Titel'}`;
             resetWipForm();
-            showDone('profile', title, days ? `Oben auf deinem Profil angepinnt (${days} Tage).` : '');
+            showDone('profile', title, days ? `Oben auf deinem Profil angepinnt (${days} Tage).` : 'Es steht jetzt im Zeitstrahl.');
         } catch (e) {
             if (e.status === 401 || e.code === 'agreement') { await refresh(); return; }
             err.textContent = e.message;
@@ -3568,8 +3642,8 @@
         b.closest('.spot-choice').querySelectorAll('button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
     }));
     $('wipForm').addEventListener('submit', submitWipForm);
-    $('wipFormFile').addEventListener('change', (e) => pickWipFormFile(e.target.files[0]));
-    $('wipFormChange').addEventListener('click', () => $('wipFormFile').click());
+    $('wipFormFile').addEventListener('change', (e) => addWipFormFiles(e.target.files));
+    $('wipFormMoreFile').addEventListener('change', (e) => addWipFormFiles(e.target.files));
     $('sheetClose').addEventListener('click', closeSheet);
     $('site').addEventListener('load', hookSite);
     $('editModal').addEventListener('click', (e) => { if (e.target === $('editModal')) closeEdit(); });
@@ -3593,9 +3667,6 @@
     $('picFile').addEventListener('change', (e) => pickProfilePicture(e.target.files[0]));
     $('picNone').addEventListener('click', () => { profile.picture = { kind: 'none' }; renderPicCurrent(); });
     $('spotNone').addEventListener('click', () => { if (profile) removeSpotlight(); });
-    $('wipFile').addEventListener('change', (e) => { if (profile) addWipVersion(e.target.files[0]); });
-    $('wipDelete').addEventListener('click', () => { if (profile) deleteWip(); });
-    $('wipTitle').addEventListener('input', () => { if (profile && profile.spot.pick === 'wip') renderSpotlight(); });
     document.querySelectorAll('#profileForm .spot-days button').forEach((b) => b.addEventListener('click', () => { if (profile) spotlightDays(Number(b.dataset.days)); }));
     initAutocorrect();
     $('agreementBack').addEventListener('click', () => {

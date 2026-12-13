@@ -1,24 +1,29 @@
 // /api/upload-profile   (nur angemeldet, nach Zustimmung zur Vereinbarung)
-//   GET  -> { profile: { text, picture, order, spotlight, wip }, images: [{ path, group }], collections: ["collection1", ...],
+//   GET  -> { profile: { text, picture, pictureOff, order, spotlight, works }, images: [{ path, group }], collections: [...],
 //            site: { dailyPick } (nur Admin) }
 //           images = alle eigenen Bilder (Galerie, Zeitstrahl, B-Roll, eigenes Profilbild) fuer die Auswahl
 //   POST { text, picture: null | { path } | { sha, receipt }, order: ["collection3", "collection1", ...],
 //          spotlight: (weglassen = bleibt wie es ist) | null (entfernen) | { path, days: 3 | 7 | 14 } (neu anpinnen;
-//                     path "wip" = das Werk mit Versionen),
-//          wip: (weglassen = bleibt) | null (loeschen) | { title, text, versions: [{ src, date } | { sha, receipt, date }] },
+//                     path "work:<id>" = ein Werk in Arbeit),
+//          works: (weglassen = bleibt) | [{ id, title, text, collection, versions: [{ src, date } | { sha, receipt, date }] }]
+//                 (ganze Liste; collection = "collection2": steht zusaetzlich am Ende dieser eigenen Kollektion),
+//          pictureOff: true | false (Profilbild ausblenden, ohne die Auswahl zu verlieren),
 //          site: { dailyPick: true | false } (nur Admin: Zufallsbild auf der Startseite an/aus),
-//          partial: true (aus dem Hochladen-Menue: nur spotlight/wip aendern; Text, Profilbild, Reihenfolge bleiben) }
+//          partial: true (aus dem Hochladen-Menue: nur spotlight/works aendern; Text, Profilbild, Reihenfolge bleiben) }
 //        -> speichert profiles/<kuenstler>.json (+ neues Profilbild profiles/<kuenstler>-<id>.jpg,
 //           Versionen profiles/<kuenstler>-v-<id>.jpg, settings.json)
+//           Ein frueheres einzelnes "wip" wird als Werk mit der id "wip" weitergefuehrt.
 //
 // profiles/<kuenstler>.json liest die Kuenstlerseite:
 //   text      = Profiltext oben auf der Seite
 //   picture   = Profilbild ("/collection/2/collection1/main.jpg" oder "/profiles/2-1a2b3c4d.jpg")
 //   order     = Reihenfolge "Empfohlen" der eigenen Kollektionen (Standard-Sortierung der Seite)
-//   spotlight = angepinntes Werk oben auf der Seite: { path, days, until } (Kollektion, Zeitstrahl-Eintrag oder "wip").
+//   spotlight = angepinntes Werk oben auf der Seite: { path, days, until } (Kollektion, Zeitstrahl-Eintrag oder "work:<id>").
 //               Nach "until" verschwindet es von selbst und muss neu angepinnt werden.
-//   wip       = Werk mit Versionen (Bild, an dem man gerade arbeitet): { title, text, versions: [{ src, date }] },
-//               neueste Version zuerst. Eine neue Version verlaengert ein laufendes Spotlight darauf.
+//   works     = Werke in Arbeit: [{ id, title, text, collection?, versions: [{ src, date }] }], je neueste Version zuerst.
+//               Erscheinen im Zeitstrahl (Datum der neuesten Version). Eine neue Version verlaengert ein laufendes
+//               Spotlight auf dieses Werk.
+//   pictureOff = true: Profilbild ausgeblendet
 const {
   send, currentArtist, sameOrigin, overLimit, agreementOk, checkReceipt, cleanText, cleanLine, readRepoFile, repoPaths, commitFiles,
   isAdmin
@@ -52,19 +57,42 @@ function ownImages(paths, artist) {
 
 const SPOTLIGHT_DAYS = [3, 7, 14];
 const MAX_VERSIONS = 30;
+const MAX_WORKS = 20;
+const WORK_ID = /^[a-z0-9]{1,12}$/;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const versionPath = (artist) => new RegExp(`^/profiles/${artist}-v-[0-9a-f]{8}\\.jpg$`);
 
-// Werk mit Versionen aus der Profil-Datei (neueste zuerst)
-function cleanWip(w, artist) {
+// Ein Werk in Arbeit aus der Profil-Datei (neueste Version zuerst)
+function cleanWork(w, artist, id) {
   if (!w || typeof w !== 'object' || !Array.isArray(w.versions)) return null;
   const re = versionPath(artist);
   const versions = w.versions
     .filter((v) => v && typeof v.src === 'string' && re.test(v.src) && ISO_DAY.test(String(v.date || '')))
     .map((v) => ({ src: v.src, date: v.date }));
   if (!versions.length) return null;
-  return { title: typeof w.title === 'string' ? w.title : '', text: typeof w.text === 'string' ? w.text : '', versions: sortVersions(versions) };
+  const out = {
+    id, title: typeof w.title === 'string' ? w.title : '', text: typeof w.text === 'string' ? w.text : '', versions: sortVersions(versions)
+  };
+  if (/^collection\d+$/.test(String(w.collection || ''))) out.collection = String(w.collection);
+  return out;
 }
+// Alle Werke; ein frueheres einzelnes "wip" wird zum Werk mit der id "wip"
+function cleanWorks(p, artist) {
+  const list = Array.isArray(p.works) ? p.works : (p.wip ? [{ ...p.wip, id: 'wip' }] : []);
+  const seen = new Set();
+  return list.map((w) => {
+    const id = w && WORK_ID.test(String(w.id || '')) && !seen.has(String(w.id)) ? String(w.id) : null;
+    if (!id) return null;
+    seen.add(id);
+    return cleanWork(w, artist, id);
+  }).filter(Boolean);
+}
+const newWorkId = (taken) => {
+  for (;;) {
+    const id = require('crypto').randomBytes(4).toString('hex').slice(0, 6);
+    if (!taken.has(id)) return id;
+  }
+};
 // neueste zuerst; gleicher Tag: Reihenfolge wie gegeben
 function sortVersions(list) {
   return list.map((v, i) => ({ v, i })).sort((a, b) => b.v.date.localeCompare(a.v.date) || a.i - b.i).map((x) => x.v);
@@ -82,7 +110,8 @@ async function siteSettings() {
 
 function cleanSpotlight(s) {
   if (!s || typeof s !== 'object' || typeof s.path !== 'string' || isNaN(Date.parse(s.until))) return null;
-  return { path: s.path, days: SPOTLIGHT_DAYS.includes(Number(s.days)) ? Number(s.days) : null, until: new Date(Date.parse(s.until)).toISOString() };
+  const path = s.path === 'wip' ? 'work:wip' : s.path; // frueher: ein einzelnes Werk
+  return { path, days: SPOTLIGHT_DAYS.includes(Number(s.days)) ? Number(s.days) : null, until: new Date(Date.parse(s.until)).toISOString() };
 }
 
 async function currentProfile(artist) {
@@ -92,12 +121,13 @@ async function currentProfile(artist) {
     return {
       text: typeof p.text === 'string' ? p.text : '',
       picture: typeof p.picture === 'string' ? p.picture : '',
+      pictureOff: p.pictureOff === true,
       order: Array.isArray(p.order) ? p.order : [],
       spotlight: cleanSpotlight(p.spotlight),
-      wip: cleanWip(p.wip, artist)
+      works: cleanWorks(p, artist)
     };
   } catch (e) {
-    return { text: '', picture: '', order: [], spotlight: null, wip: null };
+    return { text: '', picture: '', pictureOff: false, order: [], spotlight: null, works: [] };
   }
 }
 
@@ -155,40 +185,48 @@ module.exports = async function handler(req, res) {
     const order = Array.from(new Set(wanted.concat(collections)));
 
     // Spotlight: weglassen = bleibt (die Laufzeit laeuft weiter), null = weg, { path, days } = neu anpinnen
-    // Werk mit Versionen: weglassen = bleibt, null = weg (mit Bildern), sonst die ganze Liste neu
-    let wip = profile.wip;
-    let newVersion = false;
-    if (body.wip === null || body.wip === false) {
-      wip = null;
-    } else if (body.wip && typeof body.wip === 'object') {
-      const list = Array.isArray(body.wip.versions) ? body.wip.versions : [];
-      if (list.length > MAX_VERSIONS) return send(res, 400, { error: `Höchstens ${MAX_VERSIONS} Versionen` });
-      const known = new Set(((profile.wip && profile.wip.versions) || []).map((v) => v.src));
-      const versions = [];
-      for (const v of list) {
-        const date = String((v && v.date) || '');
-        if (!ISO_DAY.test(date) || isNaN(Date.parse(date))) return send(res, 400, { error: 'Version: Datum fehlt oder ist ungültig' });
-        if (v.src) {
-          if (!known.has(v.src)) return send(res, 400, { error: 'Diese Version gibt es nicht (mehr)' });
-          versions.push({ src: v.src, date });
-        } else {
-          if (!checkReceipt(v.sha, artist, v.receipt)) return send(res, 400, { error: 'Version fehlt - bitte nochmal auswählen' });
-          const path = `profiles/${artist}-v-${String(v.sha).slice(0, 8)}.jpg`;
-          files.push({ path, sha: v.sha });
-          versions.push({ src: `/${path}`, date });
-          newVersion = true;
+    // Werke in Arbeit: weglassen = bleibt, sonst die ganze Liste neu (fehlende Werke und Versionen werden geloescht)
+    let works = profile.works;
+    const renewed = new Set(); // Werke mit neuer Version
+    if (Array.isArray(body.works)) {
+      if (body.works.length > MAX_WORKS) return send(res, 400, { error: `Höchstens ${MAX_WORKS} Werke in Arbeit` });
+      const known = new Set(profile.works.flatMap((w) => w.versions.map((v) => v.src)));
+      const taken = new Set();
+      works = [];
+      for (const w of body.works) {
+        const list = w && Array.isArray(w.versions) ? w.versions : [];
+        if (list.length > MAX_VERSIONS) return send(res, 400, { error: `Höchstens ${MAX_VERSIONS} Versionen pro Werk` });
+        const id = WORK_ID.test(String((w && w.id) || '')) && !taken.has(String(w.id)) ? String(w.id) : newWorkId(taken);
+        taken.add(id);
+        const versions = [];
+        for (const v of list) {
+          const date = String((v && v.date) || '');
+          if (!ISO_DAY.test(date) || isNaN(Date.parse(date))) return send(res, 400, { error: 'Version: Datum fehlt oder ist ungültig' });
+          if (v.src) {
+            if (!known.has(v.src)) return send(res, 400, { error: 'Diese Version gibt es nicht (mehr)' });
+            versions.push({ src: v.src, date });
+          } else {
+            if (!checkReceipt(v.sha, artist, v.receipt)) return send(res, 400, { error: 'Version fehlt - bitte nochmal auswählen' });
+            const path = `profiles/${artist}-v-${String(v.sha).slice(0, 8)}.jpg`;
+            files.push({ path, sha: v.sha });
+            versions.push({ src: `/${path}`, date });
+            renewed.add(id);
+          }
+        }
+        if (versions.length) {
+          const work = { id, title: cleanLine(w.title, 80), text: cleanText(w.text, 1200), versions: sortVersions(versions) };
+          if (collections.includes(String(w.collection || ''))) work.collection = String(w.collection); // nur eigene Kollektionen
+          works.push(work);
         }
       }
-      wip = versions.length
-        ? { title: cleanLine(body.wip.title, 80), text: cleanText(body.wip.text, 1200), versions: sortVersions(versions) }
-        : null;
     }
     // Bilder von Versionen, die es nicht mehr gibt, loeschen
-    const keep = new Set(((wip && wip.versions) || []).map((v) => v.src));
-    ((profile.wip && profile.wip.versions) || []).forEach((v) => {
+    const keep = new Set(works.flatMap((w) => w.versions.map((v) => v.src)));
+    profile.works.flatMap((w) => w.versions).forEach((v) => {
       const path = v.src.replace(/^\/+/, '');
       if (!keep.has(v.src) && paths.includes(path)) files.push({ path, remove: true });
     });
+    const workById = (id) => works.find((w) => w.id === id);
 
     let spotlight = profile.spotlight;
     if (body.spotlight === null || body.spotlight === false) {
@@ -196,8 +234,9 @@ module.exports = async function handler(req, res) {
     } else if (body.spotlight && typeof body.spotlight === 'object') {
       const path = String(body.spotlight.path || '').replace(/^\/+/, '');
       const days = Number(body.spotlight.days);
-      if (path === 'wip') {
-        if (!wip) return send(res, 400, { error: 'Fürs Spotlight braucht das Werk mindestens eine Version' });
+      const workId = path === 'wip' ? 'wip' : (path.match(/^work:([a-z0-9]{1,12})$/) || [])[1];
+      if (workId) {
+        if (!workById(workId)) return send(res, 400, { error: 'Dieses Werk gibt es nicht (mehr)' });
       } else {
         const own = images.find((i) => i.path === path);
         if (!own || !(own.group === 'timeline' || /^collection\d+$/.test(own.group))) {
@@ -205,12 +244,13 @@ module.exports = async function handler(req, res) {
         }
       }
       if (!SPOTLIGHT_DAYS.includes(days)) return send(res, 400, { error: 'Spotlight: 3, 7 oder 14 Tage' });
-      spotlight = { path: path === 'wip' ? 'wip' : `/${path}`, days, until: new Date(Date.now() + days * 86400000).toISOString() };
-    } else if (newVersion && spotlight && spotlight.path === 'wip' && spotlight.days && Date.parse(spotlight.until) > Date.now()) {
+      spotlight = { path: workId ? `work:${workId}` : `/${path}`, days, until: new Date(Date.now() + days * 86400000).toISOString() };
+    } else if (spotlight && renewed.has(spotlight.path.slice(5)) && spotlight.path.startsWith('work:') && spotlight.days
+      && Date.parse(spotlight.until) > Date.now()) {
       // neue Version = wieder aktuell: das laufende Spotlight beginnt von vorn
       spotlight = { ...spotlight, until: new Date(Date.now() + spotlight.days * 86400000).toISOString() };
     }
-    if (spotlight && spotlight.path === 'wip' && !wip) spotlight = null;          // Werk geloescht
+    if (spotlight && spotlight.path.startsWith('work:') && !workById(spotlight.path.slice(5))) spotlight = null; // Werk geloescht
     if (spotlight && Date.parse(spotlight.until) <= Date.now()) spotlight = null; // abgelaufen: aufraeumen
 
     // Admin: Zufallsbild auf der Startseite an/aus (settings.json, liest die Startseite)
@@ -218,9 +258,13 @@ module.exports = async function handler(req, res) {
       files.push({ path: 'settings.json', content: `${JSON.stringify({ ...site, dailyPick: body.site.dailyPick }, null, 2)}\n` });
     }
 
+    // Profilbild ein/aus (die Auswahl bleibt erhalten)
+    const pictureOff = !partial && typeof body.pictureOff === 'boolean' ? body.pictureOff : profile.pictureOff;
+
     const json = { text, picture, order };
+    if (pictureOff) json.pictureOff = true;
     if (spotlight) json.spotlight = spotlight;
-    if (wip) json.wip = wip;
+    if (works.length) json.works = works;
     files.push({ path: `profiles/${artist}.json`, content: `${JSON.stringify(json, null, 2)}\n` });
     const commit = await commitFiles(files, `Profil: Kuenstler ${artist}`);
     return send(res, 200, { ok: true, profile: json, commit });

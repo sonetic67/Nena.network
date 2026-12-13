@@ -3755,6 +3755,35 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         }
     }
 
+    /* Werk in Arbeit in einer Collection: Hinweis unten links auf dem Bild */
+    .image-wrapper .work-badge {
+        position: absolute;
+        left: 8px;
+        bottom: 8px;
+        z-index: 2;
+        padding: 2px 8px;
+        border-radius: 10px;
+        background: var(--accent-red);
+        color: #fff;
+        font-size: 0.6rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        pointer-events: none;
+    }
+
+    /* Werk in Arbeit im Zeitstrahl: kleiner roter Hinweis "In Arbeit · 5" */
+    .timeline-work-tag { text-transform: uppercase; letter-spacing: 0.12em; }
+    .artist-tl-work {
+        display: block;
+        margin-top: 0.25rem;
+        color: var(--accent-red);
+        font-size: 0.6rem;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+    }
+
     /* ===== SPOTLIGHT MIT VERSIONEN: neueste gross, aeltere als Leiste zum Durchscrollen ===== */
     .artist-spotlight .spot-versions {
         grid-column: 1 / -1;
@@ -4400,7 +4429,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
             pickCollection: 'Kollektion', spotlight: 'Spotlight',
             openCollection: 'Kollektion öffnen', collOne: 'Kollektion', collMany: 'Kollektionen',
             inTimeline: 'im Zeitstrahl', toProfile: 'Zum Profil',
-            inProgress: 'In Arbeit', versionsN: 'Versionen', oneVersion: '1 Version', allVersions: 'Alle Versionen →',
+            inProgress: 'In Arbeit', versionsN: 'Stände', oneVersion: '1 Stand', allVersions: 'Alle Stände →',
             newest: 'Neueste', untitled: 'Ohne Titel', close: 'Schliessen'
         },
         en: {
@@ -5350,6 +5379,11 @@ function stepLightbox(delta, e) {
 
 // list = array of {src, title, description} to switch between; index = position of the opened picture
 function openLightbox(imageSrc, title, description, list, index) {
+    // Werk in Arbeit (z.B. in einer Collection): statt des Einzelbilds alle Staende
+    if (Array.isArray(list) && list[index] && list[index].work && typeof openVersionFlow === 'function') {
+        openVersionFlow(list[index].work, list[index].artistCode, 0);
+        return;
+    }
     if (Array.isArray(list) && list.length > 0 && list[index]) {
         lightboxList = list;
         lightboxIndex = index;
@@ -6124,6 +6158,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         grid = document.createElement('div');
         grid.className = 'grid-right';
         wrapper.appendChild(grid);
+        wrapper._grid = grid; // fuer Werke in Arbeit, die in dieser Collection stehen
 
         // Beschreibung als Textkachel zwischen den Nebenbildern:
         // - mit "desc: 1" / "desc: 2": immer, an dieser Stelle (oder in einer passenden Luecke)
@@ -6178,6 +6213,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
 
     // Weniger Bilder als in info.txt angegeben: Textkachel ans Ende
     if (descTile && grid) addGridItem(grid, descTile);
+    placeWorksInCollections(); // Werke in Arbeit, die in diese Collection gehoeren, kommen ans Ende
   }
 
   // ==========================================
@@ -7180,6 +7216,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     img.decoding = 'async';
     setSizedSrc(img, entry.src, 'side');
     frame.appendChild(img);
+    if (entry.work) frame.appendChild(workBadge(entry.work)); // Werk in Arbeit: oeffnet alle Staende
     frame.addEventListener('click', () => openLightbox(entry.src, entry.title, entry.description, images, index));
     card.appendChild(frame);
     return card;
@@ -7225,20 +7262,16 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
           const p = raw && typeof raw === 'object' ? raw : {};
           const sp = p.spotlight && typeof p.spotlight === 'object' ? p.spotlight : null;
           const until = sp ? Date.parse(sp.until) : NaN;
-          // Werk mit Versionen (neueste zuerst, so wie gespeichert)
-          const w = p.wip && typeof p.wip === 'object' && Array.isArray(p.wip.versions) ? p.wip : null;
-          const versions = w ? w.versions
-            .filter((v) => v && typeof v.src === 'string' && /^\/profiles\/\d+-v-[0-9a-f]{8}\.jpg$/.test(v.src) && /^\d{4}-\d{2}-\d{2}$/.test(v.date))
-            .map((v) => ({ src: v.src, date: v.date }))
-            .sort((a, b) => b.date.localeCompare(a.date)) : [];
+          const spPath = sp && sp.path === 'wip' ? 'work:wip' : (sp && sp.path); // frueher: ein einzelnes Werk
           artistProfiles.set(code, {
             loaded: true,
             text: typeof p.text === 'string' ? p.text.trim() : '',
-            picture: typeof p.picture === 'string' && /^\/(collection|timeline|profiles)\//.test(p.picture) ? p.picture : '',
+            // Profilbild kann ausgeschaltet sein (die Auswahl bleibt im Editor erhalten)
+            picture: p.pictureOff !== true && typeof p.picture === 'string' && /^\/(collection|timeline|profiles)\//.test(p.picture) ? p.picture : '',
             order: Array.isArray(p.order) ? p.order.map(String) : [],
-            wip: versions.length ? { title: typeof w.title === 'string' ? w.title : '', text: typeof w.text === 'string' ? w.text : '', versions } : null,
-            spotlight: sp && typeof sp.path === 'string' && (sp.path === 'wip' || /^\/(collection|timeline)\//.test(sp.path)) && until > Date.now()
-              ? { path: sp.path, until } : null
+            works: parseWorks(p),
+            spotlight: typeof spPath === 'string' && (/^work:[a-z0-9]{1,12}$/.test(spPath) || /^\/(collection|timeline)\//.test(spPath)) && until > Date.now()
+              ? { path: spPath, until } : null
           });
           scheduleArtistRender();
           updateEventArtist(code); // offene Collection-Ansicht: Profilbild + Text nachtragen
@@ -7278,7 +7311,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       wrappers = found.slice().sort((a, b) => pos(a) - pos(b));
     } else wrappers = recommendedOrder(found);
     // Spotlight erst zeigen, wenn das Werk geladen ist (Collection bzw. Zeitstrahl); dann baut die Seite neu auf
-    const spot = prof && prof.spotlight ? resolveSpotlight(code, prof.spotlight, prof.wip) : null;
+    const spot = prof && prof.spotlight ? resolveSpotlight(code, prof.spotlight, prof.works) : null;
     const renderKey = code + '|' + artistSort + '|' + (prof && prof.loaded ? 'p' : '-') + '|' + wrappers.map((w) => w.dataset.key).join(',')
       + '|' + (spot ? spot.src : '-');
     // links erst aufbauen, wenn das Profil da ist (sonst springt alles nach unten, sobald es kommt)
@@ -7495,7 +7528,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     list.innerHTML = '';
     if (!items.length) return;
 
-    const singles = items.filter((it) => !it.isCollection);
+    const singles = items.filter((it) => !it.isCollection && !it.isWork);
     items.forEach((it) => {
       const row = document.createElement('a');
       row.className = 'artist-tl-item';
@@ -7517,9 +7550,16 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         text.appendChild(createBrollBadge(it.broll.images.length, () => openTimelineItemWithBroll(it, items)));
       }
       row.append(thumb, text);
+      if (it.isWork) {
+        const tag = document.createElement('span');
+        tag.className = 'artist-tl-work';
+        tag.textContent = `${t('inProgress')} · ${it.work.versions.length}`;
+        text.appendChild(tag);
+      }
       row.addEventListener('click', (e) => {
         e.preventDefault();
         if (it.isCollection) { openEventOverlay(it); return; }
+        if (it.isWork) { openVersionFlow(it.work, it.artistCode, 0); return; }
         const entries = singles.map(timelineLightboxEntry);
         const idx = singles.indexOf(it);
         openLightbox(entries[idx].src, entries[idx].title, entries[idx].description, entries, idx);
@@ -7699,7 +7739,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     if (item.isCollection) {
       openLightbox(item.images[0].src, item.images[0].title, item.images[0].description, item.images, 0);
     } else {
-      const singles = (pool || timelineItemsGlobal).filter((it) => !it.isCollection);
+      const singles = (pool || timelineItemsGlobal).filter((it) => !it.isCollection && !it.isWork);
       const list = singles.map(timelineLightboxEntry);
       const idx = singles.indexOf(item);
       if (idx === -1) return;
@@ -7725,6 +7765,11 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       openEventOverlay(item);
       return;
     }
+    // Werk in Arbeit: alle Versionen (Cover Flow)
+    if (item.isWork) {
+      openVersionFlow(item.work, item.artistCode, 0);
+      return;
+    }
 
     const toLightboxEntry = (it) => {
       const details = [artistName(it.artistCode), it.dateText, it.location].filter(Boolean).join(' · ');
@@ -7737,7 +7782,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     };
 
     // Alle einzelnen Timeline-Bilder (ohne Ordner) als Wechselliste
-    const singles = timelineItemsGlobal.filter((it) => !it.isCollection);
+    const singles = timelineItemsGlobal.filter((it) => !it.isCollection && !it.isWork);
     const list = singles.map(toLightboxEntry);
     const idx = singles.indexOf(item);
     const entry = toLightboxEntry(item);
@@ -8204,7 +8249,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         return ev;
       }));
 
-      timelineAllItems = built.filter(Boolean);
+      timelineAllItems = built.filter(Boolean).concat(await loadWorkItems().catch(() => []));
+      placeWorksInCollections();
       // Neuestes Datum zuerst; am selben Tag nach der Nummer hinter dem Datum (1, 2, 3 ... dann ohne Nummer)
       timelineAllItems.sort((a, b) => (b.dateObj - a.dateObj)
         || ((a.order ?? Infinity) === (b.order ?? Infinity) ? 0
@@ -8301,6 +8347,13 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         };
         refreshTag();
         item.onImagesChanged = refreshTag;
+        // Werk in Arbeit: "In Arbeit · 5" statt B-Roll
+        if (item.isWork) {
+          const tag = document.createElement('span');
+          tag.className = 'timeline-multi-tag timeline-work-tag';
+          tag.textContent = `${t('inProgress')} · ${item.work.versions.length}`;
+          left.appendChild(tag);
+        }
 
         // B-Roll-Symbol auch in der normalen Timeline-Ansicht (etwas blasser); Klick oeffnet Bild + B-Roll-Liste
         if (item.broll && item.broll.images && item.broll.images.length) {
@@ -8468,7 +8521,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         date: it.dateText || '',
         place: it.title && it.location ? it.location : '',
         artist: it.artistCode || '',
-        origin: t('pickTimeline'),
+        origin: it.isWork ? `${t('inProgress')} · ${it.work.versions.length}` : t('pickTimeline'),
         description: it.description || ''
       };
     }
@@ -8496,7 +8549,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     if (p.kind === 'timeline') {
       const it = p.item;
       if (it.isCollection) { openEventOverlay(it); return; }
-      const singles = timelineAllItems.filter((x) => !x.isCollection && (!p.sameArtist || x.artistCode === it.artistCode));
+      if (it.isWork) { openVersionFlow(it.work, it.artistCode, 0); return; }
+      const singles = timelineAllItems.filter((x) => !x.isCollection && !x.isWork && (!p.sameArtist || x.artistCode === it.artistCode));
       let idx = singles.indexOf(it);
       const list = idx === -1 ? [timelineLightboxEntry(it)] : singles.map(timelineLightboxEntry);
       if (idx === -1) idx = 0;
@@ -8639,10 +8693,11 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
 
   // ----- Kuenstlerseite: Spotlight (angepinntes Werk, laeuft nach 3/7/14 Tagen ab) -----
   // Ist das angepinnte Werk schon geladen? Sonst null (die Seite baut neu auf, sobald es da ist)
-  function resolveSpotlight(code, s, wip) {
+  function resolveSpotlight(code, s, works) {
     if (!s || s.until <= Date.now()) return null;
-    if (s.path === 'wip') {
-      if (!wip || !wip.versions.length) return null;
+    if (s.path.startsWith('work:')) {
+      const wip = (works || []).find((w) => w.id === s.path.slice(5));
+      if (!wip) return null;
       return { kind: 'versions', artist: code, src: wip.versions[0].src, wip };
     }
     const m = s.path.match(/^\/collection\/([^/]+)\/([^/]+)\//);
@@ -8756,6 +8811,83 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     if (e.detail !== 'artist') return;
     document.querySelectorAll('#artistMain .artist-big.is-below').forEach(playBelowName);
   });
+
+  // Werke in Arbeit aus profiles/<nr>.json: [{ id, title, text, versions: [{ src, date }] }], neueste Version zuerst.
+  // Ein frueheres einzelnes "wip" gilt als Werk mit der id "wip".
+  function parseWorks(p) {
+    const list = Array.isArray(p.works) ? p.works : (p.wip && typeof p.wip === 'object' ? [{ ...p.wip, id: 'wip' }] : []);
+    return list.map((w) => {
+      if (!w || typeof w !== 'object' || !Array.isArray(w.versions) || !/^[a-z0-9]{1,12}$/.test(String(w.id || ''))) return null;
+      const versions = w.versions
+        .filter((v) => v && typeof v.src === 'string' && /^\/profiles\/\d+-v-[0-9a-f]{8}\.jpg$/.test(v.src) && /^\d{4}-\d{2}-\d{2}$/.test(v.date))
+        .map((v) => ({ src: v.src, date: v.date }))
+        .sort((a, b) => b.date.localeCompare(a.date));
+      if (!versions.length) return null;
+      return {
+        id: String(w.id), title: typeof w.title === 'string' ? w.title : '', text: typeof w.text === 'string' ? w.text : '', versions,
+        collection: /^collection\d+$/.test(String(w.collection || '')) ? String(w.collection) : ''
+      };
+    }).filter(Boolean);
+  }
+
+  // Werke in Arbeit, die einer Collection zugeordnet sind (werden ans Ende der Collection gesetzt)
+  const collectionWorks = [];
+  function workBadge(work) {
+    const b = document.createElement('span');
+    b.className = 'work-badge';
+    b.textContent = `${t('inProgress')} · ${work.versions.length}`;
+    return b;
+  }
+  function placeWorksInCollections() {
+    collectionWorks.forEach((cw) => {
+      const w = galleryWrapper(cw.key);
+      if (!w || !w._images || !w._grid) return;
+      w._workIds = w._workIds || new Set();
+      if (w._workIds.has(cw.work.id)) return;
+      w._workIds.add(cw.work.id);
+      w._images.push(cw); // Kuenstlerseite + Collection-Ansicht zeigen es mit
+      const card = document.createElement('div');
+      card.className = 'gallery-item pending work-item';
+      const frame = document.createElement('div');
+      frame.className = 'image-wrapper';
+      const img = document.createElement('img');
+      img.alt = cw.title;
+      img.addEventListener('load', () => { img.classList.add('is-loaded'); card.classList.remove('pending'); scheduleGridLayout(w._grid); });
+      img.addEventListener('error', () => { card.classList.remove('pending'); scheduleGridLayout(w._grid); });
+      frame.append(img, workBadge(cw.work));
+      frame.addEventListener('click', () => openVersionFlow(cw.work, cw.artistCode, 0));
+      card.appendChild(frame);
+      addGridItem(w._grid, card);
+      ImageLoader.add(img, cw.src, () => viewportDistance(frame));
+    });
+    scheduleArtistRender();
+  }
+
+  // Werke in Arbeit stehen im Zeitstrahl wie ein Eintrag (Datum = neueste Version, so bleibt es aktuell).
+  // Klick oeffnet nicht die B-Roll, sondern alle Versionen (Cover Flow).
+  async function loadWorkItems() {
+    const codes = Object.keys(artistNames || {}).filter((c) => !window.nenaOnlyArtist || c === window.nenaOnlyArtist);
+    const profiles = await Promise.all(codes.map((c) => fetchJson(`/profiles/${encodeURIComponent(c)}.json`, { cache: 'no-cache' })));
+    const items = [];
+    profiles.forEach((p, i) => {
+      if (!p || typeof p !== 'object') return;
+      parseWorks(p).forEach((work) => {
+        const newest = work.versions[0];
+        const [y, m, d] = newest.date.split('-').map(Number);
+        items.push({
+          src: newest.src, title: work.title || t('untitled'), location: '', artistCode: codes[i],
+          dateText: formatIsoDay(newest.date), dateObj: new Date(y, m - 1, d), order: 0,
+          description: work.text || '', isWork: true, work
+        });
+        if (work.collection) {
+          // steht auch in einer Collection (am Ende, wie ein weiteres Bild)
+          collectionWorks.push({ src: newest.src, title: work.title || t('untitled'), description: work.text || '',
+            work, artistCode: codes[i], key: `${codes[i]}/${work.collection}` });
+        }
+      });
+    });
+    return items;
+  }
 
   // "2026-12-12" -> "12. Dezember 2026" / "12 December 2026"
   function formatIsoDay(iso) {
