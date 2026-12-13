@@ -298,6 +298,7 @@
     .work-block { border-top: 1px solid var(--line); padding-top: 1.2rem; margin-top: 1.2rem; }
     .work-block:first-child { border-top: 0; margin-top: 0.4rem; padding-top: 0; }
     .work-block textarea { margin-top: 0.6rem; }
+    .work-block select { margin-bottom: 0.4rem; }
     .order-title { font-weight: 700; font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; }
 
     /* ---------- Nach dem Anmelden: die echte Seite, oben die Leiste, Formulare im Seitenfenster ---------- */
@@ -730,6 +731,8 @@
                 <input type="text" id="wipFormName" maxlength="80" autocomplete="off" placeholder="z.B. Mann im Fenster">
                 <label for="wipFormText">Text (optional)</label>
                 <textarea id="wipFormText" maxlength="1200" style="min-height:4.5rem"></textarea>
+                <label for="wipFormCollection">Auch in einer Kollektion zeigen (optional)</label>
+                <select id="wipFormCollection"></select>
                 <p class="hint" id="wipFormReplace"></p>
             </div>
             <div class="spot-days spot-choice">
@@ -1918,6 +1921,18 @@
         });
     }
 
+    // Auswahl "Auch in einer Kollektion zeigen": keine oder eine der eigenen Kollektionen
+    function fillCollectionSelect(sel, value) {
+        sel.innerHTML = '';
+        [['', 'Keine Kollektion']].concat((profile.collections || []).map((c) => [c, profile.titles[c] || c])).forEach(([v, label]) => {
+            const o = document.createElement('option');
+            o.value = v;
+            o.textContent = label;
+            sel.appendChild(o);
+        });
+        sel.value = (profile.collections || []).includes(value) ? value : '';
+    }
+
     // Profil-Einstellungen: jedes Werk mit Titel, Text und Staenden
     function renderWorks() {
         const box = $('worksBox');
@@ -1944,6 +1959,12 @@
             text.placeholder = 'Text (optional)';
             text.style.minHeight = '4rem';
             text.addEventListener('input', () => { w.text = text.value; profile.worksChanged = true; });
+            const collLabel = document.createElement('span');
+            collLabel.className = 'label';
+            collLabel.textContent = 'Auch in einer Kollektion zeigen';
+            const coll = document.createElement('select');
+            fillCollectionSelect(coll, w.collection);
+            coll.addEventListener('change', () => { w.collection = coll.value; profile.worksChanged = true; });
             const list = document.createElement('ul');
             list.className = 'wip-list';
             const change = (versions) => { w.versions = versions; profile.worksChanged = true; renderWorks(); };
@@ -1978,7 +1999,7 @@
                 renderWorks();
             });
             actions.append(add, del);
-            block.append(title, text, list, actions);
+            block.append(title, text, collLabel, coll, list, actions);
             box.appendChild(block);
         });
         renderSpotGrid();
@@ -2013,7 +2034,7 @@
                 const r = await sendImage(v.item, progressFor(progressEl, label, v.item));
                 versions.push({ sha: r.sha, receipt: r.receipt, date: v.date });
             }
-            if (versions.length) out.push({ id: w.id, title: (w.title || '').trim(), text: (w.text || '').trim(), versions });
+            if (versions.length) out.push({ id: w.id, title: (w.title || '').trim(), text: (w.text || '').trim(), collection: w.collection || '', versions });
         }
         return out;
     }
@@ -2173,8 +2194,9 @@
                 titles: {},
                 covers: {}, // Hauptbild je Kollektion (Dateiname kann "Main.jpg" o.ae. sein)
                 spot: { current: spot, pick: null, days: null, remove: false, changed: false },
+                collections: data.collections || [],
                 works: (Array.isArray(p.works) ? p.works : []).map((w) => ({
-                    id: w.id, title: w.title || '', text: w.text || '',
+                    id: w.id, title: w.title || '', text: w.text || '', collection: w.collection || '',
                     versions: (w.versions || []).map((v) => ({ src: v.src.replace(/^\/+/, ''), date: v.date }))
                 })),
                 worksChanged: false,
@@ -2218,6 +2240,7 @@
             }));
             renderOrder();
             renderSpotlight(); // jetzt mit den Titeln der Kollektionen
+            renderWorks();
         } catch (e) {
             profileLoadedFor = null;
             if (e.status === 401 || e.code === 'agreement') { await refresh(); return; }
@@ -2425,6 +2448,7 @@
             : 'Ein Bild, an dem du arbeitest – gleich mit allen bisherigen Ständen. Es erscheint im Zeitstrahl wie ein Eintrag und öffnet alle Stände zum Durchblättern.';
         $('wipFormNew').hidden = Boolean(w);
         $('wipFormReplace').textContent = '';
+        if (profile) fillCollectionSelect($('wipFormCollection'), '');
         $('wipFormError').textContent = '';
         renderWipFormList();
         openSheet('uploadView');
@@ -2449,7 +2473,10 @@
             const works = profile.works.map((w) => (w === target
                 ? { ...w, versions: newestFirst(wipFormVersions.concat(w.versions)) }
                 : w));
-            if (isNew) works.push({ id, title: $('wipFormName').value.trim(), text: $('wipFormText').value.trim(), versions: wipFormVersions.slice() });
+            if (isNew) {
+                works.push({ id, title: $('wipFormName').value.trim(), text: $('wipFormText').value.trim(),
+                    collection: $('wipFormCollection').value, versions: wipFormVersions.slice() });
+            }
             const payload = await worksPayload(works, $('wipFormProgress'));
             const body = { partial: true, works: payload };
             if (days) body.spotlight = { path: `work:${id}`, days };

@@ -5,7 +5,8 @@
 //   POST { text, picture: null | { path } | { sha, receipt }, order: ["collection3", "collection1", ...],
 //          spotlight: (weglassen = bleibt wie es ist) | null (entfernen) | { path, days: 3 | 7 | 14 } (neu anpinnen;
 //                     path "work:<id>" = ein Werk in Arbeit),
-//          works: (weglassen = bleibt) | [{ id, title, text, versions: [{ src, date } | { sha, receipt, date }] }] (ganze Liste),
+//          works: (weglassen = bleibt) | [{ id, title, text, collection, versions: [{ src, date } | { sha, receipt, date }] }]
+//                 (ganze Liste; collection = "collection2": steht zusaetzlich am Ende dieser eigenen Kollektion),
 //          pictureOff: true | false (Profilbild ausblenden, ohne die Auswahl zu verlieren),
 //          site: { dailyPick: true | false } (nur Admin: Zufallsbild auf der Startseite an/aus),
 //          partial: true (aus dem Hochladen-Menue: nur spotlight/works aendern; Text, Profilbild, Reihenfolge bleiben) }
@@ -19,7 +20,7 @@
 //   order     = Reihenfolge "Empfohlen" der eigenen Kollektionen (Standard-Sortierung der Seite)
 //   spotlight = angepinntes Werk oben auf der Seite: { path, days, until } (Kollektion, Zeitstrahl-Eintrag oder "work:<id>").
 //               Nach "until" verschwindet es von selbst und muss neu angepinnt werden.
-//   works     = Werke in Arbeit: [{ id, title, text, versions: [{ src, date }] }], je neueste Version zuerst.
+//   works     = Werke in Arbeit: [{ id, title, text, collection?, versions: [{ src, date }] }], je neueste Version zuerst.
 //               Erscheinen im Zeitstrahl (Datum der neuesten Version). Eine neue Version verlaengert ein laufendes
 //               Spotlight auf dieses Werk.
 //   pictureOff = true: Profilbild ausgeblendet
@@ -69,9 +70,11 @@ function cleanWork(w, artist, id) {
     .filter((v) => v && typeof v.src === 'string' && re.test(v.src) && ISO_DAY.test(String(v.date || '')))
     .map((v) => ({ src: v.src, date: v.date }));
   if (!versions.length) return null;
-  return {
+  const out = {
     id, title: typeof w.title === 'string' ? w.title : '', text: typeof w.text === 'string' ? w.text : '', versions: sortVersions(versions)
   };
+  if (/^collection\d+$/.test(String(w.collection || ''))) out.collection = String(w.collection);
+  return out;
 }
 // Alle Werke; ein frueheres einzelnes "wip" wird zum Werk mit der id "wip"
 function cleanWorks(p, artist) {
@@ -210,7 +213,11 @@ module.exports = async function handler(req, res) {
             renewed.add(id);
           }
         }
-        if (versions.length) works.push({ id, title: cleanLine(w.title, 80), text: cleanText(w.text, 1200), versions: sortVersions(versions) });
+        if (versions.length) {
+          const work = { id, title: cleanLine(w.title, 80), text: cleanText(w.text, 1200), versions: sortVersions(versions) };
+          if (collections.includes(String(w.collection || ''))) work.collection = String(w.collection); // nur eigene Kollektionen
+          works.push(work);
+        }
       }
     }
     // Bilder von Versionen, die es nicht mehr gibt, loeschen

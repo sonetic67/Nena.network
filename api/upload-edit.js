@@ -200,6 +200,14 @@ async function deleteCollection(body, artist, tree) {
         const moved = movePath(profile.spotlight.path);
         if (moved) profile.spotlight.path = moved; else delete profile.spotlight;
       }
+      // Werke in Arbeit, die in einer Kollektion stehen: mitruecken bzw. aus der geloeschten heraus
+      if (Array.isArray(profile.works)) {
+        profile.works.forEach((w) => {
+          if (!w || !w.collection) return;
+          const to = shift(w.collection);
+          if (to) w.collection = to; else delete w.collection;
+        });
+      }
       files.push({ path: `profiles/${owner}.json`, content: `${JSON.stringify(profile, null, 2)}\n` });
     }
   } catch (e) { /* bleibt */ }
