@@ -1754,6 +1754,79 @@
         }
     }
 
+    /* ===== B-ROLL ALS VOLLBILD: scrollt wie der Zeitstrahl =====
+       Offen: die Liste nimmt den ganzen Bildschirm, jedes Bild randlos ueber die volle Breite,
+       Datum grau oben, Titel unten links, Kuenstler unten rechts. Keine Vorschau am Rand, keine Lupe. */
+    .broll-panel {
+        left: 0;
+        width: 100%;
+        padding: 4.5rem 0 7rem;
+        gap: 3.2rem;
+        background: #0a0a0a;
+        transform: translateX(100%);
+    }
+    .broll-panel > * { transform: none; }
+    .overlay-backdrop.active.has-broll:not(.broll-open) .broll-panel {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+    }
+    .overlay-backdrop.broll-open .overlay-image-container { opacity: 0; transition: opacity 0.3s ease; }
+    .broll-exit,
+    .broll-loupe { display: none !important; }
+    .overlay-backdrop.broll-open .overlay-nav { opacity: 0; pointer-events: none; } /* Pfeile gehoeren zum Bild, nicht zur B-Roll */
+    .broll-back {
+        align-self: flex-start;
+        margin: 0 2rem -1.6rem;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: #888;
+        font: inherit;
+        font-size: 0.62rem;
+        font-weight: 700;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        cursor: pointer;
+    }
+    @media (hover: hover) { .broll-back:hover { color: var(--accent-red); } }
+    .broll-title,
+    .broll-text { padding: 0 2rem; max-width: 60rem; box-sizing: border-box; }
+    .broll-item { width: 100%; }
+    .broll-item img { width: 100%; height: auto; }
+    .broll-item .bx-date {
+        padding: 0 2rem 0.8rem;
+        color: #888;
+        font-size: 0.68rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+    }
+    .broll-item figcaption {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 1.5rem;
+        margin: 0;
+        padding: 0.8rem 2rem 0;
+        font-size: 0.72rem;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: #ddd;
+    }
+    .broll-item figcaption strong { font-weight: 800; color: #eee; overflow-wrap: anywhere; }
+    .broll-item .bx-artist { flex: none; color: #888; font-weight: 400; white-space: nowrap; }
+    .broll-item .bx-desc {
+        margin: 0.4rem 0 0;
+        padding: 0 2rem;
+        color: #999;
+        font-size: 0.8rem;
+        line-height: 1.6;
+    }
+    @media (max-width: 900px), (hover: none) and (pointer: coarse) {
+        .broll-panel { width: 100%; padding: 4.5rem 0 7rem; transform: translateX(100%); }
+        .broll-back { margin-left: 1.4rem; }
+    }
+
     /* LIGHTBOX RED LINE & EXPANDABLE DRAWER WRAPPER */
     .lightbox-info-group {
         position: fixed;
@@ -2458,6 +2531,132 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
             opacity: 1;
         }
     }
+
+    /* ===== STARTSEITE: JEDE KOLLEKTION NUR ALS TITELBILD =====
+       Kollektionsname rot unter dem Bild, Kuenstler klein rechts. Gibt es mehr Bilder, liegt eine Stapel-Kante
+       unter dem Titelbild; ein Klick oeffnet die ganze Kollektion. */
+    #dynamicGallery .collection-wrapper.cover-mode {
+        display: block;
+        padding: 3.2rem 2rem 1.2rem;
+    }
+    #dynamicGallery .cover-mode .hero-item.gallery-hero-item {
+        position: static;
+        top: auto;
+        height: auto;
+    }
+    #dynamicGallery .cover-mode .hero-stack,
+    body.is-scrolled #dynamicGallery .cover-mode .hero-stack { transform: none; align-self: auto; }
+    #dynamicGallery .cover-mode .image-wrapper.gallery-hero img { max-height: calc(100vh - 170px); }
+    .cover-stack { display: none; flex-direction: column; max-width: 100%; }
+    .cover-mode.has-more .cover-stack { display: flex; }
+    .cover-stack span {
+        display: block;
+        height: 5px;
+        margin: 0 7px;
+        border: 1px solid rgba(0, 0, 0, 0.2);
+        border-top: 0;
+        background: rgba(0, 0, 0, 0.035);
+        transition: height 0.25s ease, margin 0.25s ease;
+    }
+    .cover-stack span + span { margin: 0 14px; }
+    @media (prefers-color-scheme: dark) {
+        .cover-stack span { border-color: rgba(255, 255, 255, 0.22); background: rgba(255, 255, 255, 0.04); }
+    }
+    @media (hover: hover) {
+        /* mit der Maus darauf faechert der Stapel ein wenig auf */
+        .cover-mode.has-more .gallery-hero:hover ~ .cover-stack span { height: 8px; }
+    }
+    #dynamicGallery .cover-mode .single-line-label {
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 0.2rem 0.8rem;
+        margin-top: 0.75rem;
+        white-space: normal;
+        overflow: visible;
+    }
+    #dynamicGallery .cover-mode .single-line-label strong {
+        flex-shrink: 1;
+        min-width: 0;
+        color: var(--accent-red);
+        font-family: "Anton", Impact, "Arial Narrow", sans-serif;
+        font-size: clamp(1.5rem, 2.4vw, 2.3rem);
+        font-weight: 400;
+        letter-spacing: 0.01em;
+        line-height: 1;
+        overflow-wrap: anywhere;
+    }
+    #dynamicGallery .cover-mode .single-line-label .label-subtitle { white-space: nowrap; }
+    #dynamicGallery .cover-mode .single-line-label .like-btn,
+    #dynamicGallery .cover-mode .single-line-label .broll-badge { margin-left: 0; }
+    #dynamicGallery .cover-mode .single-line-label .label-artist { font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; }
+    @media (max-width: 900px) {
+        #dynamicGallery .collection-wrapper.cover-mode { padding-top: 2.6rem; }
+        #dynamicGallery .cover-mode .image-wrapper.gallery-hero img { max-height: none; }
+        #dynamicGallery .cover-mode .cover-stack { align-self: stretch; }
+    }
+
+    /* ===== ZEITSTRAHL ALS FEED: wie die B-Roll, jedes Bild randlos ueber die ganze Breite =====
+       Datum grau oben, Titel unten links, Kuenstler unten rechts; normal scrollen (keine Walze mehr). */
+    #timelineView.timeline-view {
+        height: 100vh;
+        height: 100dvh;
+        padding: 0 !important;
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+        overscroll-behavior-y: contain !important;
+    }
+    #timelineView .timeline-mini-slider,
+    #timelineView .zeitstrahl-nav,
+    #timelineView .timeline-date-wheel { display: none !important; }
+    #timelineStack.timeline-stack {
+        position: static;
+        display: block;
+        width: 100%;
+        padding: 84px 0 6rem;
+        transform: none !important;
+        transition: none;
+        pointer-events: auto;
+    }
+    #timelineStack .timeline-row {
+        display: block;
+        height: auto !important;
+        min-height: 0 !important;
+        padding: 0 0 4.5rem;
+        cursor: pointer;
+    }
+    #timelineStack .timeline-item-container,
+    #timelineStack .timeline-item-wrapper {
+        display: block;
+        width: 100%;
+        height: auto;
+    }
+    #timelineStack .timeline-figure { display: block; width: 100%; max-width: none; }
+    #timelineStack .tl-date {
+        padding: 0 2rem 0.8rem;
+        color: var(--subtext-color);
+        font-size: 0.68rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+    }
+    #timelineStack .tl-date:empty { display: none; }
+    #timelineStack .timeline-item-wrapper img {
+        width: 100%;
+        height: auto;
+        max-width: none;
+        max-height: none;
+        object-fit: unset;
+    }
+    /* noch nicht geladen: Platzhalter, damit die Seite beim Laden nicht so springt */
+    #timelineStack .timeline-item-wrapper img:not(.is-loaded) { aspect-ratio: 4 / 3; }
+    #timelineStack .timeline-caption {
+        width: auto;
+        min-width: 0;
+        margin: 0.8rem 0 0;
+        padding: 0 2rem;
+        font-size: 0.75rem;
+    }
+    #timelineStack .tl-title { opacity: 0.85; }
+    #timelineStack .tl-artist { opacity: 0.55; }
 
     .timeline-empty {
         height: 100vh;
@@ -5199,6 +5398,13 @@ function buildBrollPanel(set) {
     let i = 0;
     const stagger = (el) => { el.style.setProperty('--i', Math.min(i++, 8)); return el; };
 
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'broll-back';
+    back.textContent = `← ${t('brollBack')}`;
+    back.addEventListener('click', (e) => { e.stopPropagation(); setBrollOpen(false); });
+    panel.appendChild(back);
+
     if (set.title) {
         const h = document.createElement('div');
         h.className = 'broll-title';
@@ -5214,29 +5420,38 @@ function buildBrollPanel(set) {
             panel.appendChild(stagger(tx));
             return;
         }
+        // wie im Zeitstrahl: Datum grau oben, Bild ueber die ganze Breite, Titel unten links, Kuenstler unten rechts
         const fig = document.createElement('figure');
         fig.className = 'broll-item' + (block.wide ? ' wide' : '');
+        const day = block.date || set.date || '';
+        if (day) {
+            const top = document.createElement('div');
+            top.className = 'bx-date';
+            top.textContent = day;
+            fig.appendChild(top);
+        }
         const img = document.createElement('img');
         img.alt = block.title || '';
-        img.dataset.src = block.src;   // fuer die Lupe
-        img.loading = 'lazy';          // in der Vorschau am Rand laden nur die sichtbaren Bilder
+        img.dataset.src = block.src;
+        img.loading = 'lazy';
         img.decoding = 'async';
-        img.fetchPriority = 'low';     // das grosse Bild in der Mitte geht vor
-        setSizedSrc(img, block.src, 'side');
+        setSizedSrc(img, block.src, 'hero');
         fig.appendChild(img);
-        if (block.title || block.description) {
-            const cap = document.createElement('figcaption');
-            if (block.title) {
-                const strong = document.createElement('strong');
-                strong.textContent = block.title;
-                cap.appendChild(strong);
-            }
-            if (block.description) {
-                const d = document.createElement('span');
-                d.textContent = block.description;
-                cap.appendChild(d);
-            }
-            fig.appendChild(cap);
+        const cap = document.createElement('figcaption');
+        const strong = document.createElement('strong');
+        strong.textContent = block.title || '';
+        const who = document.createElement('span');
+        who.className = 'bx-artist';
+        who.textContent = set.artist && typeof artistName === 'function' ? artistName(set.artist) : '';
+        cap.append(strong, who);
+        fig.appendChild(cap);
+        // Beschreibung aus info.txt (ohne das Datum, das oben steht)
+        const extra = String(block.description || '').split(' · ').filter((x) => x && x !== block.date).join(' · ');
+        if (extra) {
+            const d = document.createElement('p');
+            d.className = 'bx-desc';
+            d.textContent = extra;
+            fig.appendChild(d);
         }
         panel.appendChild(stagger(fig));
     });
@@ -6120,6 +6335,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     let grid = null;
     let descTile = null;      // Textkachel, die noch auf ihren Platz wartet
     let descTileAfter = 0;    // nach welchem Bild sie kommt
+    let coverWrapper = null;  // Startseite: jede Kollektion nur als Titelbild (Klick oeffnet die ganze Kollektion)
 
     await discoverImages(`${basePath}/${folder}`, COLLECTION_IMAGE_EXTENSIONS, async (path, key) => {
       const info = await infoPromise;
@@ -6138,7 +6354,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
 
       if (index === 0) {
         const wrapper = document.createElement('section');
-        wrapper.className = 'collection-wrapper';
+        wrapper.className = 'collection-wrapper cover-mode';
+        coverWrapper = wrapper;
         wrapper.id = `col-${artist || 'x'}-${folderName || colIndex}`;
         wrapper.dataset.artist = artist || info.artist || '';
         wrapper.dataset.key = `${artist || 'x'}/${folder}`; // Kennung fuer Likes, z.B. "1/collection1"
@@ -6170,34 +6387,21 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         const heroImg = document.createElement('img');
         heroImg.alt = entry.title;
         heroFrame.appendChild(heroImg);
+        // Titelbild: mit weiteren Bildern oeffnet ein Klick die ganze Kollektion, sonst das Bild
         heroFrame.addEventListener('click', () => {
-          openLightbox(entry.src, entry.title, entry.description, images, 0);
+          if (images.length > 1) openCollectionView(wrapper);
+          else openLightbox(entry.src, entry.title, entry.description, images, 0);
         });
         const heroStack = document.createElement('div');
         heroStack.className = 'hero-stack';
         heroStack.appendChild(heroFrame);
+        // Stapel-Kante unter dem Titelbild: hier liegen noch mehr Bilder (sichtbar, sobald es ein zweites gibt)
+        const edges = document.createElement('div');
+        edges.className = 'cover-stack';
+        edges.setAttribute('aria-hidden', 'true');
+        edges.innerHTML = '<span></span><span></span>';
+        heroStack.appendChild(edges);
         hero.appendChild(heroStack);
-
-        // Grosser Kuenstlername auf dem Hauptbild (nur in der Galerie, wenn ein Kuenstler bekannt ist)
-        // Ob der grosse Name gezeigt wird, entscheidet updateArtistIntros()
-        // (nur wenn der Kuenstler ein anderer ist als bei der Collection davor)
-        const heroArtistCode = artist || info.artist;
-        if (heroArtistCode) {
-          const big = document.createElement('div');
-          big.className = 'hero-artist-big';
-          big.setAttribute('aria-hidden', 'true');
-          const letters = Array.from(artistName(heroArtistCode));
-          big.style.setProperty('--n', Math.max(1, letters.length));
-          letters.forEach((ch, i) => {
-            const span = document.createElement('span');
-            span.textContent = ch === ' ' ? '\u00a0' : ch;
-            span.style.setProperty('--i', i);                      // von links: wird in dieser Reihenfolge rot
-            span.style.setProperty('--r', letters.length - 1 - i); // von rechts: letzter Buchstabe verschwindet zuerst
-            big.appendChild(span);
-          });
-          heroFrame.appendChild(big);
-          heroArtistObserver.observe(heroFrame);
-        }
 
         // Zeile unter dem Hauptbild: Titel  Untertitel  ...........  Kuenstlername
         const label = document.createElement('div');
@@ -6231,6 +6435,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         if (artist) {
           brollMapOnce().then((map) => loadBrollSet(map[`collection/${artist}/${folder}`] || [])).then((set) => {
             if (!set) return;
+            set.artist = artist;
             entry.broll = set;
             label.insertBefore(createBrollBadge(set.images.length, () => openCollectionWithBroll(images)), likeBtn);
           }).catch(() => {});
@@ -6239,8 +6444,11 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         const knownLikes = likeState[wrapper.dataset.key]; // schon vorab geholt: gleich mit den richtigen Likes einsortieren
         wrapper.dataset.likes = String(knownLikes ? knownLikes.count : 0);
 
-        // Beschreibung so breit wie das Bild, roter Name passt sich der Bildbreite an
-        const layoutHero = () => layoutGalleryHero(heroImg, label, heroFrame.querySelector('.hero-artist-big'));
+        // Zeile und Stapel-Kante so breit wie das Bild
+        const layoutHero = () => {
+          layoutGalleryHero(heroImg, label, null);
+          if (heroImg.offsetWidth) edges.style.width = `${heroImg.offsetWidth}px`;
+        };
         heroImg.addEventListener('load', layoutHero);
         // Hauptbild da: Texte einblenden und den grossen Namen erst jetzt abspielen
         const markHeroReady = () => {
@@ -6255,16 +6463,10 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         heroResizeObserver.observe(heroFrame);
         heroFrame._layoutHero = layoutHero;
 
-        grid = document.createElement('div');
-        grid.className = 'grid-right';
-        wrapper.appendChild(grid);
-        wrapper._grid = grid; // fuer Werke in Arbeit, die in dieser Collection stehen
-
-        // Beschreibung als Textkachel zwischen den Nebenbildern:
-        // - mit "desc: 1" / "desc: 2": immer, an dieser Stelle (oder in einer passenden Luecke)
-        // - ohne "desc:": automatisch in eine passende Luecke, sonst ans Ende ueber beide Spalten
+        // Startseite: keine Nebenbilder und keine Beschreibung - beides zeigt die geoeffnete Kollektion
+        wrapper._grid = null;
         const placed = info.descriptionAfter !== undefined;
-        if (info.description) {
+        if (info.description && !coverWrapper) {
           descTile = document.createElement('div');
           descTile.className = 'gallery-desc-tile'
             + (placed && info.descriptionWidth === 2 ? ' wide-span' : '')
@@ -6287,6 +6489,10 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
 
         // Naechste Collection schon jetzt suchen, ohne auf die Bilder dieser zu warten
         if (!folderName) loadCollection(colIndex + 1, gallery, artist);
+      } else if (coverWrapper) {
+        // weiteres Bild: nur merken (fuer die geoeffnete Kollektion), die Stapel-Kante zeigt, dass es mehr gibt
+        coverWrapper.classList.add('has-more');
+        scheduleArtistRender();
       } else {
         const card = document.createElement('div');
         card.className = 'gallery-item pending';
@@ -7769,7 +7975,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       });
     }
 
-    setHeaderScrolledState(currentTimelineIndex > 0);
+    const tlView = document.getElementById('timelineView');
+    setHeaderScrolledState(tlView ? tlView.scrollTop > 10 : currentTimelineIndex > 0);
 
     const stack = document.getElementById('timelineStack');
     const rows = document.querySelectorAll('.timeline-row');
@@ -7779,9 +7986,15 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
 
     if (rows.length === 0) return;
 
-    // Center image stack
-    const offsetY = -(currentTimelineIndex * window.innerHeight);
-    stack.style.transform = `translateX(-50%) translateY(${offsetY}px)`;
+    // Feed: zur Zeile scrollen (nur wenn noetig; beim Scrollen selbst wird nur der Index nachgefuehrt)
+    if (!timelineSyncingFromScroll) {
+      const row = rows[currentTimelineIndex];
+      const view = document.getElementById('timelineView');
+      if (row && view) {
+        if (currentTimelineIndex === 0) view.scrollTop = 0;
+        else view.scrollTop = row.offsetTop - TIMELINE_TOP_GAP;
+      }
+    }
 
     // Center mini-slider thumbnails
     const miniSliderTrack = document.getElementById('miniSliderTrack');
@@ -7822,7 +8035,41 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
 
   let isScrollingTimeline = false;
 
+  // ----- Zeitstrahl als Feed: normal scrollen, jedes Bild randlos; der aktive Eintrag folgt der Scrollposition -----
+  const TIMELINE_FEED = true;
+  const TIMELINE_TOP_GAP = 70; // Platz fuer die Kopfzeile ueber dem Datum
+  let timelineSyncingFromScroll = false;
+  let timelineScrollRaf = 0;
+  (function () {
+    const view = document.getElementById('timelineView');
+    if (!view) return;
+    view.addEventListener('scroll', () => {
+      if (timelineScrollRaf) return;
+      timelineScrollRaf = requestAnimationFrame(() => {
+        timelineScrollRaf = 0;
+        if (!view.classList.contains('active-view') || !timelineItemsGlobal.length) return;
+        setHeaderScrolledState(view.scrollTop > 10);
+        // aktiv ist die Zeile, die die Linie bei 40 % der Bildschirmhoehe kreuzt
+        const line = window.innerHeight * 0.4;
+        const rows = document.querySelectorAll('#timelineStack .timeline-row');
+        let idx = currentTimelineIndex;
+        for (let i = 0; i < rows.length; i++) {
+          const r = rows[i].getBoundingClientRect();
+          if (r.top <= line && r.bottom > line) { idx = i; break; }
+          if (r.top > line) { idx = Math.max(0, i - 1); break; }
+        }
+        if (idx !== currentTimelineIndex) {
+          timelineSyncingFromScroll = true;
+          updateTimelineWheel(idx);
+          timelineSyncingFromScroll = false;
+          ImageLoader.pump();
+        }
+      });
+    }, { passive: true });
+  })();
+
   window.addEventListener('wheel', (e) => {
+    if (TIMELINE_FEED) return; // der Feed scrollt selbst
     const timelineView = document.getElementById('timelineView');
     if (!timelineView || !timelineView.classList.contains('active-view')) return;
 
@@ -8277,6 +8524,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       const rel = clean.replace(/^timeline\//, '');
       return {
         num: num(p),
+        date: meta.dateText || '',
         path: rel,
         // B-Roll einer Kollektion liegt unter /collection/..., die vom Zeitstrahl unter /timeline/...
         src: /^collection\//.test(clean) ? `/${clean}` : `/timeline/${rel}`,
@@ -8394,10 +8642,16 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
 
         if (resolved.type === 'file') {
           const meta = parseFilenameToMetadata(resolved.name);
+          if (broll) { broll.artist = meta.artistCode || ''; broll.date = meta.dateText || ''; }
           return { src: `/timeline/${resolved.name}`, ...meta, broll, entry: resolved.name };
         }
         const ev = await buildTimelineEvent(resolved.name);
-        if (ev && broll) { ev.broll = broll; ev.images[0].broll = broll; }
+        if (ev && broll) {
+          broll.artist = ev.artistCode || '';
+          broll.date = ev.dateText || '';
+          ev.broll = broll;
+          ev.images[0].broll = broll;
+        }
         return ev;
       }));
 
@@ -8459,17 +8713,18 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         row.className = 'timeline-row' + (idx === 0 ? ' active-center' : '');
         row.id = `t-row-${idx}`;
         markEntry(row, item);
-        // Klick auf die gesamte aktive Zeile öffnet direkt die Lightbox des aktuellen Eintrags
+        // Feed: ein Klick auf einen Eintrag oeffnet ihn gleich (Bildansicht, Kollektion oder Staende)
         row.onclick = () => {
-          if (performance.now() < timelineSuppressClickUntil) return; // Klick direkt nach einer Wischgeste ignorieren
-          if (idx === currentTimelineIndex) {
-            openCurrentTimelineLightbox();
-          } else {
-            scrollToRow(idx);
-          }
+          currentTimelineIndex = idx;
+          openCurrentTimelineLightbox();
         };
 
-        // Ueberschrift ueber dem Bild: Werktitel links (fett), Kuenstler rechts
+        // Datum grau ueber dem Bild
+        const dateEl = document.createElement('div');
+        dateEl.className = 'tl-date';
+        dateEl.textContent = item.dateText || '';
+
+        // Zeile unter dem Bild: Werktitel links (fett), Kuenstler rechts
         const caption = document.createElement('div');
         caption.className = 'timeline-caption';
 
@@ -8510,7 +8765,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         // B-Roll-Symbol auch in der normalen Timeline-Ansicht (etwas blasser); Klick oeffnet Bild + B-Roll-Liste
         if (item.broll && item.broll.images && item.broll.images.length) {
           caption.insertBefore(createBrollBadge(item.broll.images.length, () => {
-            if (idx !== currentTimelineIndex) scrollToRow(idx); // Zeile nachholen, aber trotzdem gleich oeffnen
+            currentTimelineIndex = idx;
             openTimelineItemWithBroll(item);
           }), artistEl);
         }
@@ -8523,11 +8778,12 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
 
         const figure = document.createElement('div');
         figure.className = 'timeline-figure';
-        figure.appendChild(caption);
+        figure.appendChild(dateEl);
 
         const img = document.createElement('img');
         img.alt = item.title || item.location || item.dateText;
         figure.appendChild(img);
+        figure.appendChild(caption);
         wrapper.appendChild(figure);
 
         container.appendChild(wrapper);
@@ -8989,7 +9245,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       .filter((b) => b && typeof b.src === 'string' && /^\/profiles\/\d+-b-[0-9a-f]{8}\.jpg$/.test(b.src));
     if (!list.length) return null;
     const images = list.map((b, i) => ({
-      num: i + 1, path: b.src.slice(1), src: b.src, description: '',
+      num: i + 1, path: b.src.slice(1), src: b.src, description: '', date: '',
       title: (typeof b.title === 'string' && b.title.trim()) || `${LANG === 'en' ? 'Image' : 'Bild'} ${i + 1}`
     }));
     const blocks = [];
@@ -9009,11 +9265,12 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   function placeWorksInCollections() {
     collectionWorks.forEach((cw) => {
       const w = galleryWrapper(cw.key);
-      if (!w || !w._images || !w._grid) return;
+      if (!w || !w._images) return;
       w._workIds = w._workIds || new Set();
       if (w._workIds.has(cw.work.id)) return;
       w._workIds.add(cw.work.id);
       w._images.push(cw); // Kuenstlerseite + Collection-Ansicht zeigen es mit
+      if (!w._grid) { w.classList.add('has-more'); return; } // Startseite: nur Titelbilder
       const card = document.createElement('div');
       card.className = 'gallery-item pending work-item';
       const frame = document.createElement('div');
@@ -9041,6 +9298,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       if (!p || typeof p !== 'object') return;
       parseWorks(p).forEach((work) => {
         const newest = work.versions[0];
+        if (work.broll) { work.broll.artist = codes[i]; work.broll.date = formatIsoDay(newest.date); }
         const [y, m, d] = newest.date.split('-').map(Number);
         items.push({
           src: newest.src, title: work.title || t('untitled'), location: '', artistCode: codes[i],
@@ -9250,6 +9508,7 @@ if (timelineViewEl) {
 
     timelineViewEl.addEventListener('touchend', () => {
         if (!timelineViewEl.classList.contains('active-view')) return;
+        if (typeof TIMELINE_FEED !== 'undefined' && TIMELINE_FEED) return; // der Feed scrollt selbst
         
         let diffY = touchStartY - touchEndY;
 
