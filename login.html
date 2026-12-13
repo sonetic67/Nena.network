@@ -263,6 +263,23 @@
     .spot-days-label { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--sub); margin-right: 0.3rem; }
     .spot-days button { padding: 0.6rem 0.9rem; }
     .spot-days button[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
+    /* Hochladen-Menue: grosse Zeilen zum Durchklicken */
+    .menu-crumb { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--sub); min-height: 1rem; }
+    .menu-list { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 1.2rem; }
+    .menu-item {
+        display: flex; align-items: center; gap: 1rem; width: 100%; padding: 1.05rem 1.1rem;
+        border: 1px solid var(--line); background: none; color: var(--text); text-align: left; cursor: pointer;
+        font: inherit; letter-spacing: normal; text-transform: none; transition: border-color 0.2s, color 0.2s;
+    }
+    .menu-item:hover, .menu-item:focus-visible { border-color: var(--red); outline: none; }
+    .menu-item:hover .menu-label { color: var(--red); }
+    .menu-item .menu-text { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+    .menu-item .menu-label { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; transition: color 0.2s; }
+    .menu-item .menu-hint { font-size: 0.8rem; color: var(--sub); }
+    .menu-item .menu-go { margin-left: auto; color: var(--sub); font-size: 1rem; }
+    .menu-back { margin-top: 1.4rem; }
+    .back-to-menu { margin: 0 0 0.6rem; padding: 0; }
+    .spot-choice { margin-top: 2rem; }
     .pic-grid .spot-wip { position: relative; }
     .pic-grid .spot-wip span {
         position: absolute; left: 0; right: 0; bottom: 0; padding: 0.25rem 0.3rem;
@@ -573,9 +590,17 @@
     </section>
 
     <!-- ===== HOCHLADEN ===== -->
+    <!-- ===== HOCHLADEN: Menues zum Durchklicken ===== -->
+    <section id="menuView" hidden>
+        <div class="menu-crumb" id="menuCrumb"></div>
+        <h1 id="menuTitle">Was möchtest du hochladen?</h1>
+        <div class="menu-list" id="menuList"></div>
+    </section>
+
     <section id="uploadView" hidden>
         <form id="uploadForm" data-tab-panel="timeline" novalidate>
-            <h1>Neuer Timeline-Eintrag</h1>
+            <button type="button" class="link back-to-menu">← Zurück</button>
+            <h1 id="uploadHeading">Neuer Zeitstrahl-Eintrag</h1>
             <span class="label">Hauptbild</span>
             <label class="pick" id="mainPick">
                 <input type="file" id="mainFile" accept="image/*">
@@ -597,6 +622,7 @@
 
             <div class="result-name" id="resultName" hidden></div>
 
+            <div id="brollSection">
             <h2>B-Roll (optional)</h2>
             <p class="hint" style="margin-top:0">Skizzen, Studien, Zwischenschritte – erscheinen hinter dem Hauptbild.
                 Mit ↑ die Reihenfolge ändern.</p>
@@ -615,6 +641,15 @@
                 <textarea id="brollDesc" maxlength="3000"></textarea>
                 <p class="hint">Leerzeile = neuer Absatz.</p>
             </div>
+            </div>
+
+            <div class="spot-days spot-choice">
+                <span class="spot-days-label">Ins Spotlight?</span>
+                <button type="button" class="quiet" data-days="0" aria-pressed="true">Nein</button>
+                <button type="button" class="quiet" data-days="3" aria-pressed="false">3 Tage</button>
+                <button type="button" class="quiet" data-days="7" aria-pressed="false">7 Tage</button>
+                <button type="button" class="quiet" data-days="14" aria-pressed="false">14 Tage</button>
+            </div>
 
             <p class="hint" style="margin-top:2rem">Vor dem Hochladen werden Standort und alle anderen versteckten Bilddaten entfernt.
                 Nur Kamera und Aufnahmedatum bleiben. Bilder bleiben in voller Grösse (bis 60 MB); die Seite zeigt
@@ -630,6 +665,7 @@
 
         <!-- Galerie: eine ganze Kollektion -->
         <form id="galleryForm" data-tab-panel="gallery" novalidate hidden>
+            <button type="button" class="link back-to-menu">← Zurück</button>
             <h1>Neue Kollektion</h1>
             <label for="galTitle">Titel</label>
             <input type="text" id="galTitle" maxlength="60" autocomplete="off" placeholder="z.B. Fenster in Sommerbrise">
@@ -651,12 +687,57 @@
                 </label>
             </div>
 
+            <div class="spot-days spot-choice">
+                <span class="spot-days-label">Ins Spotlight?</span>
+                <button type="button" class="quiet" data-days="0" aria-pressed="true">Nein</button>
+                <button type="button" class="quiet" data-days="3" aria-pressed="false">3 Tage</button>
+                <button type="button" class="quiet" data-days="7" aria-pressed="false">7 Tage</button>
+                <button type="button" class="quiet" data-days="14" aria-pressed="false">14 Tage</button>
+            </div>
+
             <label class="check autocorrect-row"><input type="checkbox" class="autocorrect" checked>
                 <span>Rechtschreibung prüfen und korrigieren</span></label>
             <p class="error" id="galError"></p>
             <div class="progress" id="galProgress"></div>
             <div class="actions">
                 <button type="submit" id="galButton">Kollektion hochladen</button>
+            </div>
+        </form>
+
+        <!-- Werk in Arbeit: neue Version oder neues Werk (aus dem Hochladen-Menue) -->
+        <form id="wipForm" data-tab-panel="wip" novalidate hidden>
+            <button type="button" class="link back-to-menu">← Zurück</button>
+            <h1 id="wipFormHeading">Neue Version</h1>
+            <p class="hint" id="wipFormWhere" style="margin-top:0"></p>
+            <span class="label">Foto</span>
+            <label class="pick" id="wipFormPick">
+                <input type="file" id="wipFormFile" accept="image/*">
+                <span>Bild auswählen</span>
+            </label>
+            <div class="preview" id="wipFormPreview" hidden>
+                <img id="wipFormImg" alt="">
+                <div class="actions" style="margin-top:0.6rem"><button type="button" class="quiet" id="wipFormChange">Anderes Bild</button></div>
+            </div>
+            <label for="wipFormDate">Datum</label>
+            <input type="date" id="wipFormDate">
+            <div id="wipFormNew">
+                <label for="wipFormName">Titel</label>
+                <input type="text" id="wipFormName" maxlength="80" autocomplete="off" placeholder="z.B. Mann im Fenster">
+                <label for="wipFormText">Text (optional)</label>
+                <textarea id="wipFormText" maxlength="1200" style="min-height:4.5rem"></textarea>
+                <p class="hint" id="wipFormReplace"></p>
+            </div>
+            <div class="spot-days spot-choice">
+                <span class="spot-days-label">Ins Spotlight?</span>
+                <button type="button" class="quiet" data-days="0" aria-pressed="true">Nein</button>
+                <button type="button" class="quiet" data-days="3" aria-pressed="false">3 Tage</button>
+                <button type="button" class="quiet" data-days="7" aria-pressed="false">7 Tage</button>
+                <button type="button" class="quiet" data-days="14" aria-pressed="false">14 Tage</button>
+            </div>
+            <p class="error" id="wipFormError"></p>
+            <div class="progress" id="wipFormProgress"></div>
+            <div class="actions">
+                <button type="submit" id="wipFormButton">Hochladen</button>
             </div>
         </form>
 
@@ -698,10 +779,10 @@
                 <button type="button" class="link" id="spotNone">Spotlight entfernen</button>
             </div>
 
-            <h2>Werk mit Versionen</h2>
-            <p class="hint" style="margin-top:0">Für ein Bild, an dem du gerade arbeitest: Füge ein neues Foto hinzu, sobald es
-                weitergeht. Die neueste Version steht vorne, ältere kann man durchblättern. Ins Spotlight kommt es über die
-                Kachel «Werk mit Versionen» oben. Läuft das Spotlight darauf noch, beginnt es mit jeder neuen Version von vorn.</p>
+            <h2>Werk in Arbeit</h2>
+            <p class="hint" style="margin-top:0">Neue Versionen lädst du am schnellsten über «+ Hochladen → Werk in Arbeit» hoch.
+                Hier kannst du Titel, Text und Daten ändern oder Versionen entfernen. Die neueste steht vorne; ins Spotlight
+                kommt das Werk über die Kachel «Versionen» oben. Läuft das Spotlight darauf, beginnt es mit jeder neuen Version von vorn.</p>
             <label for="wipTitle">Titel</label>
             <input type="text" id="wipTitle" maxlength="80" autocomplete="off">
             <label for="wipText">Text (optional)</label>
@@ -924,7 +1005,7 @@
     const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 
     const $ = (id) => document.getElementById(id);
-    const views = ['loginView', 'agreementView', 'uploadView', 'doneView', 'setupView', 'textView', 'tlTextView'];
+    const views = ['loginView', 'agreementView', 'menuView', 'uploadView', 'doneView', 'setupView', 'textView', 'tlTextView'];
     const show = (id) => views.forEach((v) => { $(v).hidden = v !== id; });
 
     let artistNames = {};
@@ -1378,8 +1459,10 @@
                 })
             });
             const doneTitle = `${title.charAt(0).toUpperCase()}${title.slice(1)}${broll.length ? ` · ${broll.length} B-Roll` : ''}`;
+            const pinned = await pinSpotlight(lastEntry.path, spotChoice($('uploadForm')), $('progress'));
             resetForm();
-            showDone('timeline', doneTitle);
+            resetSpotChoice($('uploadForm'));
+            showDone('timeline', doneTitle, pinned);
         } catch (e) {
             if (e.status === 401 || e.code === 'agreement') { await refresh(); return; }
             err.textContent = e.message;
@@ -1738,7 +1821,9 @@
                 method: 'POST',
                 body: JSON.stringify({ type: 'collection', title: $('galTitle').value, subtitle: $('galSubtitle').value, description: $('galDesc').value, images: sent })
             });
-            showDone('gallery', `${$('galTitle').value.trim().toUpperCase()} · ${gallery.length} Bilder`);
+            const pinned = await pinSpotlight(lastEntry.path ? `${lastEntry.path}/main.jpg` : '', spotChoice($('galleryForm')), $('galProgress'));
+            resetSpotChoice($('galleryForm'));
+            showDone('gallery', `${$('galTitle').value.trim().toUpperCase()} · ${gallery.length} Bilder`, pinned);
             gallery.forEach((g) => URL.revokeObjectURL(g.url));
             gallery = [];
             $('galleryForm').reset();
@@ -1928,7 +2013,7 @@
         }
         const shown = spot.changed ? spot.pick : (cur && curUntil > Date.now() ? cur.path : null);
         document.querySelectorAll('#spotGrid button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.path === shown)));
-        document.querySelectorAll('.spot-days button').forEach((b) => b.setAttribute('aria-pressed', String(spot.changed && !!spot.pick && Number(b.dataset.days) === spot.days)));
+        document.querySelectorAll('#profileForm .spot-days button').forEach((b) => b.setAttribute('aria-pressed', String(spot.changed && !!spot.pick && Number(b.dataset.days) === spot.days)));
         $('spotNone').hidden = !(shown || (spot.changed && spot.pick));
     }
 
@@ -2160,9 +2245,208 @@
         }
     }
 
+    // ---------- Hochladen: Menues zum Durchklicken ----------
+    // Hochladen -> Zeitstrahl (Neuer Eintrag / mit B-Roll) | Galerie (Neue Kollektion) | Werk in Arbeit (Neue Version / Neues Werk)
+    // Profil und Spotlight stehen separat in den Profil-Einstellungen.
+    let menuStack = [];
+    function uploadMenu() {
+        const w = profile && profile.wip && profile.wip.versions.length ? profile.wip : null;
+        const name = w ? `«${w.title || 'Ohne Titel'}»` : '';
+        const wipItems = [];
+        if (w) wipItems.push({ label: 'Neue Version', hint: `${name} · bisher ${w.versions.length} ${w.versions.length === 1 ? 'Version' : 'Versionen'}`, go: () => openWipForm('version') });
+        wipItems.push({ label: 'Neues Werk starten', hint: w ? `Ersetzt ${name} mit allen Versionen` : 'Erste Version eines Bildes', go: () => openWipForm('new') });
+        return {
+            title: 'Was möchtest du hochladen?',
+            items: [
+                { label: 'Zeitstrahl', hint: 'Ein Bild mit Datum', items: [
+                    { label: 'Neuer Eintrag', hint: 'Ein Bild', go: () => openTimelineForm(false) },
+                    { label: 'Eintrag mit B-Roll', hint: 'Hauptbild und weitere Bilder dahinter', go: () => openTimelineForm(true) }
+                ] },
+                { label: 'Galerie', hint: 'Mehrere Bilder als Kollektion', items: [
+                    { label: 'Neue Kollektion', hint: 'Bis 31 Bilder, das erste ist das Hauptbild', go: openGalleryForm }
+                ] },
+                { label: 'Werk in Arbeit', hint: 'Versionen eines Bildes, die neueste zuerst', items: wipItems, needsProfile: true }
+            ]
+        };
+    }
+    function renderMenu() {
+        const node = menuStack[menuStack.length - 1];
+        $('menuCrumb').textContent = menuStack.length > 1 ? ['Hochladen'].concat(menuStack.slice(1).map((n) => n.label)).join(' › ') : '';
+        $('menuTitle').textContent = node.title || node.label;
+        const list = $('menuList');
+        list.innerHTML = '';
+        node.items.forEach((it) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'menu-item';
+            b.innerHTML = '<span class="menu-text"><span class="menu-label"></span><span class="menu-hint"></span></span><span class="menu-go" aria-hidden="true">→</span>';
+            b.querySelector('.menu-label').textContent = it.label;
+            b.querySelector('.menu-hint').textContent = it.hint || '';
+            b.addEventListener('click', async () => {
+                if (it.go) { it.go(); return; }
+                let next = it;
+                if (it.needsProfile) {
+                    // "Werk in Arbeit" braucht das Profil (gibt es schon ein Werk?)
+                    b.disabled = true;
+                    await loadProfile();
+                    b.disabled = false;
+                    next = uploadMenu().items.find((x) => x.label === it.label) || it;
+                }
+                menuStack.push(next);
+                renderMenu();
+                $('sheet').scrollTop = 0;
+            });
+            list.appendChild(b);
+        });
+        if (menuStack.length > 1) {
+            const back = document.createElement('button');
+            back.type = 'button';
+            back.className = 'link menu-back';
+            back.textContent = '← Zurück';
+            back.addEventListener('click', () => { menuStack.pop(); renderMenu(); });
+            list.appendChild(back);
+        }
+    }
+    function openMenu() {
+        menuStack = [uploadMenu()];
+        renderMenu();
+        openSheet('menuView');
+        loadProfile(); // im Hintergrund: fuer "Werk in Arbeit"
+    }
+    // aus einem Formular zurueck: dorthin, wo man im Menue war
+    function backToMenu() {
+        if (!menuStack.length) { openMenu(); return; }
+        renderMenu();
+        openSheet('menuView');
+    }
+    function showPanel(name) {
+        document.querySelectorAll('[data-tab-panel]').forEach((f) => { f.hidden = f.dataset.tabPanel !== name; });
+    }
+    function openTimelineForm(withBroll) {
+        $('brollSection').hidden = !withBroll && !broll.length; // schon gewaehlte B-Roll bleibt sichtbar
+        $('uploadHeading').textContent = withBroll ? 'Zeitstrahl-Eintrag mit B-Roll' : 'Neuer Zeitstrahl-Eintrag';
+        openSheet('uploadView');
+        showPanel('timeline');
+    }
+    function openGalleryForm() {
+        openSheet('uploadView');
+        showPanel('gallery');
+    }
+
+    // ----- Werk in Arbeit (aus dem Menue): neue Version oder neues Werk -----
+    let wipMode = 'version';
+    let wipFormItem = null;
+    function resetWipForm() {
+        if (wipFormItem) URL.revokeObjectURL(wipFormItem.url);
+        wipFormItem = null;
+        $('wipFormFile').value = '';
+        $('wipFormPreview').hidden = true;
+        $('wipFormPick').hidden = false;
+        $('wipFormName').value = '';
+        $('wipFormText').value = '';
+        $('wipFormError').textContent = '';
+        resetSpotChoice($('wipForm'));
+    }
+    function openWipForm(mode) {
+        wipMode = mode;
+        const w = profile && profile.wip && profile.wip.versions.length ? profile.wip : null;
+        const isNew = mode === 'new' || !w;
+        $('wipFormHeading').textContent = isNew ? 'Neues Werk starten' : 'Neue Version';
+        $('wipFormWhere').textContent = isNew
+            ? 'Ein Bild, an dem du gerade arbeitest. Weitere Versionen fügst du später hier hinzu.'
+            : `Für «${w.title || 'Ohne Titel'}». Die neue Version steht vorne; läuft das Spotlight darauf, beginnt es von vorn.`;
+        $('wipFormNew').hidden = !isNew;
+        $('wipFormReplace').textContent = isNew && w ? `Ersetzt «${w.title || 'Ohne Titel'}» mit allen ${w.versions.length} Versionen.` : '';
+        $('wipFormDate').value = todayIso();
+        $('wipFormDate').max = todayIso();
+        $('wipFormError').textContent = '';
+        openSheet('uploadView');
+        showPanel('wip');
+    }
+    async function pickWipFormFile(file) {
+        if (!file) return;
+        $('wipFormError').textContent = '';
+        $('wipFormProgress').textContent = 'Bild wird vorbereitet …';
+        try {
+            const item = await processImage(file);
+            if (wipFormItem) URL.revokeObjectURL(wipFormItem.url);
+            wipFormItem = item;
+            $('wipFormImg').src = item.url;
+            $('wipFormPreview').hidden = false;
+            $('wipFormPick').hidden = true;
+        } catch (e) {
+            $('wipFormError').textContent = e.message;
+        } finally {
+            $('wipFormProgress').textContent = '';
+            $('wipFormFile').value = '';
+        }
+    }
+    async function submitWipForm(ev) {
+        ev.preventDefault();
+        if (busy) return;
+        const err = $('wipFormError');
+        err.textContent = '';
+        const w = profile && profile.wip && profile.wip.versions.length ? profile.wip : null;
+        const isNew = wipMode === 'new' || !w;
+        const date = $('wipFormDate').value;
+        if (!wipFormItem) { err.textContent = 'Bitte ein Foto auswählen.'; return; }
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { err.textContent = 'Bitte ein Datum wählen.'; return; }
+        if (isNew && !$('wipFormName').value.trim()) { err.textContent = 'Bitte einen Titel eingeben.'; return; }
+        const days = spotChoice($('wipForm'));
+        busy = true;
+        $('wipFormButton').disabled = true;
+        try {
+            const label = 'Version wird hochgeladen';
+            $('wipFormProgress').textContent = label + ' …';
+            const r = await sendImage(wipFormItem, progressFor($('wipFormProgress'), label, wipFormItem));
+            const older = isNew ? [] : w.versions.map((v) => ({ src: '/' + v.src, date: v.date }));
+            const wip = {
+                title: isNew ? $('wipFormName').value.trim() : w.title,
+                text: isNew ? $('wipFormText').value.trim() : w.text,
+                versions: [{ sha: r.sha, receipt: r.receipt, date }].concat(older)
+            };
+            const body = { partial: true, wip };
+            if (days) body.spotlight = { path: 'wip', days };
+            $('wipFormProgress').textContent = 'Wird gespeichert …';
+            lastEntry = await api('/api/upload-profile', { method: 'POST', body: JSON.stringify(body) });
+            profileLoadedFor = null;
+            const title = isNew ? `Werk gestartet: ${wip.title}` : `Neue Version: ${wip.title || 'Ohne Titel'}`;
+            resetWipForm();
+            showDone('profile', title, days ? `Oben auf deinem Profil angepinnt (${days} Tage).` : '');
+        } catch (e) {
+            if (e.status === 401 || e.code === 'agreement') { await refresh(); return; }
+            err.textContent = e.message;
+        } finally {
+            busy = false;
+            $('wipFormButton').disabled = false;
+            $('wipFormProgress').textContent = '';
+        }
+    }
+
+    // ----- "Ins Spotlight?" am Ende jedes Uploads -----
+    function spotChoice(form) {
+        const b = form.querySelector('.spot-choice button[aria-pressed="true"]');
+        return b ? Number(b.dataset.days) : 0;
+    }
+    function resetSpotChoice(form) {
+        form.querySelectorAll('.spot-choice button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.days === '0')));
+    }
+    // nach dem Hochladen anpinnen (Text, Profilbild und Reihenfolge bleiben)
+    async function pinSpotlight(path, days, progressEl) {
+        if (!days || !path) return '';
+        try {
+            if (progressEl) progressEl.textContent = 'Wird oben auf dein Profil gepinnt …';
+            await api('/api/upload-profile', { method: 'POST', body: JSON.stringify({ partial: true, spotlight: { path, days } }) });
+            profileLoadedFor = null;
+            return `Oben auf deinem Profil angepinnt (${days} Tage).`;
+        } catch (e) {
+            return `Anpinnen hat nicht geklappt (${e.message}). Das geht auch in den Profil-Einstellungen.`;
+        }
+    }
+
     // ---------- Fertig ----------
     let doneType = 'timeline';
-    function showDone(type, title) {
+    function showDone(type, title, extra) {
         const where = {
             timeline: 'Der Eintrag erscheint in etwa 1–2 Minuten im Zeitstrahl.',
             gallery: 'Die Kollektion erscheint in etwa 1–2 Minuten in der Galerie.',
@@ -2170,7 +2454,7 @@
         }[type];
         doneType = type;
         $('doneTitle').textContent = title;
-        $('doneText').textContent = where;
+        $('doneText').textContent = extra ? `${where} ${extra}` : where;
         openSheet('doneView');
         watchLive(type, lastEntry || {});
     }
@@ -2222,10 +2506,11 @@
     }
 
     // ---------- Die Seite in der Vorschau (nach dem Anmelden) ----------
+    // Zeitstrahl / Galerie: ein Knopf "Hochladen" fuer alles (Menue); Profil: Einstellungen (Profil + Spotlight)
     const ACTION_LABEL = {
-        timeline: ['+ Neuer Eintrag', '+'],
-        gallery: ['+ Neue Kollektion', '+'],
-        profile: ['Profil bearbeiten', '✎']
+        timeline: ['+ Hochladen', '+'],
+        gallery: ['+ Hochladen', '+'],
+        profile: ['Profil-Einstellungen', '✎']
     };
     let inStudio = false;
     let lastSitePath = '';
@@ -3271,10 +3556,20 @@
     $('brollFiles').addEventListener('change', (e) => addBroll(Array.from(e.target.files)));
     $('entryDate').addEventListener('input', () => { dateTouched = true; updateResultName(); });
     $('entryTitle').addEventListener('input', updateResultName);
-    $('again').addEventListener('click', () => { show('uploadView'); switchTab(currentTab); $('sheet').scrollTop = 0; });
+    $('again').addEventListener('click', () => { openMenu(); $('sheet').scrollTop = 0; });
     $('doneLink').addEventListener('click', () => goTab(doneType));
     document.querySelectorAll('[data-studio]').forEach((b) => b.addEventListener('click', () => goTab(b.dataset.studio)));
-    $('studioAction').addEventListener('click', () => { openSheet('uploadView'); switchTab(currentTab); });
+    // Profil-Reiter: Einstellungen (Profil + Spotlight); sonst das Hochladen-Menue
+    $('studioAction').addEventListener('click', () => {
+        if (currentTab === 'profile') { openSheet('uploadView'); switchTab('profile'); } else openMenu();
+    });
+    document.querySelectorAll('.back-to-menu').forEach((b) => b.addEventListener('click', backToMenu));
+    document.querySelectorAll('.spot-choice button').forEach((b) => b.addEventListener('click', () => {
+        b.closest('.spot-choice').querySelectorAll('button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+    }));
+    $('wipForm').addEventListener('submit', submitWipForm);
+    $('wipFormFile').addEventListener('change', (e) => pickWipFormFile(e.target.files[0]));
+    $('wipFormChange').addEventListener('click', () => $('wipFormFile').click());
     $('sheetClose').addEventListener('click', closeSheet);
     $('site').addEventListener('load', hookSite);
     $('editModal').addEventListener('click', (e) => { if (e.target === $('editModal')) closeEdit(); });
@@ -3301,7 +3596,7 @@
     $('wipFile').addEventListener('change', (e) => { if (profile) addWipVersion(e.target.files[0]); });
     $('wipDelete').addEventListener('click', () => { if (profile) deleteWip(); });
     $('wipTitle').addEventListener('input', () => { if (profile && profile.spot.pick === 'wip') renderSpotlight(); });
-    document.querySelectorAll('.spot-days button').forEach((b) => b.addEventListener('click', () => { if (profile) spotlightDays(Number(b.dataset.days)); }));
+    document.querySelectorAll('#profileForm .spot-days button').forEach((b) => b.addEventListener('click', () => { if (profile) spotlightDays(Number(b.dataset.days)); }));
     initAutocorrect();
     $('agreementBack').addEventListener('click', () => {
         if (inStudio) { closeSheet(); show('uploadView'); } else refresh();

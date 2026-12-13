@@ -3679,6 +3679,82 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         body .daily-pick-frame { min-height: 0; }
     }
 
+    /* ===== HANDY WIE REELS: einrasten an jeder Collection, Zufallsbild/Spotlight bleiben stehen ===== */
+    @media (max-width: 900px) {
+        /* Scrollen rastet am Anfang jeder Collection ein (und huepft nie ueber eine hinweg) */
+        html.reels { scroll-snap-type: y proximity; }
+        html.reels #dailyPick,
+        html.reels #dynamicGallery .collection-wrapper,
+        html.reels #artistMain > .artist-profile-section,
+        html.reels #artistMain .artist-spotlight,
+        html.reels #artistMain .artist-collection,
+        html.reels #artistMain .artist-profile-coll {
+            scroll-snap-align: start;
+            scroll-snap-stop: always;
+        }
+
+        /* Zufallsbild: genau ein Bildschirm, bleibt stehen; die Galerie schiebt sich darueber */
+        #dailyPick {
+            position: sticky;
+            top: 0;
+            z-index: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            height: 100vh;
+            height: 100svh;
+            min-height: 0;
+            padding: 70px 0 1.4rem;
+        }
+        #dailyPick .daily-pick-frame {
+            flex: 1;
+            min-height: 0;
+            height: auto;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #dailyPick .daily-pick-frame img {
+            width: 100%;
+            height: 100%;
+            max-height: none;
+            object-fit: contain;
+        }
+        #dailyPick .daily-pick-info { flex: none; gap: 0.5rem; padding: 0 2rem; }
+        #dailyPick .pick-desc {
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        #dailyPick .pick-more { margin-top: 0.3rem; }
+        #dailyPick ~ #dynamicGallery {
+            position: relative;
+            z-index: 1;
+            background: var(--bg-color);
+        }
+
+        /* Spotlight, das auf den Bildschirm passt: bleibt stehen, Sortierung und Collections schieben sich darueber */
+        #artistMain .artist-spotlight.fits {
+            position: sticky;
+            top: 0;
+            z-index: 0;
+            margin-bottom: 0;
+            padding-top: 1rem;
+            background: var(--bg-color);
+        }
+        #artistMain .artist-after-spot {
+            position: relative;
+            z-index: 1;
+            padding-top: 2rem;
+            background: var(--bg-color);
+            /* Hintergrund bis an den Bildschirmrand (die Seite hat links und rechts Rand) */
+            box-shadow: 0 0 0 100vmax var(--bg-color);
+            clip-path: inset(0 -100vmax);
+        }
+    }
+
     /* ===== SPOTLIGHT MIT VERSIONEN: neueste gross, aeltere als Leiste zum Durchscrollen ===== */
     .artist-spotlight .spot-versions {
         grid-column: 1 / -1;
@@ -4794,6 +4870,9 @@ function switchView(viewName, updateUrl = true, artistSlug = null) {
 
     // Zufallsbild der Startseite: erst als gesehen merken, wenn die Galerie wirklich gezeigt wird
     if (viewName === 'gallery' && typeof noteDailyPickShown === 'function') noteDailyPickShown();
+
+    // Handy: Galerie und Kuenstlerseite rasten beim Scrollen an jeder Collection ein (wie Reels)
+    document.documentElement.classList.toggle('reels', viewName === 'gallery' || viewName === 'artist');
 }
 
 // Support browser back and forward buttons
@@ -7272,9 +7351,17 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
 
       // Spotlight: ueber den Collections angepinnt (wie ein angehefteter Beitrag).
       // Ohne Profilbild steht es ganz oben und traegt den grossen Namen.
+      const side = host !== main; // Collections neben dem Profilbild (andere Darstellung)
+      let feed = host;            // hierhin kommen Sortierung und Collections
       if (spot) {
-        host.appendChild(buildSpotlight(spot, bigUsed ? null : code));
+        const spotEl = buildSpotlight(spot, bigUsed ? null : code);
+        host.appendChild(spotEl);
         bigUsed = true;
+        // Handy: passt das Spotlight auf den Bildschirm, bleibt es stehen und der Rest schiebt sich darueber (wie Reels)
+        feed = document.createElement('div');
+        feed.className = 'artist-after-spot';
+        host.appendChild(feed);
+        watchSpotlightFit(spotEl);
       }
 
       if (wrappers.length > 1) {
@@ -7291,7 +7378,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
           b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') pick(e); });
           sort.appendChild(b);
         });
-        host.appendChild(sort);
+        feed.appendChild(sort);
       }
 
       if (!wrappers.length && !bigUsed) {
@@ -7305,7 +7392,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       wrappers.forEach((w, wi) => {
         const images = w._images;
         const info = w._info || {};
-        if (host !== main) {
+        if (side) {
           // neben dem Profilbild: zwei Spalten. Oben links Titel (fett) + Datum + Beschreibung, oben rechts das
           // Hauptbild, darunter die anderen Bilder. Ohne Beschreibung steht links oben nur der Titel.
           // Am Handy (eine Spalte zu schmal fuer Text): Titel + Text ueber dem Raster.
@@ -7321,7 +7408,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
           tile.className = 'artist-coll-text';      // nur am Desktop: erste Kachel, links oben
           addGridItem(grid, tile);
           block.append(head, grid);
-          host.appendChild(block);
+          feed.appendChild(block);
           main._sections.push({ grid, images, shown: 0 }); // das Hauptbild kommt als zweite Kachel (rechts oben)
           return;
         }
@@ -7382,7 +7469,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         }
 
         collection.append(heroCol, right);
-        main.appendChild(collection);
+        feed.appendChild(collection);
         main._sections.push({ grid, images, shown: 1 });
       });
     }
@@ -8572,6 +8659,17 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   }
 
   // bigCode gesetzt: das Spotlight steht ganz oben (kein Profilbild) und traegt den grossen Namen
+  // Handy: Spotlight passt ganz auf den Bildschirm? Dann bleibt es beim Scrollen stehen ("fits")
+  function watchSpotlightFit(box) {
+    const check = () => {
+      if (!box.isConnected) { window.removeEventListener('resize', check); return; }
+      box.classList.toggle('fits', box.offsetHeight > 0 && box.offsetHeight <= window.innerHeight - 8);
+    };
+    box.querySelectorAll('img').forEach((img) => img.addEventListener('load', check));
+    window.addEventListener('resize', check);
+    requestAnimationFrame(check);
+  }
+
   function buildSpotlight(spot, bigCode) {
     const w = spot.kind === 'collection' ? galleryWrapper(spot.key) : null;
     const d = poolDetails(spot, w ? w._info || {} : null);
