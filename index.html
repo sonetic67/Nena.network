@@ -2530,6 +2530,8 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     #dynamicGallery .cover-mode .single-line-label strong.cover-title {
         display: block;
         width: max-content;
+        -webkit-text-size-adjust: 100%; /* keine automatische Schriftvergroesserung (wuerde ueber den Rand schieben) */
+        text-size-adjust: 100%;
         color: var(--accent-red);
         font-family: "Anton", Impact, "Arial Narrow", sans-serif;
         font-size: 2rem;
@@ -2584,6 +2586,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
            der Name steht ganz rechts */
         #dynamicGallery .cover-mode .cover-meta, #dynamicGallery .cover-mode .cover-text { padding: 0 var(--nav-dot-right); }
         #dynamicGallery .cover-mode .cover-meta { margin-top: 1.1rem; }
+        #dynamicGallery .cover-mode .single-line-label strong.cover-title { opacity: 0.85; }
         #dynamicGallery .cover-mode .cover-meta::before { content: ""; order: 0; flex: 1 1 0; } /* Abstand zwischen Untertitel und Rest */
         #dynamicGallery .cover-mode .cover-meta .label-subtitle { order: -1; } /* Datum wie der Name: Grossbuchstaben */
         #dynamicGallery .cover-mode .single-line-label .cover-meta .label-subtitle {
@@ -3422,18 +3425,18 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         }
         .pd-circle img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; transition: opacity 0.5s ease; }
         .pd-initial { display: none; }
+        /* ohne Profilbild: nur der Name (endet neben der Stelle des Punkts), danach springt dort der Punkt auf */
         .prof-dot.pd-nopic .pd-circle img { display: none; }
-        .prof-dot.pd-nopic .pd-initial {
-            position: absolute; inset: 0;
-            display: flex; align-items: center; justify-content: center;
-            border-radius: 50%;
-            background: var(--accent-red);
-            color: #fff;
-            font-size: 1.1rem;
-            font-weight: 800;
-            transition: opacity 0.5s ease;
+        .prof-dot.pd-nopic .pd-name { right: calc(100% - var(--pd-dot-left) + 0.8rem); }
+        .prof-dot.pd-nopic .pd-circle {
+            opacity: 0;
+            transform: translate(var(--pd-dx), var(--pd-dy)) scale(var(--pd-scale));
+            box-shadow: none;
+            transition: opacity 0.25s ease;
         }
-        .prof-dot.pd-go .pd-initial { opacity: 0; }
+        .prof-dot.pd-nopic:not(.pd-go) .pd-circle { opacity: 0; pointer-events: none; }
+        .prof-dot.pd-nopic.pd-go .pd-circle { opacity: 1; }
+        .prof-dot.pd-nopic.pd-lit .pd-circle { box-shadow: none !important; }
         /* der Kreis ersetzt oben Profilbild und grossen Namen (auch unter Spotlight bzw. erster Kollektion) */
         #artistMain.prof-dot-page .artist-big,
         #artistMain.prof-dot-page .artist-name-plain { display: none; }
@@ -7088,13 +7091,14 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     el.style.transform = 'none';
     el.style.fontSize = '100px';
     el.style.margin = '0';
-    const advance = el.scrollWidth;
+    width -= 2; // 1px Luft links und rechts: nie abgeschnitten (Rundung, Kantenglaettung)
+    const advance = el.getBoundingClientRect().width || el.scrollWidth; // genauer als scrollWidth (ganze Pixel)
     const inkStart = letterInk(text.charAt(0)).left;
     const inkEnd = letterInk(text.charAt(text.length - 1)).right;
     const inkWidth = advance - inkStart - inkEnd;
     if (!(inkWidth > 0)) return;
     const MIN = 20;
-    let s = desktopGridQuery.matches ? 2.6 : 2.0; // Handy weniger gezogen = hoeher und fetter (volle Breite bleibt)
+    let s = desktopGridQuery.matches ? 2.6 : 2.3; // Handy etwas weniger gezogen als am Desktop (volle Breite bleibt)
     let size = 100 * width / (inkWidth * s);
     if (size < MIN) { s = Math.max(1, 100 * width / (inkWidth * MIN)); size = 100 * width / (inkWidth * s); }
     if (imgHeight) size = Math.min(size, imgHeight * (desktopGridQuery.matches ? 0.45 : 0.95)); // kurze Namen nicht riesig
@@ -7109,9 +7113,18 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const halfLeading = (lineBox - (ascent + descent)) / 2;
     el.style.fontSize = `${size}px`;
     el.style.transform = `scaleX(${s})`;
-    el.style.marginLeft = `${-inkStart * k * s}px`;
+    el.style.marginLeft = `${1 - inkStart * k * s}px`;
     el.style.marginTop = `${-(halfLeading + ascent - inkAscent)}px`;   // Oberkante der Buchstaben = Oberkante der Box
     el.style.marginBottom = `${-(halfLeading + descent)}px`;         // Grundlinie = Unterkante der Box
+    // Nachmessen: setzt der Browser die Schrift breiter als berechnet (z.B. Schriftvergroesserung am Handy),
+    // einmal entsprechend verkleinern
+    const actual = el.getBoundingClientRect().width;
+    const expected = advance * k * s;
+    if (expected > 0 && actual > expected * 1.003 && !el._refit) {
+      el._refit = true;
+      fitStretchedTitle(el, (width + 2) * expected / actual, imgHeight);
+      el._refit = false;
+    }
   }
 
   // Seitenverhaeltnis der Bilder merken: beim naechsten Besuch hat der Platzhalter gleich die richtige Hoehe
@@ -9867,6 +9880,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     dot.style.setProperty('--pd-dx', (2 * d) + 'px');
     dot.style.setProperty('--pd-dy', '0px');
     dot.style.setProperty('--pd-scale', String(d / size));
+    dot.style.setProperty('--pd-dot-left', (cx - d / 2) + 'px');
     // Name links vom Kreis: so gross wie moeglich, aber nie ueber den linken Rand
     const name = dot.querySelector('.pd-name');
     name.style.fontSize = '';
