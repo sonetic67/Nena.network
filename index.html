@@ -4194,7 +4194,44 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         }
     }
 
-    /* Werk in Arbeit in einer Collection: Hinweis unten links auf dem Bild */
+    /* Werk in Arbeit in einer Collection: kleiner roter Punkt oben rechts auf dem Bild (wie der rote Menue-Punkt,
+       etwas kleiner). Antippen klappt ihn an derselben Stelle zu "In Arbeit" auf, nochmal antippen klappt zu. */
+    .image-wrapper .work-dot {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        z-index: 3;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        height: 12px;
+        min-width: 12px;
+        padding: 0;
+        border: 0;
+        border-radius: 999px;
+        background: var(--accent-red);
+        color: #fff;
+        font: inherit;
+        font-size: 0.6rem;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        line-height: 1;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+        transition: height 0.25s ease, padding 0.25s ease;
+    }
+    .image-wrapper .work-dot::before { content: ""; position: absolute; inset: -14px; } /* groessere Trefferflaeche */
+    .image-wrapper .work-dot span {
+        display: block;
+        max-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        opacity: 0;
+        transition: max-width 0.3s ease, opacity 0.2s ease;
+    }
+    .image-wrapper .work-dot.open { height: 20px; margin-top: -4px; padding: 0 9px 0 10px; } /* Mitte bleibt, wo der Punkt war */
+    .image-wrapper .work-dot.open span { max-width: 12em; opacity: 1; }
     .image-wrapper .work-badge {
         position: absolute;
         left: 8px;
@@ -8880,6 +8917,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     setSizedSrc(heroImg, heroData.src, 'hero');
     heroImg.alt = heroData.title;
     heroFrame.appendChild(heroImg);
+    if (heroData.work) heroFrame.appendChild(workBadge(heroData.work));
     heroFrame.addEventListener('click', () => openLightbox(heroData.src, heroData.title, heroData.description, item.images, 0));
     hero.appendChild(heroFrame);
 
@@ -8937,6 +8975,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       img.alt = imgData.title;
       img.loading = 'lazy';
       frame.appendChild(img);
+      if (imgData.work) frame.appendChild(workBadge(imgData.work)); // Werk in Arbeit: roter Punkt oben rechts
       frame.addEventListener('click', () => openLightbox(imgData.src, imgData.title, imgData.description, item.images, imgIdx + 1));
       card.appendChild(frame);
       grid.appendChild(card);
@@ -9922,9 +9961,23 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   // Werke in Arbeit, die einer Collection zugeordnet sind (werden ans Ende der Collection gesetzt)
   const collectionWorks = [];
   function workBadge(work) {
-    const b = document.createElement('span');
-    b.className = 'work-badge';
-    b.textContent = `${t('inProgress')} · ${work.versions.length}`;
+    // roter Punkt oben rechts; Antippen klappt "In Arbeit" auf (oeffnet nicht das Bild)
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'work-dot';
+    b.setAttribute('aria-label', t('inProgress'));
+    b.setAttribute('aria-expanded', 'false');
+    const label = document.createElement('span');
+    label.textContent = t('inProgress');
+    b.appendChild(label);
+    let timer = 0;
+    const set = (open) => {
+      clearTimeout(timer);
+      b.classList.toggle('open', open);
+      b.setAttribute('aria-expanded', String(open));
+      if (open) timer = setTimeout(() => set(false), 3000);
+    };
+    b.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); set(!b.classList.contains('open')); });
     return b;
   }
   function placeWorksInCollections() {
