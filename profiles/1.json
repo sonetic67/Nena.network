@@ -9,7 +9,7 @@
   "spotlight": {
     "path": "wip",
     "days": 14,
-    "until": "2026-12-27T01:10:35.721Z"
+    "until": "2026-12-27T01:20:19.870Z"
   },
   "wip": {
     "title": "wiese an der sonne",
@@ -17,7 +17,23 @@
     "versions": [
       {
         "src": "/profiles/1-v-cb83363d.jpg",
-        "date": "2026-12-07"
+        "date": "2026-12-13"
+      },
+      {
+        "src": "/profiles/1-v-c4dceecd.jpg",
+        "date": "2026-12-06"
+      },
+      {
+        "src": "/profiles/1-v-16a99164.jpg",
+        "date": "2026-12-05"
+      },
+      {
+        "src": "/profiles/1-v-a287ab7e.jpg",
+        "date": "2026-11-29"
+      },
+      {
+        "src": "/profiles/1-v-8ce86333.jpg",
+        "date": "2026-11-28"
       }
     ]
   }
