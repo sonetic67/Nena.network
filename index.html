@@ -2541,6 +2541,13 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         white-space: nowrap;
         transform-origin: left top;
     }
+    /* jede Zeile eines langen Namens wird fuer sich auf die volle Breite gezogen */
+    #dynamicGallery .cover-mode .single-line-label strong.cover-title .cover-title-line {
+        display: block;
+        width: max-content;
+        white-space: nowrap;
+        transform-origin: left top;
+    }
     #dynamicGallery .cover-mode .cover-meta {
         display: flex;
         align-items: baseline;
@@ -7083,46 +7090,134 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     peek.hidden = false;
   }
 
-  // Kollektionsname wie frueher der grosse Name: Anton, in die Breite gezogen, genau so breit wie die Zeile.
-  // Die Box ist so hoch wie die Buchstaben (ohne Leerraum der Schrift oben/unten): gleiche Abstaende rundum.
+  // Kollektionsname: Anton, so stark in die Breite gezogen, wie es die Lesbarkeit erlaubt - jede Zeile genau so breit
+  // wie die Spalte. Lange Namen brechen um (an Leerzeichen, nach "/" und "-"); alle Zeilen sind gleich hoch und jede
+  // wird fuer sich auf die volle Breite gezogen. Der ganze Block ist immer breiter als hoch.
+  // Die Boxen sind so hoch wie die Buchstaben (ohne Leerraum der Schrift oben/unten): gleiche Abstaende rundum.
+  const TITLE_STRETCH = 3.0;      // Dehnung der breitesten Zeile (vorher 2.3 / 2.6)
+  const TITLE_STRETCH_MAX = 6.5;  // kuerzere Zeilen werden staerker gezogen, aber hoechstens so stark
+  const TITLE_STRETCH_MIN = 2.0;  // die breiteste Zeile darf fuer ein langes Wort bis hierhin nachgeben
+  const TITLE_MIN = 20;           // kleiner wird kein Name
+  const TITLE_LINE_GAP = 0.2;     // Abstand zwischen zwei Zeilen, in Buchstabenhoehen
+  const TITLE_ASPECT = 1.25;      // Block mindestens so viel breiter als hoch
+
+  // "HERBST/WINTER 2026" -> Stuecke, nach denen umgebrochen werden darf: [{ t: "HERBST/", sp: false }, { t: "WINTER", sp: true }, ...]
+  function titlePieces(text) {
+    const out = [];
+    text.split(/\s+/).filter(Boolean).forEach((word) => {
+      const parts = word.split(/(?<=[\/\-–—])(?=.)/);
+      parts.forEach((t, i) => out.push({ t, sp: i === parts.length - 1 }));
+    });
+    return out;
+  }
+  // alle Aufteilungen der Stuecke in n Zeilen (Stueck-Grenzen als Liste)
+  function titleSplits(count, n) {
+    const res = [];
+    const walk = (from, left, acc) => {
+      if (left === 1) { res.push(acc.concat(count)); return; }
+      for (let cut = from + 1; cut <= count - left + 1; cut += 1) walk(cut, left - 1, acc.concat(cut));
+    };
+    walk(0, n, []);
+    return res;
+  }
+
   function fitStretchedTitle(el, width, imgHeight) {
-    const text = (el.textContent || '').replace(/\u00a0/g, ' ').toUpperCase().trim();
+    if (el.dataset.title === undefined) el.dataset.title = (el.textContent || '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
+    const text = el.dataset.title;
     if (!text || !(width > 0)) return;
-    el.style.transform = 'none';
-    el.style.fontSize = '100px';
-    el.style.margin = '0';
     width -= 2; // 1px Luft links und rechts: nie abgeschnitten (Rundung, Kantenglaettung)
-    const advance = el.getBoundingClientRect().width || el.scrollWidth; // genauer als scrollWidth (ganze Pixel)
-    const inkStart = letterInk(text.charAt(0)).left;
-    const inkEnd = letterInk(text.charAt(text.length - 1)).right;
-    const inkWidth = advance - inkStart - inkEnd;
-    if (!(inkWidth > 0)) return;
-    const MIN = 20;
-    let s = desktopGridQuery.matches ? 2.6 : 2.3; // Handy etwas weniger gezogen als am Desktop (volle Breite bleibt)
-    let size = 100 * width / (inkWidth * s);
-    if (size < MIN) { s = Math.max(1, 100 * width / (inkWidth * MIN)); size = 100 * width / (inkWidth * s); }
-    if (imgHeight) size = Math.min(size, imgHeight * (desktopGridQuery.matches ? 0.45 : 0.95)); // kurze Namen nicht riesig
-    const k = size / 100;
     const ctx = (fitStretchedTitle._ctx ||= document.createElement('canvas').getContext('2d'));
     ctx.font = `100px ${NAME_FONT}`;
+    const capM = ctx.measureText('H');
+    const cap = (capM.actualBoundingBoxAscent || 72) / 100;             // Buchstabenhoehe je px Schriftgroesse
+    const inkOf = (line) => ctx.measureText(line).width - letterInk(line.charAt(0)).left - letterInk(line.charAt(line.length - 1)).right;
+    const pieces = titlePieces(text);
+    const lineText = (a, b) => pieces.slice(a, b).map((p, i, arr) => p.t + (p.sp && i < arr.length - 1 ? ' ' : '')).join('');
+    const maxSize = imgHeight ? imgHeight * (desktopGridQuery.matches ? 0.45 : 0.95) : Infinity; // kurze Namen nicht riesig
+    const readable = Math.max(28, width * 0.075); // so gross soll der Name mindestens sein, sonst umbrechen
+    // Schriftgroesse fuer Zeilen mit dieser Tintenbreite (bei 100px): die breiteste Zeile bekommt TITLE_STRETCH;
+    // waere sie dann zu klein (langes Wort), gibt die Dehnung bis TITLE_STRETCH_MIN nach. Dann: breiter als hoch.
+    const sizeFor = (inks) => {
+      const widest = Math.max(...inks);
+      const n = inks.length;
+      let size = 100 * width / (widest * TITLE_STRETCH);
+      if (size < readable) size = Math.min(readable, 100 * width / (widest * TITLE_STRETCH_MIN));
+      return Math.min(size, width / (TITLE_ASPECT * cap * (n + TITLE_LINE_GAP * (n - 1))), maxSize);
+    };
+
+    // eine Aufteilung bewerten
+    const plan = (cuts) => {
+      const lines = cuts.map((b, i) => lineText(i ? cuts[i - 1] : 0, b));
+      const inks = lines.map(inkOf);
+      if (inks.some((a) => !(a > 0))) return null;
+      const size = sizeFor(inks);
+      const stretch = inks.map((a) => 100 * width / (a * size));
+      return { lines, size, stretch, ok: size >= TITLE_MIN && Math.max(...stretch) <= TITLE_STRETCH_MAX && Math.min(...stretch) >= 1 };
+    };
+    let best = plan([pieces.length]);
+    if (!(best && best.ok && best.size >= readable) && pieces.length > 1) {
+      // lange Namen: wenigste Zeilen, die gross genug werden; bei gleich vielen die gleichmaessigste
+      let pick = null;
+      for (let n = 2; n <= Math.min(4, pieces.length) && !(pick && pick.size >= readable); n += 1) {
+        titleSplits(pieces.length, n).forEach((cuts) => {
+          const c = plan(cuts);
+          if (!c || !c.ok) return;
+          const spread = Math.max(...c.stretch) / Math.min(...c.stretch);
+          if (!pick || (c.size >= readable) > (pick.size >= readable)
+            || ((c.size >= readable) === (pick.size >= readable) && (c.lines.length === pick.lines.length ? spread < pick.spread : c.size > pick.size))) {
+            pick = Object.assign(c, { spread });
+          }
+        });
+      }
+      if (pick && (!best || !best.ok || pick.size > best.size)) best = pick;
+    }
+    if (!best) return;
+
+    // Zeilen setzen und am echten Text nachmessen (der Browser setzt genauer als die Canvas-Messung)
+    el.style.transform = 'none';
+    el.style.margin = '0';
+    el.style.fontSize = '100px';
+    el.textContent = '';
+    const spans = best.lines.map((line, i) => {
+      if (i) el.appendChild(document.createTextNode(' '));
+      const span = document.createElement('span');
+      span.className = 'cover-title-line';
+      span.textContent = line;
+      el.appendChild(span);
+      return span;
+    });
+    const rows = spans.map((span, i) => {
+      const line = best.lines[i];
+      const inkStart = letterInk(line.charAt(0)).left;
+      const advance = span.getBoundingClientRect().width || span.scrollWidth;
+      return { span, inkStart, advance, ink: advance - inkStart - letterInk(line.charAt(line.length - 1)).right };
+    });
+    if (rows.some((r) => !(r.ink > 0))) return;
+    const n = rows.length;
+    let size = sizeFor(rows.map((r) => r.ink));
+    if (n === 1 && size < TITLE_MIN) size = Math.min(TITLE_MIN, 100 * width / rows[0].ink); // sehr lang: weniger dehnen statt winzig
+    const k = size / 100;
     const m = ctx.measureText(text);
     const ascent = (m.fontBoundingBoxAscent || 110) * k;
     const descent = (m.fontBoundingBoxDescent || 30) * k;
     const inkAscent = (m.actualBoundingBoxAscent || 72) * k;
-    const lineBox = size; // line-height 1
-    const halfLeading = (lineBox - (ascent + descent)) / 2;
+    const halfLeading = (size - (ascent + descent)) / 2; // line-height 1
     el.style.fontSize = `${size}px`;
-    el.style.transform = `scaleX(${s})`;
-    el.style.marginLeft = `${1 - inkStart * k * s}px`;
-    el.style.marginTop = `${-(halfLeading + ascent - inkAscent)}px`;   // Oberkante der Buchstaben = Oberkante der Box
-    el.style.marginBottom = `${-(halfLeading + descent)}px`;         // Grundlinie = Unterkante der Box
-    // Nachmessen: setzt der Browser die Schrift breiter als berechnet (z.B. Schriftvergroesserung am Handy),
-    // einmal entsprechend verkleinern
-    const actual = el.getBoundingClientRect().width;
-    const expected = advance * k * s;
-    if (expected > 0 && actual > expected * 1.003 && !el._refit) {
+    let worst = 1;
+    rows.forEach((r, i) => {
+      const s = Math.max(1, 100 * width / (r.ink * size));
+      r.span.style.transform = `scaleX(${s})`;
+      r.span.style.marginLeft = `${1 - r.inkStart * k * s}px`;
+      r.span.style.marginTop = `${-(halfLeading + ascent - inkAscent) + (i ? TITLE_LINE_GAP * cap * size : 0)}px`; // Oberkante = Buchstaben
+      r.span.style.marginBottom = `${-(halfLeading + descent)}px`;                                                 // Grundlinie = Unterkante
+      const expected = r.advance * k * s;
+      const actual = r.span.getBoundingClientRect().width;
+      if (expected > 0 && actual / expected > worst) worst = actual / expected;
+    });
+    // setzt der Browser die Schrift breiter als berechnet (z.B. Schriftvergroesserung am Handy): einmal verkleinern
+    if (worst > 1.003 && !el._refit) {
       el._refit = true;
-      fitStretchedTitle(el, (width + 2) * expected / actual, imgHeight);
+      fitStretchedTitle(el, (width + 2) / worst, imgHeight);
       el._refit = false;
     }
   }
