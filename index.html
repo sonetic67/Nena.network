@@ -6808,6 +6808,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
             return;
           }
           layoutGalleryHero(heroImg, label, null);
+          if (!desktopGridQuery.matches) label.style.width = '100%'; // Handy: Name immer ueber die volle Breite, auch wenn das Bild schmaler ist
           if (!heroImg.offsetWidth) return;
           edges.style.width = desktopGridQuery.matches ? `${heroImg.offsetWidth}px` : '100%';
           const cs = getComputedStyle(label);
@@ -7050,6 +7051,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
 
   // Handy-Startseite: jede Kollektion genau ein Bildschirm. Zuerst bekommt der Text Platz (bis 6 Zeilen),
   // was dann noch frei ist, fuellen ein oder zwei weitere Bilder der Kollektion (klein, quadratisch, gedimmt).
+  // Handy: passt ein Titelbild nicht auf den Bildschirm - 'whole' = ganzes Bild, schmaler; 'crop' = volle Breite, oben/unten beschnitten
+  const COVER_FIT = 'whole';
   function fitCover(wrapper) {
     if (!wrapper || !wrapper.classList.contains('cover-mode')) return;
     const peek = wrapper._peek;
@@ -7060,10 +7063,32 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const avail = wrapper.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
     if (!(avail > 0)) return;
     if (peek) peek.hidden = true;
+    // Titelbild zuerst in voller Groesse; wird unten eingepasst, falls alles zusammen hoeher als der Bildschirm ist
+    const img = hero.querySelector('.image-wrapper.gallery-hero img');
+    const box = img && img.parentElement;
+    const edgeStack = hero.querySelector('.cover-stack');
+    if (img) { img.style.maxHeight = ''; img.style.width = ''; img.style.objectFit = ''; }
+    if (box) { box.style.width = ''; box.style.margin = ''; }
+    if (edgeStack) { edgeStack.style.width = ''; edgeStack.style.margin = ''; }
     if (text) {
       for (let n = 6; n >= 1; n--) {
         text.style.webkitLineClamp = String(n);
         if (hero.offsetHeight <= avail) break;
+      }
+    }
+    // immer noch zu hoch (hohes Hochformat): Bild niedriger, damit nichts unter den Kopf (NENA NETWORK) rutscht
+    // und unten nichts abgeschnitten wird
+    if (img && hero.offsetHeight > avail && img.offsetHeight > 0) {
+      const h = Math.max(160, Math.floor(img.offsetHeight - (hero.offsetHeight - avail)));
+      img.style.maxHeight = `${h}px`;
+      if (COVER_FIT === 'whole') {
+        // ganzes Bild zeigen: schmaler statt beschnitten, Stapel-Kante gleich breit wie das Bild
+        const r = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : img.offsetWidth / img.offsetHeight;
+        const w = Math.min(wrapper.clientWidth, Math.round(h * r));
+        img.style.objectFit = 'contain';
+        img.style.width = `${w}px`;
+        if (box) { box.style.width = `${w}px`; box.style.margin = '0 auto'; }
+        if (edgeStack) { edgeStack.style.width = `${w}px`; edgeStack.style.margin = "0 auto"; }
       }
     }
     if (!peek) return;
