@@ -203,6 +203,11 @@
     .broll-list li .own-tag { color: var(--red); }
     .text-captions li { grid-template-columns: 64px 1fr auto; }
     .text-captions .row-buttons button { padding: 0.45rem 0.7rem; }
+    .text-captions .row-buttons button[hidden] { display: none; }
+    @media (max-width: 480px) {
+        .text-captions li { grid-template-columns: 64px 1fr; }
+        .text-captions .row-buttons { grid-column: 2; }
+    }
     .text-captions .meta { margin: 0 0 0.3rem; }
 
     .progress { margin-top: 1rem; font-size: 0.85rem; color: var(--sub); min-height: 1.3em; }
@@ -849,8 +854,15 @@
             <textarea id="txtDesc" maxlength="3000" style="min-height:9rem"></textarea>
             <p class="hint">Leerzeile = neuer Absatz.</p>
             <h2>Bilder und Bildtexte</h2>
-            <p class="hint" style="margin-top:0">Mit ↑ nach oben schieben – das oberste ist das Hauptbild.</p>
+            <p class="hint" style="margin-top:0">„Hauptbild“ antippen oder mit ↑ nach oben schieben – das oberste ist das Hauptbild.
+                Neue Bilder kommen unten dazu.</p>
             <ul class="broll-list text-captions" id="txtCaptions"></ul>
+            <div class="actions" style="margin-top:0.8rem">
+                <label class="button quiet" style="margin:0;color:var(--text)">
+                    Neue Bilder hinzufügen
+                    <input type="file" id="txtFiles" accept="image/*" multiple hidden>
+                </label>
+            </div>
             <label class="check autocorrect-row"><input type="checkbox" class="autocorrect" checked>
                 <span>Rechtschreibung prüfen und korrigieren</span></label>
             <p class="error" id="txtError"></p>
@@ -3180,46 +3192,14 @@
             return { key, src: im.src, caption: cap ? (cap.raw || '') : '' };
         }).filter((im) => im.key === 'main' || /^\d+$/.test(im.key));
         const artist = t.el.dataset.artist;
+        if (textJob) textJob.images.forEach((im) => { if (im.item) URL.revokeObjectURL(im.item.url); });
         textJob = { key: t.key, artist, el: t.el, oldTitle: info.title || '', images, original: {} };
         $('textWhere').textContent = `${info.title || t.key}${artist !== session.artist ? ` · ${nameOf(artist)}` : ''}`;
         $('txtTitle').value = info.title || '';
         $('txtSubtitle').value = info.subtitle || '';
         $('txtDesc').value = info.description || '';
         $('txtCaptions').innerHTML = '';
-        images.forEach((im) => {
-            const li = document.createElement('li');
-            const img = document.createElement('img');
-            img.alt = '';
-            img.loading = 'lazy';
-            img.src = `/_vercel/image?url=${encodeURIComponent(im.src)}&w=640&q=60`;
-            img.addEventListener('error', () => { if (!img.dataset.fallback) { img.dataset.fallback = '1'; img.src = im.src; } });
-            const mid = document.createElement('div');
-            const meta = document.createElement('div');
-            meta.className = 'meta';
-            const input = document.createElement('input');
-            input.type = 'text';
-            input.maxLength = 200;
-            input.value = im.caption;
-            input.placeholder = 'Bildtext (optional)';
-            const buttons = document.createElement('div');
-            buttons.className = 'row-buttons';
-            const up = document.createElement('button');
-            up.type = 'button';
-            up.className = 'quiet';
-            up.textContent = '↑';
-            up.setAttribute('aria-label', 'Nach oben');
-            up.addEventListener('click', () => {
-                const i = textJob.images.indexOf(im);
-                if (i < 1) return;
-                [textJob.images[i - 1], textJob.images[i]] = [textJob.images[i], textJob.images[i - 1]];
-                renderTextImages();
-                up.focus();
-            });
-            buttons.appendChild(up);
-            Object.assign(im, { input, li, meta, up });
-            mid.append(meta, input);
-            li.append(img, mid, buttons);
-        });
+        images.forEach(textRow);
         renderTextImages();
         ['txtTitle', 'txtSubtitle', 'txtDesc'].forEach((id) => { textJob.original[id] = $(id).value; });
         $('txtError').textContent = '';
@@ -3228,13 +3208,106 @@
         openSheet('textView');
     }
 
-    // Reihenfolge anzeigen: oberstes = Hauptbild (ohne ↑)
+    // Eine Zeile der Bilderliste: Vorschau, Bildtext, "Hauptbild" (ein Tipp nach ganz oben), ↑ und bei neuen Bildern ×
+    function textRow(im) {
+        const li = document.createElement('li');
+        const img = document.createElement('img');
+        img.alt = '';
+        img.loading = 'lazy';
+        if (im.item) {
+            img.src = im.item.url; // neues Bild: lokale Vorschau
+        } else {
+            img.src = `/_vercel/image?url=${encodeURIComponent(im.src)}&w=640&q=60`;
+            img.addEventListener('error', () => { if (!img.dataset.fallback) { img.dataset.fallback = '1'; img.src = im.src; } });
+        }
+        const mid = document.createElement('div');
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.maxLength = 200;
+        input.value = im.caption;
+        input.placeholder = 'Bildtext (optional)';
+        const buttons = document.createElement('div');
+        buttons.className = 'row-buttons';
+        const top = document.createElement('button');
+        top.type = 'button';
+        top.className = 'quiet';
+        top.textContent = 'Hauptbild';
+        top.setAttribute('aria-label', 'Zum Hauptbild machen');
+        top.addEventListener('click', () => {
+            const i = textJob.images.indexOf(im);
+            if (i < 1) return;
+            textJob.images.splice(i, 1);
+            textJob.images.unshift(im);
+            renderTextImages();
+            li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            input.focus({ preventScroll: true });
+        });
+        const up = document.createElement('button');
+        up.type = 'button';
+        up.className = 'quiet';
+        up.textContent = '↑';
+        up.setAttribute('aria-label', 'Nach oben');
+        up.addEventListener('click', () => {
+            const i = textJob.images.indexOf(im);
+            if (i < 1) return;
+            [textJob.images[i - 1], textJob.images[i]] = [textJob.images[i], textJob.images[i - 1]];
+            renderTextImages();
+            (up.hidden ? top : up).focus();
+        });
+        buttons.append(top, up);
+        if (im.item) {
+            const del = document.createElement('button');
+            del.type = 'button';
+            del.className = 'quiet';
+            del.textContent = '×';
+            del.setAttribute('aria-label', 'Neues Bild wieder entfernen');
+            del.addEventListener('click', () => {
+                const i = textJob.images.indexOf(im);
+                if (i < 0) return;
+                textJob.images.splice(i, 1);
+                URL.revokeObjectURL(im.item.url);
+                li.remove();
+                renderTextImages();
+            });
+            buttons.appendChild(del);
+        }
+        Object.assign(im, { input, li, meta, up, top });
+        mid.append(meta, input);
+        li.append(img, mid, buttons);
+    }
+
+    // Neue Bilder fuer die Kollektion: erst vorbereiten (wie beim Hochladen), hochgeladen wird beim Speichern
+    async function addTextImages(files) {
+        const j = textJob;
+        if (!j || !files.length) return;
+        $('txtError').textContent = '';
+        for (const file of files) {
+            if (j.images.length >= 31) { $('txtError').textContent = 'Höchstens 31 Bilder pro Kollektion.'; break; }
+            $('txtProgress').textContent = 'Bild wird vorbereitet …';
+            try {
+                const item = await processImage(file);
+                if (textJob !== j) { URL.revokeObjectURL(item.url); return; }
+                const im = { key: `added${(j.added = (j.added || 0) + 1)}`, src: '', caption: '', item };
+                textRow(im);
+                j.images.push(im);
+                renderTextImages();
+            } catch (e) {
+                $('txtError').textContent = e.message;
+            }
+        }
+        $('txtProgress').textContent = '';
+    }
+
+    // Reihenfolge anzeigen: oberstes = Hauptbild (ohne ↑ und ohne "Hauptbild"-Knopf), neue Bilder mit "Neu"
     function renderTextImages() {
         const list = $('txtCaptions');
         textJob.images.forEach((im, i) => {
-            im.meta.textContent = i === 0 ? 'Hauptbild' : '';
-            im.meta.hidden = i !== 0;
+            im.meta.textContent = i === 0 ? (im.item ? 'Hauptbild · neu' : 'Hauptbild') : (im.item ? 'Neu' : '');
+            im.meta.hidden = i !== 0 && !im.item;
             im.up.hidden = i === 0;
+            im.top.hidden = i === 0;
             im.input.setAttribute('aria-label', i === 0 ? 'Bildtext Hauptbild' : 'Bildtext');
             list.appendChild(im.li); // in neuer Reihenfolge anhaengen
         });
@@ -3261,6 +3334,19 @@
         $('txtButton').disabled = true;
         $('txtProgress').textContent = 'Wird gespeichert …';
         try {
+            // neue Bilder zuerst hochladen; beim Server heissen sie dann "new0", "new1", ...
+            const fresh = j.images.filter((im) => im.item);
+            const added = [];
+            const sendKey = new Map();
+            for (let n = 0; n < fresh.length; n += 1) {
+                const im = fresh[n];
+                const label = fresh.length > 1 ? `Neues Bild ${n + 1} von ${fresh.length} wird hochgeladen` : 'Neues Bild wird hochgeladen';
+                const r = await sendImage(im.item, progressFor($('txtProgress'), label, im.item));
+                added.push({ sha: r.sha, receipt: r.receipt });
+                sendKey.set(im, `new${n}`);
+            }
+            if (fresh.length) $('txtProgress').textContent = 'Wird gespeichert …';
+            const keyOf = (im) => sendKey.get(im) || im.key;
             const result = await api('/api/upload-edit', {
                 method: 'POST',
                 body: JSON.stringify({
@@ -3271,8 +3357,9 @@
                     title: $('txtTitle').value,
                     subtitle: $('txtSubtitle').value,
                     description: $('txtDesc').value,
-                    captions: Object.fromEntries(j.images.map((im) => [im.key, im.input.value])),
-                    order: j.images.map((im) => im.key)
+                    captions: Object.fromEntries(j.images.map((im) => [keyOf(im), im.input.value])),
+                    order: j.images.map(keyOf),
+                    added
                 })
             });
             closeSheet();
@@ -3917,6 +4004,7 @@
     $('site').addEventListener('load', hookSite);
     $('editModal').addEventListener('click', (e) => { if (e.target === $('editModal')) closeEdit(); });
     $('textForm').addEventListener('submit', submitTexts);
+    $('txtFiles').addEventListener('change', (e) => { const files = Array.from(e.target.files || []); e.target.value = ''; addTextImages(files); });
     $('tlForm').addEventListener('submit', submitTimelineText);
     $('tlCancel').addEventListener('click', () => { tlJob = null; closeSheet(); });
     $('txtCancel').addEventListener('click', () => { textJob = null; closeSheet(); });

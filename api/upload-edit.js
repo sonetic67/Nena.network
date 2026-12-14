@@ -13,6 +13,8 @@
 //     order: ["3", "main", "1", ...] }
 //        -> schreibt Titel, Untertitel, Beschreibung und Bildtexte in info.txt; alles andere dort bleibt.
 //           order (optional) = die bisherigen Bilder in neuer Reihenfolge: das erste wird Hauptbild, die anderen 1, 2, ...
+//           added (optional) = neue Bilder [{ sha, receipt }] (vorher ueber /api/upload-image); in order und captions
+//           heissen sie "new0", "new1", ... und koennen an jeder Stelle stehen, auch als Hauptbild
 //           Bildtexte (nach bisherigem Namen) und breite Bilder ("dc") wandern mit
 //   { action: "text", type: "timeline", entry, title, heading, description,
 //     broll: [{ file: "b2_skizze.jpg", title: "skizze", changed: true }, ...] }   (B-Roll in neuer Reihenfolge)
@@ -390,16 +392,25 @@ async function editCollectionText(body, artist, tree) {
   const given = body.captions && typeof body.captions === 'object' ? body.captions : {};
   const givenFor = (key) => (Object.prototype.hasOwnProperty.call(given, key) ? given[key] : undefined);
 
-  // neue Reihenfolge (die bisherigen Namen, jedes Bild genau einmal)
-  let order = current.map((c) => c.key);
+  // neue Bilder (vorher ueber /api/upload-image hochgeladen): heissen in order/captions "new0", "new1", ...
+  const added = Array.isArray(body.added) ? body.added : [];
+  for (const a of added) {
+    if (!a || !checkReceipt(a.sha, artist, a.receipt)) return { status: 400, error: 'Ein neues Bild fehlt - bitte nochmal auswählen' };
+  }
+  if (images.length + added.length > 31) return { status: 400, error: 'Höchstens 31 Bilder pro Kollektion' };
+  const isNew = (key) => /^new\d+$/.test(key);
+
+  // neue Reihenfolge (die bisherigen Namen + die neuen, jedes Bild genau einmal)
+  const all = current.map((c) => c.key).concat(added.map((_, i) => `new${i}`));
+  let order = all;
   if (Array.isArray(body.order)) {
     const want = body.order.map((x) => String(x).toLowerCase());
-    if (want.length !== order.length || new Set(want).size !== want.length || want.some((x) => !order.includes(x))) {
+    if (want.length !== all.length || new Set(want).size !== want.length || want.some((x) => !all.includes(x))) {
       return { status: 409, error: 'Die Bilder haben sich inzwischen geändert – bitte neu laden und nochmal versuchen.' };
     }
     order = want;
   }
-  const moved = order.some((key, i) => key !== current[i].key);
+  const moved = added.length > 0 || order.some((key, i) => key !== current[i].key);
 
   const files = [];
   const captions = {};
@@ -413,10 +424,15 @@ async function editCollectionText(body, artist, tree) {
     wide = new Set();
     const wanted = new Map();
     order.forEach((oldKey, i) => {
-      const src = current.find((c) => c.key === oldKey).e;
-      const name = src.path.slice(base.length);
       const newKey = i === 0 ? 'main' : String(i);
-      wanted.set(`${base}${newKey}${name.slice(name.lastIndexOf('.')).toLowerCase()}`, src.sha);
+      if (isNew(oldKey)) {
+        // neues Bild: immer JPEG (so wie beim Hochladen und Ersetzen)
+        wanted.set(`${base}${newKey}.jpg`, added[Number(oldKey.slice(3))].sha);
+      } else {
+        const src = current.find((c) => c.key === oldKey).e;
+        const name = src.path.slice(base.length);
+        wanted.set(`${base}${newKey}${name.slice(name.lastIndexOf('.')).toLowerCase()}`, src.sha);
+      }
       const oldCaption = givenFor(oldKey);
       captions[newKey] = captionText(oldCaption !== undefined ? oldCaption : '');
       if (wideOld.has(oldKey)) wide.add(newKey);
@@ -428,7 +444,7 @@ async function editCollectionText(body, artist, tree) {
     current.forEach((c) => { if (!Object.prototype.hasOwnProperty.call(captions, c.key)) captions[c.key] = ''; });
     // Bildtexte, die der Browser nicht geschickt hat: aus der alten Datei uebernehmen
     order.forEach((oldKey, i) => {
-      if (givenFor(oldKey) !== undefined) return;
+      if (givenFor(oldKey) !== undefined || isNew(oldKey)) return;
       const line = String(old).split('\n').map((l) => l.trim()).find((l) => new RegExp(`^${oldKey}\\s*:`, 'i').test(l));
       captions[i === 0 ? 'main' : String(i)] = line ? line.replace(/^[^:]*:\s*/, '').replace(/^dc(\s+|$)/i, '').trim() : '';
     });
@@ -437,8 +453,11 @@ async function editCollectionText(body, artist, tree) {
   const content = rewriteInfo(old, { title, subtitle, description, captions, wide });
   if (content === old && !files.length) return { status: 200, data: { ok: true, type: 'text', unchanged: true, check: { wait: 0 } } };
   if (content !== old) files.push({ path: `${base}info.txt`, content });
-  const commit = await commitFiles(files, `${moved ? 'Kollektion umsortiert' : 'Texte geaendert'}: ${title} (collection${k}), Kuenstler ${owner}`);
-  return { status: 200, data: { ok: true, type: 'text', commit, check: { path: `${base}info.txt`, content } } };
+  const what = added.length ? `${added.length} ${added.length === 1 ? 'Bild' : 'Bilder'} hinzugefuegt` : (moved ? 'Kollektion umsortiert' : 'Texte geaendert');
+  const commit = await commitFiles(files, `${what}: ${title} (collection${k}), Kuenstler ${owner}`);
+  // ohne neue info.txt (z.B. nur Bilder ohne Bildtexte) am neuen Hauptbild/letzten Bild erkennen, dass es online ist
+  const check = content !== old ? { path: `${base}info.txt`, content } : { wait: 90 };
+  return { status: 200, data: { ok: true, type: 'text', commit, check } };
 }
 
 // ---------- Texte eines Zeitstrahl-Eintrags ----------
