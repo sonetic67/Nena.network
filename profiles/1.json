@@ -93,16 +93,15 @@
           "src": "/profiles/1-v-d1fad8c9.jpg",
           "date": "",
           "label": "bleistiftskizze"
+        },
+        {
+          "src": "/profiles/1-v-e23d1983.jpg",
+          "date": "",
+          "label": "das motiv"
         }
       ],
       "cycle": true,
-      "date": "2026-12-14",
-      "broll": [
-        {
-          "src": "/profiles/1-b-e23d1983.jpg",
-          "title": "das motiv"
-        }
-      ]
+      "date": "2026-12-14"
     }
   ]
 }

@@ -2782,6 +2782,77 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         }
         #timelineStack .tl-title { opacity: 0.85; }
         #timelineStack .tl-artist { opacity: 0.55; }
+
+        /* ===== REELS: ein Eintrag pro Bildschirm, rastet beim Scrollen ein (wie die Startseite).
+           Das Datum steht fest oben links und dreht sich beim Scrollen wie ein Uhrenrad (#reelDate). ===== */
+        :root { --reel-date-y: 92px; --reel-top: 124px; }
+        #timelineView.timeline-view.timeline-reels { scroll-snap-type: y mandatory; }
+        #timelineView.timeline-reels #timelineStack.timeline-stack { padding: 0; }
+        #timelineView.timeline-reels #timelineStack .timeline-row {
+            height: 100vh !important;
+            height: 100dvh !important;
+            display: flex;
+            flex-direction: column;
+            justify-content: center; /* Bild + Titel mittig unter dem Datum */
+            padding: var(--reel-top) 0 1.6rem;
+            box-sizing: border-box;
+            overflow: hidden;
+            scroll-snap-align: start;
+            scroll-snap-stop: always;
+        }
+        #timelineView.timeline-reels #timelineStack .tl-date { display: none; } /* steht fest oben (#reelDate) */
+        #timelineView.timeline-reels #timelineStack .timeline-item-wrapper img {
+            width: 100%;
+            height: auto;
+            max-height: calc(100vh - var(--reel-top) - 1.6rem - 2.6rem);
+            max-height: calc(100dvh - var(--reel-top) - 1.6rem - 2.6rem);
+            object-fit: contain; /* ganzes Bild, nie beschnitten */
+        }
+        #timelineView.timeline-reels #timelineStack .timeline-caption { margin-top: 1.4rem; }
+    }
+
+    /* Datum der Reels: Walze mit Perspektive; der aktuelle Eintrag vorne, die Nachbarn drehen sich beim Scrollen mit */
+    .reel-date { display: none; }
+    @media (max-width: 900px) {
+        body[data-view="timeline"] .reel-date.is-on { display: block; }
+        .reel-date {
+            position: fixed;
+            left: 0;
+            right: 0;
+            top: calc(var(--reel-date-y) - 40px);
+            height: 80px;
+            z-index: 30;
+            pointer-events: none;
+            perspective: 260px;
+            perspective-origin: calc(2rem + 65px) 50%; /* Mitte des Datums: die Walze dreht gerade, ohne Schraeglage */
+        }
+        .reel-date-track {
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: 50%;
+            height: 0;
+            transform-style: preserve-3d;
+        }
+        .reel-date-item {
+            position: absolute;
+            left: 2rem;
+            top: -0.5em;
+            height: 1em;
+            line-height: 1;
+            white-space: nowrap;
+            color: var(--subtext-color);
+            font-size: 0.68rem;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            transform-origin: 50% 50%;
+            transition: opacity 0.35s ease;
+            text-shadow: 0 0 3px var(--bg-color), 0 0 6px var(--bg-color); /* lesbar, wenn beim Scrollen ein Bild darunter durchlaeuft */
+        }
+        /* in Ruhe nur das aktuelle Datum (wie vorher), die Nachbarn nur beim Drehen */
+        .reel-date:not(.is-moving) .reel-date-item:not(.is-now) { opacity: 0 !important; }
     }
 
     .timeline-empty {
@@ -3998,6 +4069,30 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
             text-box: trim-both cap alphabetic;
         }
         #eventWrapper .event-head .event-desc-date { padding-left: var(--nav-dot-right); }
+        /* gestreckter Titel (wie die Kollektionen auf der Startseite): rot, volle Breite, Abstand zum Bild wie dort */
+        #eventWrapper > .event-head:has(.event-stretched) { margin-top: calc(2rem - 1.6rem); }
+        #eventWrapper .event-big-title.event-stretched {
+            width: max-content;
+            margin-left: 0;
+            -webkit-text-size-adjust: 100%;
+            text-size-adjust: 100%;
+            color: var(--accent-red);
+            opacity: 0.85;
+            font-family: "Anton", Impact, "Arial Narrow", sans-serif;
+            font-weight: 400;
+            letter-spacing: 0;
+            line-height: 1;
+            white-space: nowrap;
+            overflow-wrap: normal;
+            text-box: normal;
+            transform-origin: left top;
+        }
+        #eventWrapper .event-big-title.event-stretched .cover-title-line {
+            display: block;
+            width: max-content;
+            white-space: nowrap;
+            transform-origin: left top;
+        }
         .event-back-arrow { z-index: 1510; }
         #eventProfDot.is-on { z-index: 1511; }
         /* Zeile unter dem Bild wiederholt nur den grossen Titel direkt darunter */
@@ -4255,7 +4350,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     }
 
     /* Werk in Arbeit im Zeitstrahl: kleiner roter Hinweis "In Arbeit · 5" */
-    .timeline-work-tag { text-transform: uppercase; letter-spacing: 0.12em; }
+    .timeline-work-tag { text-transform: uppercase; letter-spacing: 0.12em; white-space: nowrap; }
     .artist-tl-work {
         display: block;
         margin-top: 0.25rem;
@@ -4589,6 +4684,48 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     .vflow-tick.is-now { color: var(--accent-red); }
     .vflow-tick.is-now::before { background: var(--accent-red); }
     .vflow-close { padding: 0; border: 0; background: none; }
+    /* Pfeile hoch/runter (wie in der Bildansicht): voriger/naechster Eintrag, nur wenn das Werk aus einer Liste kam */
+    .vflow-screen { position: relative; }
+    .vflow-nav-btn {
+        position: absolute;
+        left: var(--nav-dot-right);
+        z-index: 3;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        width: var(--nav-dot);
+        height: 32px;
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+    .vflow.has-nav .vflow-nav-btn { display: flex; }
+    .vflow-prev { top: 0; height: 60px; }   /* gleiche Zeile wie das Kreuz */
+    /* Pfeil runter: links am Bildschirmrand, auf der Zeile ueber dem Strahl (darunter stehen die Beschriftungen) */
+    .vflow-fader { position: relative; }
+    .vflow-next { top: calc(1rem - 10px); left: calc(var(--nav-dot-right) - (100vw - 100%) / 2); }
+    .vflow-nav-btn svg {
+        width: 18px;
+        height: 18px;
+        overflow: visible;
+        fill: none;
+        stroke: var(--accent-red);
+        stroke-width: 3;
+        stroke-linecap: butt;
+        stroke-linejoin: miter;
+        opacity: 0.65;
+        transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    @media (hover: hover) and (pointer: fine) {
+        .vflow-nav-btn:hover svg { opacity: 0.9; transform: scale(1.25); }
+    }
+    .vflow-nav-btn:focus { outline: none; }
+    .vflow-nav-btn:disabled { cursor: default; pointer-events: none; }
+    .vflow-nav-btn:disabled svg { opacity: 0.12; }
+    /* Platz fuer den Pfeil hoch vor Art und Titel */
+    .vflow.has-nav .vflow-head { padding-left: calc(var(--nav-dot-right) + var(--nav-dot) + 1.2rem); }
     .vflow-broll {
         flex: none;
         display: inline-flex;
@@ -4607,7 +4744,6 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         cursor: pointer;
     }
     .vflow-broll[hidden] { display: none; }
-    .vflow-broll svg { width: 12px; height: 12px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 3; }
     @media (max-width: 900px) {
         .vflow-head { padding-left: 1.4rem; }
         .vflow-artist { display: none; }
@@ -5543,11 +5679,16 @@ const OverlayHistory = (() => {
         return true;
     }
     function quietly(fn) { silent++; try { fn(); } finally { silent--; } }
+    // Ebene tauschen (Einzelbild <-> Staende-Ansicht beim Blaettern): gleicher Verlaufseintrag, nur anderes Schliessen
+    function swap(from, to, close) {
+        const top = stack[stack.length - 1];
+        if (top && top.name === from) { top.name = to; top.close = close; }
+    }
     // Pfeil zurueck: wie die Zurueck-Taste, solange man auf dieser Seite schon woanders war; sonst fallback
     function backOr(fallback) {
         if (history.state && history.state.idx > 0) history.back(); else fallback();
     }
-    return { opened, closed, handlePop, quietly, backOr };
+    return { opened, closed, handlePop, quietly, backOr, swap };
 })();
 
 function switchView(viewName, updateUrl = true, artistSlug = null) {
@@ -5781,6 +5922,7 @@ function showLightboxAt(index) {
     const entry = lightboxList[index];
     if (!entry) return;
     if (typeof setBrollOpen === 'function') setBrollOpen(false);
+    if (entry.work && typeof openVersionFlow === 'function') { lightboxToWork(index); return; }
     lightboxIndex = index;
 
     setLightboxImage(entry.src);
@@ -6097,6 +6239,17 @@ function updateLightboxNav() {
     next.disabled = lightboxIndex >= lightboxList.length - 1;
 }
 
+// Werk in Arbeit / Zyklus in der Wechselliste: statt des Einzelbilds die Staende-Ansicht;
+// deren Pfeile hoch/runter gehen durch dieselbe Liste weiter
+function lightboxToWork(index) {
+    const entry = lightboxList[index];
+    const nav = { list: lightboxList, index, follow: lightboxOnClose };
+    lightboxIndex = index;
+    OverlayHistory.swap('lightbox', 'versions', closeVersionFlow);
+    closeLightbox();
+    openVersionFlow(entry.work, entry.artistCode, 0, nav);
+}
+
 function stepLightbox(delta, e) {
     if (e) e.stopPropagation();
     const target = lightboxIndex + delta;
@@ -6108,7 +6261,7 @@ function stepLightbox(delta, e) {
 function openLightbox(imageSrc, title, description, list, index) {
     // Werk in Arbeit (z.B. in einer Collection): statt des Einzelbilds alle Staende
     if (Array.isArray(list) && list[index] && list[index].work && typeof openVersionFlow === 'function') {
-        openVersionFlow(list[index].work, list[index].artistCode, 0);
+        openVersionFlow(list[index].work, list[index].artistCode, 0, { list, index, follow: null });
         return;
     }
     if (Array.isArray(list) && list.length > 0 && list[index]) {
@@ -7916,6 +8069,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   function pokeTimelineDates() {
     const tv = document.getElementById('timelineView');
     if (!tv || !tv.classList.contains('active-view')) return;
+    requestAnimationFrame(() => paintReelDate(false)); // Reels: Datum oben zeigen, sobald der Zeitstrahl sichtbar ist
     setTimelineDatesIdle(false);
     clearTimeout(datesHideTimer);
     datesHideTimer = setTimeout(() => {
@@ -8322,7 +8476,10 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       src: it.src,
       title: it.title || it.location || it.dateText,
       description: it.description || details,
-      broll: it.broll || null
+      broll: it.broll || null,
+      // Werk in Arbeit / Zyklus: beim Blaettern dorthin oeffnet die Staende-Ansicht
+      work: it.isWork ? it.work : null,
+      artistCode: it.artistCode
     };
   }
 
@@ -8695,7 +8852,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     list.innerHTML = '';
     if (!items.length) return;
 
-    const singles = items.filter((it) => !it.isCollection && !it.isWork);
+    const singles = items.filter((it) => !it.isCollection); // Einzelbilder und Werke (hoch/runter blaettert durch alle)
     items.forEach((it) => {
       const row = document.createElement('a');
       row.className = 'artist-tl-item';
@@ -8726,9 +8883,9 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       row.addEventListener('click', (e) => {
         e.preventDefault();
         if (it.isCollection) { openEventOverlay(it); return; }
-        if (it.isWork) { openVersionFlow(it.work, it.artistCode, 0); return; }
         const entries = singles.map(timelineLightboxEntry);
         const idx = singles.indexOf(it);
+        if (it.isWork) { openVersionFlow(it.work, it.artistCode, 0, { list: entries, index: idx, follow: null }); return; }
         openLightbox(entries[idx].src, entries[idx].title, entries[idx].description, entries, idx);
       });
       list.appendChild(row);
@@ -8833,8 +8990,10 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       const view = document.getElementById('timelineView');
       if (row && view) {
         if (currentTimelineIndex === 0) view.scrollTop = 0;
+        else if (reelDateEl) view.scrollTop += row.getBoundingClientRect().top - view.getBoundingClientRect().top;
         else view.scrollTop = row.offsetTop - TIMELINE_TOP_GAP;
       }
+      paintReelDate(false);
     }
 
     // Center mini-slider thumbnails
@@ -8881,6 +9040,63 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   const TIMELINE_TOP_GAP = 70; // Platz fuer die Kopfzeile ueber dem Datum
   let timelineSyncingFromScroll = false;
   let timelineScrollRaf = 0;
+
+  // ----- Reels: ein Eintrag pro Bildschirm; das Datum steht fest oben und dreht sich wie ein Uhrenrad -----
+  const REEL_LINE = 17;  // Abstand der Daten auf der Walze (px)
+  const REEL_STEP = 32;  // Drehung je Eintrag (Grad)
+  const REEL_R = REEL_LINE / (2 * Math.sin(REEL_STEP * Math.PI / 360));
+  let reelDateEl = null;
+  let reelDateKey = '';
+  let reelIdleTimer = 0;
+  if (TIMELINE_FEED) {
+    const view = document.getElementById('timelineView');
+    if (view) view.classList.add('timeline-reels');
+    reelDateEl = document.createElement('div');
+    reelDateEl.className = 'reel-date';
+    reelDateEl.setAttribute('aria-hidden', 'true');
+    reelDateEl.innerHTML = '<div class="reel-date-track"></div>';
+    document.body.appendChild(reelDateEl);
+  }
+  // Stellung der Walze: p = Eintrag (mit Kommastelle waehrend des Scrollens)
+  function paintReelDate(moving) {
+    if (!reelDateEl) return;
+    const view = document.getElementById('timelineView');
+    const rows = document.querySelectorAll('#timelineStack .timeline-row');
+    const track = reelDateEl.firstChild;
+    const key = timelineItemsGlobal.map((it) => it.dateText || '').join('|');
+    if (key !== reelDateKey) {
+      reelDateKey = key;
+      track.innerHTML = '';
+      timelineItemsGlobal.forEach((it) => {
+        const item = document.createElement('div');
+        item.className = 'reel-date-item';
+        item.textContent = it.dateText || '';
+        track.appendChild(item);
+      });
+    }
+    reelDateEl.classList.toggle('is-on', !!rows.length);
+    if (!rows.length || !view) return;
+    const h = rows[0].offsetHeight;
+    if (!h) return;
+    const p = Math.max(0, Math.min(rows.length - 1, (view.getBoundingClientRect().top - rows[0].getBoundingClientRect().top) / h));
+    const now = Math.round(p);
+    Array.from(track.children).forEach((el, i) => {
+      const d = i - p;
+      if (Math.abs(d) > 1.9) { el.style.visibility = 'hidden'; el.classList.remove('is-now'); return; }
+      el.style.visibility = '';
+      el.style.transform = `translateZ(${-REEL_R}px) rotateX(${-d * REEL_STEP}deg) translateZ(${REEL_R}px)`;
+      // je weiter weg gedreht, desto blasser
+      el.style.opacity = Math.pow(Math.max(0, Math.cos(d * REEL_STEP * Math.PI / 180)), 4).toFixed(3);
+      el.classList.toggle('is-now', i === now);
+    });
+    if (moving) {
+      reelDateEl.classList.add('is-moving');
+      clearTimeout(reelIdleTimer);
+      reelIdleTimer = setTimeout(() => reelDateEl.classList.remove('is-moving'), 650);
+    }
+  }
+
+  window.addEventListener('resize', () => { if (reelDateEl) paintReelDate(false); });
   (function () {
     const view = document.getElementById('timelineView');
     if (!view) return;
@@ -8889,6 +9105,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       timelineScrollRaf = requestAnimationFrame(() => {
         timelineScrollRaf = 0;
         if (!view.classList.contains('active-view') || !timelineItemsGlobal.length) return;
+        paintReelDate(true);
         setHeaderScrolledState(view.scrollTop > 10);
         // aktiv ist die Zeile, die die Linie bei 40 % der Bildschirmhoehe kreuzt
         const line = window.innerHeight * 0.4;
@@ -8975,7 +9192,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     if (item.isCollection) {
       openLightbox(item.images[0].src, item.images[0].title, item.images[0].description, item.images, 0);
     } else {
-      const singles = (pool || timelineItemsGlobal).filter((it) => !it.isCollection && !it.isWork);
+      const singles = (pool || timelineItemsGlobal).filter((it) => !it.isCollection);
       const list = singles.map(timelineLightboxEntry);
       const idx = singles.indexOf(item);
       if (idx === -1) return;
@@ -8996,40 +9213,32 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       openEventOverlay(item);
       return;
     }
-    // Werk in Arbeit: alle Versionen (Cover Flow)
+    // Wechselliste: alle Eintraege ausser Ordner-Events - Einzelbilder, Werke in Arbeit und Zyklen.
+    // Pfeile hoch/runter gehen durch alle; ein Werk oeffnet die Staende-Ansicht, ein Bild die Bildansicht.
+    const singles = timelineItemsGlobal.filter((it) => !it.isCollection);
+    const list = singles.map(timelineLightboxEntry);
+    const idx = singles.indexOf(item);
+
     if (item.isWork) {
-      openVersionFlow(item.work, item.artistCode, 0);
+      openVersionFlow(item.work, item.artistCode, 0, { list, index: idx, follow: timelineFollower(singles) });
       return;
     }
-
-    const toLightboxEntry = (it) => {
-      const details = [artistName(it.artistCode), it.dateText, it.location].filter(Boolean).join(' · ');
-      return {
-        src: it.src,
-        title: it.title || it.location || it.dateText,
-        description: it.description || details,
-        broll: it.broll || null
-      };
-    };
-
-    // Alle einzelnen Timeline-Bilder (ohne Ordner) als Wechselliste
-    const singles = timelineItemsGlobal.filter((it) => !it.isCollection && !it.isWork);
-    const list = singles.map(toLightboxEntry);
-    const idx = singles.indexOf(item);
-    const entry = toLightboxEntry(item);
-
+    const entry = list[idx];
     openLightbox(entry.src, entry.title, entry.description, list, idx);
     followTimelineOnClose(singles);
   }
 
   // Beim Schliessen der Vollbildansicht: Timeline steht auf dem Bild, das zuletzt angezeigt wurde
   // (nicht auf dem, mit dem die Vollbildansicht geoeffnet wurde)
-  function followTimelineOnClose(singles) {
-    lightboxOnClose = (shownIndex) => {
+  function timelineFollower(singles) {
+    return (shownIndex) => {
       const item = singles[shownIndex];
       const rowIndex = item ? timelineItemsGlobal.indexOf(item) : -1;
       if (rowIndex !== -1 && rowIndex !== currentTimelineIndex) updateTimelineWheel(rowIndex);
     };
+  }
+  function followTimelineOnClose(singles) {
+    lightboxOnClose = timelineFollower(singles);
   }
   // ==========================================
   // TIMELINE-EVENTS AUS ORDNERN (mehrere Bilder pro Event)
@@ -9310,10 +9519,30 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
 
     scroller.scrollTop = 0;
     overlay.classList.add('active');
+    // Handy: der grosse Titel wie auf der Startseite in die volle Breite gezogen (Zeilen beruehren sich)
+    eventTitleFit = () => {
+      if (!bigTitle.isConnected || !overlay.classList.contains('active')) return;
+      if (desktopGridQuery.matches) {
+        if (bigTitle.classList.contains('event-stretched')) {
+          bigTitle.classList.remove('event-stretched');
+          bigTitle.removeAttribute('style');
+          bigTitle.textContent = bigTitle.dataset.title || item.eventTitle;
+        }
+        return;
+      }
+      bigTitle.classList.add('event-stretched');
+      fitStretchedTitle(bigTitle, document.documentElement.clientWidth, heroImg.offsetHeight || 0);
+    };
+    eventTitleFit();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => eventTitleFit && eventTitleFit());
+    heroImg.addEventListener('load', () => eventTitleFit && eventTitleFit(), { once: true });
     OverlayHistory.opened('collection', closeEventOverlay);
     syncEventProfDot(item.artistCode || '');
     overlay.setAttribute('aria-hidden', 'false');
   }
+
+  let eventTitleFit = null;
+  window.addEventListener('resize', () => { if (eventTitleFit) eventTitleFit(); });
 
   function closeEventOverlay() {
     const overlay = document.getElementById('eventOverlay');
@@ -10524,11 +10753,12 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     el.className = 'vflow';
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
-    el.innerHTML = '<div class="vflow-screen"><div class="vflow-head"><span class="vflow-kicker"></span><span class="vflow-title"></span>'
-      + '<span class="vflow-artist"></span><button type="button" class="vflow-broll" hidden><span class="vflow-broll-label"></span>'
-      + '<svg viewBox="0 0 18 18" aria-hidden="true"><polyline points="1.5,5.8 9,12.2 16.5,5.8"></polyline></svg></button></div>'
+    el.innerHTML = '<div class="vflow-screen">'
+      + '<button type="button" class="vflow-nav-btn vflow-prev"><svg viewBox="0 0 18 18" aria-hidden="true"><polyline points="1.5,12.2 9,5.8 16.5,12.2"></polyline></svg></button>'
+      + '<div class="vflow-head"><span class="vflow-kicker"></span><span class="vflow-title"></span>'
+      + '<span class="vflow-artist"></span><button type="button" class="vflow-broll" hidden><span class="vflow-broll-label"></span></button></div>'
       + '<div class="vflow-stage"></div>'
-      + '<div class="vflow-fader"><div class="vflow-now"><span class="vflow-date"></span><span class="vflow-tag"></span>'
+      + '<div class="vflow-fader"><button type="button" class="vflow-nav-btn vflow-next"><svg viewBox="0 0 18 18" aria-hidden="true"><polyline points="1.5,5.8 9,12.2 16.5,5.8"></polyline></svg></button><div class="vflow-now"><span class="vflow-date"></span><span class="vflow-tag"></span>'
       + '<span class="vflow-count"></span></div><div class="vflow-controls"><div class="vflow-rail">'
       + '<input type="range" class="vflow-range" min="0" max="1" step="0.001" value="0"><div class="vflow-ticks"></div></div>'
       + '<button type="button" class="vflow-play"><svg viewBox="0 0 18 18" aria-hidden="true"><path class="i-play" d="M4.5 2.8 L15 9 L4.5 15.2 Z"></path>'
@@ -10542,6 +10772,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     // loslassen: auf den naechsten Stand einrasten (Zwischenstellungen gehen beim Schieben)
     range.addEventListener('change', () => versionFlowGo(Math.round(Number(range.value))));
     el.querySelector('.vflow-close').addEventListener('click', closeVersionFlow);
+    el.querySelector('.vflow-prev').addEventListener('click', () => versionFlowNavStep(-1));
+    el.querySelector('.vflow-next').addEventListener('click', () => versionFlowNavStep(1));
     el.querySelector('.vflow-play').addEventListener('click', () => { if (vf && vf.playing) versionFlowStop(); else versionFlowPlay(); });
     // "B-Roll · 2" / "Text": nach unten zu Text und B-Roll
     el.querySelector('.vflow-broll').addEventListener('click', () => {
@@ -10579,6 +10811,12 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       if (!el.classList.contains('active')) return;
       if (lightboxOverlay.classList.contains('active')) return; // B-Roll darueber offen: die Bildansicht ist dran
       if (e.key === 'Escape') { e.stopPropagation(); closeVersionFlow(); }
+      // hoch/runter: Eintrag wechseln (stopPropagation: die Bildansicht, die dabei aufgehen kann, blaettert nicht gleich weiter)
+      if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && vf && vf.nav) {
+        e.preventDefault();
+        e.stopPropagation();
+        versionFlowNavStep(e.key === 'ArrowUp' ? -1 : 1);
+      }
       if (e.key === 'ArrowRight') { e.preventDefault(); versionFlowHalt(); versionFlowGo(Math.round(vf.value) + 1); }
       if (e.key === 'ArrowLeft') { e.preventDefault(); versionFlowHalt(); versionFlowGo(Math.round(vf.value) - 1); }
       if (e.key === ' ' && e.target === document.body) { e.preventDefault(); if (vf.playing) versionFlowStop(); else versionFlowPlay(); }
@@ -10655,8 +10893,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     versionFlowPaint(from);
     vf.playing = true;
     versionFlowPlayButton(true);
-    const STEP = vf.mode === 'morph' ? 2100 : 1600; // ms je Stand: stehen + Uebergang
-    const HOLD = 0.4;
+    const STEP = vf.mode === 'morph' ? 1150 : 850; // ms je Stand: stehen + Uebergang
+    const HOLD = 0.3;
     const total = (n - 1 - from) * STEP;
     const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
     const t0 = performance.now();
@@ -10743,7 +10981,9 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     btn.title = br ? t('broll') : t('textMore');
   }
 
-  function openVersionFlow(wip, artist, start) {
+  // nav (optional): { list, index, follow } - die Wechselliste, aus der das Werk kam (Zeitstrahl, Kollektion).
+  // Dann gehen die Pfeile hoch/runter zum vorigen/naechsten Eintrag (Bild -> Bildansicht, Werk -> hier).
+  function openVersionFlow(wip, artist, start, nav) {
     const el = versionFlow();
     const versions = wip.versions.slice().reverse(); // alt -> neu
     const n = versions.length;
@@ -10790,7 +11030,14 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     });
     // Hintergrund fuer den Morph-Canvas (Rand um das Bild)
     const bgm = getComputedStyle(el).backgroundColor.match(/\d+(\.\d+)?/g) || ['17', '17', '17'];
+    const navOk = nav && Array.isArray(nav.list) && nav.list.length > 1 && nav.index >= 0;
+    el.classList.toggle('has-nav', !!navOk);
+    el.querySelector('.vflow-prev').disabled = !navOk || nav.index <= 0;
+    el.querySelector('.vflow-next').disabled = !navOk || nav.index >= nav.list.length - 1;
+    el.querySelector('.vflow-prev').setAttribute('aria-label', t('prev'));
+    el.querySelector('.vflow-next').setAttribute('aria-label', t('next'));
     vf = {
+      nav: navOk ? nav : null,
       versions, imgs, value: 0, raf: 0, work: wip, playing: false,
       mode: wip.transition === 'morph' ? 'morph' : 'fade', bg: bgm.slice(0, 3).map((x) => Number(x) / 255)
     };
@@ -10802,9 +11049,25 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     OverlayHistory.opened('versions', closeVersionFlow);
   }
 
+  // Pfeil hoch/runter: voriger/naechster Eintrag der Wechselliste
+  function versionFlowNavStep(delta) {
+    const nav = vf && vf.nav;
+    if (!nav) return;
+    const index = nav.index + delta;
+    const entry = nav.list[index];
+    if (!entry) return;
+    if (entry.work) { openVersionFlow(entry.work, entry.artistCode, 0, { list: nav.list, index, follow: nav.follow }); return; }
+    // Einzelbild: Bildansicht an dieser Stelle (gleiche Liste, dort geht es mit den Pfeilen weiter)
+    OverlayHistory.swap('versions', 'lightbox', closeLightbox);
+    closeVersionFlow();
+    openLightbox(entry.src, entry.title, entry.description, nav.list, index);
+    lightboxOnClose = nav.follow || null;
+  }
+
   function closeVersionFlow() {
     if (!versionFlowEl) return;
     OverlayHistory.closed('versions');
+    if (vf && vf.nav && vf.nav.follow && versionFlowEl.classList.contains('active')) vf.nav.follow(vf.nav.index); // Zeitstrahl steht danach hier
     if (vf) { cancelAnimationFrame(vf.raf); vf.playing = false; }
     VMorph.hide();
     versionFlowEl.classList.remove('active');
