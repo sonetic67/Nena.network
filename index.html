@@ -7098,7 +7098,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   const TITLE_STRETCH_MAX = 6.5;  // kuerzere Zeilen werden staerker gezogen, aber hoechstens so stark
   const TITLE_STRETCH_MIN = 2.0;  // die breiteste Zeile darf fuer ein langes Wort bis hierhin nachgeben
   const TITLE_MIN = 20;           // kleiner wird kein Name
-  const TITLE_LINE_GAP = 0.2;     // Abstand zwischen zwei Zeilen, in Buchstabenhoehen
+  const TITLE_LINE_GAP = 0;       // Zeilen beruehren sich (nur Umlaute/Unterlaengen bekommen ihren Platz)
   const TITLE_ASPECT = 1.25;      // Block mindestens so viel breiter als hoch
 
   // "HERBST/WINTER 2026" -> Stuecke, nach denen umgebrochen werden darf: [{ t: "HERBST/", sp: false }, { t: "WINTER", sp: true }, ...]
@@ -7204,11 +7204,17 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const halfLeading = (size - (ascent + descent)) / 2; // line-height 1
     el.style.fontSize = `${size}px`;
     let worst = 1;
+    // Zeilen beruehren sich genau: nur was ueber die Grossbuchstaben (Ä, Ö, Ü) bzw. unter die Grundlinie (Q, J, Komma)
+    // hinausragt, bekommt Platz, damit sich nichts ueberlappt
+    const capAscent = ctx.measureText('H').actualBoundingBoxAscent || 72;
+    const over = best.lines.map((line) => Math.max(0, (ctx.measureText(line).actualBoundingBoxAscent || 0) - capAscent) * k);
+    const under = best.lines.map((line) => Math.max(0, ctx.measureText(line).actualBoundingBoxDescent || 0) * k);
     rows.forEach((r, i) => {
       const s = Math.max(1, 100 * width / (r.ink * size));
       r.span.style.transform = `scaleX(${s})`;
       r.span.style.marginLeft = `${1 - r.inkStart * k * s}px`;
-      r.span.style.marginTop = `${-(halfLeading + ascent - inkAscent) + (i ? TITLE_LINE_GAP * cap * size : 0)}px`; // Oberkante = Buchstaben
+      const gap = i ? TITLE_LINE_GAP * cap * size + over[i] + under[i - 1] : 0;
+      r.span.style.marginTop = `${-(halfLeading + ascent - inkAscent) + gap}px`; // Oberkante = Buchstaben
       r.span.style.marginBottom = `${-(halfLeading + descent)}px`;                                                 // Grundlinie = Unterkante
       const expected = r.advance * k * s;
       const actual = r.span.getBoundingClientRect().width;
