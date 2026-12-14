@@ -5,9 +5,13 @@
 //   POST { text, picture: null | { path } | { sha, receipt }, order: ["collection3", "collection1", ...],
 //          spotlight: (weglassen = bleibt wie es ist) | null (entfernen) | { path, days: 3 | 7 | 14 } (neu anpinnen;
 //                     path "work:<id>" = ein Werk in Arbeit),
-//          works: (weglassen = bleibt) | [{ id, title, text, collection, versions: [{ src, date } | { sha, receipt, date }],
-//                   broll: (weglassen = bleibt) | [{ src, title } | { sha, receipt, title }], brollTitle, brollText }]
+//          works: (weglassen = bleibt) | [{ id, title, text, collection, versions: [{ src, date, label } | { sha, receipt, date, label }],
+//                   broll: (weglassen = bleibt) | [{ src, title } | { sha, receipt, title }], brollTitle, brollText,
+//                   cycle: true (abgeschlossener Zyklus), date (Zyklus: Datum im Zeitstrahl), transition: "fade" | "morph" }]
 //                 (ganze Liste; collection = "collection2": steht zusaetzlich am Ende dieser eigenen Kollektion),
+//          convert: { path: "timeline/28112026_titel_1.jpg", stages: ["b4_Bild 4.jpg", ..., "main"], labels: ["", ...], transition }
+//                 (Zeitstrahl-Eintrag -> Zyklus: stages = Bilder des Eintrags in Reihenfolge alt -> neu, "main" = Hauptbild;
+//                  die anderen bleiben B-Roll. Die Bilder werden nicht neu hochgeladen, der Eintrag verschwindet.)
 //          pictureOff: true | false (Profilbild ausblenden, ohne die Auswahl zu verlieren),
 //          profileOrder: ["picture", "text"] | ["text", "picture"] (was oben steht),
 //          site: { dailyPick: true | false } (nur Admin: Zufallsbild auf der Startseite an/aus),
@@ -22,16 +26,18 @@
 //   order     = Reihenfolge "Empfohlen" der eigenen Kollektionen (Standard-Sortierung der Seite)
 //   spotlight = angepinntes Werk oben auf der Seite: { path, days, until } (Kollektion, Zeitstrahl-Eintrag oder "work:<id>").
 //               Nach "until" verschwindet es von selbst und muss neu angepinnt werden.
-//   works     = Werke in Arbeit: [{ id, title, text, collection?, versions: [{ src, date }], broll?: [{ src, title }],
-//               brollTitle?, brollText? }], je neueste Version zuerst. B-Roll = Skizzen usw. zum Werk.
-//               Erscheinen im Zeitstrahl (Datum der neuesten Version). Eine neue Version verlaengert ein laufendes
-//               Spotlight auf dieses Werk.
+//   works     = Werke in Arbeit und Zyklen: [{ id, title, text, collection?, versions: [{ src, date, label? }], broll?: [{ src, title }],
+//               brollTitle?, brollText?, cycle?, date?, transition? }], je neueste Version zuerst. B-Roll = Skizzen usw. zum Werk.
+//               Werk in Arbeit: jede Version mit Datum, sortiert nach Datum; im Zeitstrahl am Datum der neuesten Version.
+//               Zyklus (cycle: true, abgeschlossen): Staende in eigener Reihenfolge (letzter zuerst), Datum/Name je Stand
+//               optional; im Zeitstrahl am Datum "date". transition: "morph" (sonst Ueberblenden) fuer den Play-Knopf.
+//               Eine neue Version verlaengert ein laufendes Spotlight auf dieses Werk.
 //   pictureOff = true: Profilbild ausgeblendet
 //   profileOrder = ["picture", "text"] (Standard) | ["text", "picture"]: was oben steht. Am Handy laeuft mit dem Bild oben die
 //               Kreis-Animation (Profilbild -> Punkt); steht der Text oben, gibt es sie nicht.
 const {
   send, currentArtist, sameOrigin, overLimit, agreementOk, checkReceipt, cleanText, cleanLine, readRepoFile, repoPaths, commitFiles,
-  isAdmin
+  isAdmin, repoTree
 } = require('./_upload');
 const { readBody } = require('./_redis');
 
@@ -68,7 +74,7 @@ function ownImages(paths, artist) {
 
 const SPOTLIGHT_DAYS = [3, 7, 14];
 const MAX_VERSIONS = 30;
-const MAX_WORKS = 20;
+const MAX_WORKS = 60; // Werke in Arbeit + Zyklen zusammen
 const WORK_ID = /^[a-z0-9]{1,12}$/;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const versionPath = (artist) => new RegExp(`^/profiles/${artist}-v-[0-9a-f]{8}\\.jpg$`);
@@ -79,13 +85,24 @@ const MAX_BROLL = 12;
 function cleanWork(w, artist, id) {
   if (!w || typeof w !== 'object' || !Array.isArray(w.versions)) return null;
   const re = versionPath(artist);
+  const cycle = w.cycle === true;
   const versions = w.versions
-    .filter((v) => v && typeof v.src === 'string' && re.test(v.src) && ISO_DAY.test(String(v.date || '')))
-    .map((v) => ({ src: v.src, date: v.date }));
+    .filter((v) => v && typeof v.src === 'string' && re.test(v.src) && (ISO_DAY.test(String(v.date || '')) || (cycle && !v.date)))
+    .map((v) => {
+      const out = { src: v.src, date: v.date || '' };
+      if (typeof v.label === 'string' && v.label) out.label = v.label;
+      return out;
+    });
   if (!versions.length) return null;
   const out = {
-    id, title: typeof w.title === 'string' ? w.title : '', text: typeof w.text === 'string' ? w.text : '', versions: sortVersions(versions)
+    id, title: typeof w.title === 'string' ? w.title : '', text: typeof w.text === 'string' ? w.text : '',
+    versions: cycle ? versions : sortVersions(versions) // Zyklus: eigene Reihenfolge
   };
+  if (cycle) {
+    out.cycle = true;
+    out.date = ISO_DAY.test(String(w.date || '')) ? w.date : (versions.find((v) => v.date) || {}).date || '';
+  }
+  if (w.transition === 'morph') out.transition = 'morph';
   if (/^collection\d+$/.test(String(w.collection || ''))) out.collection = String(w.collection);
   const br = brollPath(artist);
   const broll = (Array.isArray(w.broll) ? w.broll : [])
@@ -210,6 +227,7 @@ module.exports = async function handler(req, res) {
     // Spotlight: weglassen = bleibt (die Laufzeit laeuft weiter), null = weg, { path, days } = neu anpinnen
     // Werke in Arbeit: weglassen = bleibt, sonst die ganze Liste neu (fehlende Werke und Versionen werden geloescht)
     let works = profile.works;
+    let convertedId = null; // Zeitstrahl-Eintrag -> Zyklus
     const renewed = new Set(); // Werke mit neuer Version
     if (Array.isArray(body.works)) {
       if (body.works.length > MAX_WORKS) return send(res, 400, { error: `Höchstens ${MAX_WORKS} Werke in Arbeit` });
@@ -223,18 +241,24 @@ module.exports = async function handler(req, res) {
         const id = WORK_ID.test(String((w && w.id) || '')) && !taken.has(String(w.id)) ? String(w.id) : newWorkId(taken);
         taken.add(id);
         const versions = [];
+        const cycle = Boolean(w && w.cycle === true);
         for (const v of list) {
           const date = String((v && v.date) || '');
-          if (!ISO_DAY.test(date) || isNaN(Date.parse(date))) return send(res, 400, { error: 'Version: Datum fehlt oder ist ungültig' });
+          // Zyklus: Datum je Stand optional; Werk in Arbeit: Pflicht
+          if (!(cycle && !date) && (!ISO_DAY.test(date) || isNaN(Date.parse(date)))) {
+            return send(res, 400, { error: 'Version: Datum fehlt oder ist ungültig' });
+          }
+          const label = cleanLine(v && v.label, 40);
+          const one = (src) => (label ? { src, date, label } : { src, date });
           if (v.src) {
             if (!known.has(v.src)) return send(res, 400, { error: 'Diese Version gibt es nicht (mehr)' });
-            versions.push({ src: v.src, date });
+            versions.push(one(v.src));
           } else {
             if (!checkReceipt(v.sha, artist, v.receipt)) return send(res, 400, { error: 'Version fehlt - bitte nochmal auswählen' });
             const path = `profiles/${artist}-v-${String(v.sha).slice(0, 8)}.jpg`;
-            files.push({ path, sha: v.sha });
-            versions.push({ src: `/${path}`, date });
-            renewed.add(id);
+            if (!files.some((f) => f.path === path)) files.push({ path, sha: v.sha });
+            versions.push(one(`/${path}`));
+            if (!cycle) renewed.add(id);
           }
         }
         // B-Roll: weglassen = bleibt wie beim Werk mit dieser id, sonst die ganze Liste (neue Bilder mit sha)
@@ -263,7 +287,14 @@ module.exports = async function handler(req, res) {
           if (prev) { brollTitle = prev.brollTitle || ''; brollText = prev.brollText || ''; }
         }
         if (versions.length) {
-          const work = { id, title: cleanLine(w.title, 80), text: cleanText(w.text, 1200), versions: sortVersions(versions) };
+          const work = { id, title: cleanLine(w.title, 80), text: cleanText(w.text, 1200), versions: cycle ? versions : sortVersions(versions) };
+          if (cycle) {
+            const day = String(w.date || '');
+            work.cycle = true;
+            work.date = ISO_DAY.test(day) && !isNaN(Date.parse(day)) ? day
+              : ((versions.find((v) => v.date) || {}).date || new Date().toISOString().slice(0, 10));
+          }
+          if (w.transition === 'morph') work.transition = 'morph';
           if (collections.includes(String(w.collection || ''))) work.collection = String(w.collection); // nur eigene Kollektionen
           if (broll.length) {
             work.broll = broll;
@@ -274,6 +305,65 @@ module.exports = async function handler(req, res) {
         }
       }
     }
+    // Zeitstrahl-Eintrag -> Zyklus: die Bilder des Eintrags werden zu Staenden (gleiche Dateien, nichts neu hochladen),
+    // die nicht gewaehlten bleiben B-Roll; Titel aus dem Dateinamen, Beschreibung/Ueberschrift aus info.txt; Eintrag wird geloescht
+    if (body.convert && typeof body.convert === 'object') {
+      const main = String(body.convert.path || '').replace(/^\/+/, '');
+      const own = images.find((i) => i.path === main);
+      const m = main.match(/^timeline\/(\d{2})(\d{2})(\d{4})_(.+)_(\d+)\.(jpe?g|png|webp)$/i);
+      if (!own || own.group !== 'timeline' || !m || m[5] !== String(artist)) {
+        return send(res, 400, { error: 'Diesen Zeitstrahl-Eintrag gibt es nicht (mehr) oder er ist nicht deiner' });
+      }
+      if (works.length >= MAX_WORKS) return send(res, 400, { error: `Höchstens ${MAX_WORKS} Werke und Zyklen` });
+      const dir = main.replace(/\.[^.]+$/, '/');
+      const tree = await repoTree();
+      const shaOf = new Map(tree.map((e) => [e.path, e.sha]));
+      const inDir = tree.filter((e) => e.path.startsWith(dir) && !e.path.slice(dir.length).includes('/'));
+      const brollFiles = inDir.filter((e) => /^b\d+_.*\.(jpe?g|png|webp)$/i.test(e.path.slice(dir.length)))
+        .sort((x, y) => parseInt(x.path.slice(dir.length + 1), 10) - parseInt(y.path.slice(dir.length + 1), 10));
+      const names = brollFiles.map((e) => e.path.slice(dir.length));
+      const stages = Array.isArray(body.convert.stages) ? body.convert.stages.map(String) : [];
+      if (stages.length < 2 || new Set(stages).size !== stages.length
+        || stages.some((x) => x !== 'main' && !names.includes(x)) || !shaOf.has(main)) {
+        return send(res, 400, { error: 'Bitte mindestens zwei Stände wählen' });
+      }
+      const day = `${m[3]}-${m[2]}-${m[1]}`;
+      const nice = (name) => name.replace(/^b\d+_/, '').replace(/\.[^.]+$/, '').trim();
+      const labels = Array.isArray(body.convert.labels) ? body.convert.labels : [];
+      const versions = stages.map((x, i) => {
+        const sha = x === 'main' ? shaOf.get(main) : shaOf.get(dir + x);
+        const path = `profiles/${artist}-v-${sha.slice(0, 8)}.jpg`;
+        if (!files.some((f) => f.path === path)) files.push({ path, sha });
+        const label = cleanLine(labels[i], 40);
+        const v = { src: `/${path}`, date: x === 'main' ? day : '' };
+        if (label) v.label = label;
+        return v;
+      }).reverse(); // gespeichert: letzter Stand zuerst
+      const rest = names.filter((x) => !stages.includes(x)).map((x) => {
+        const sha = shaOf.get(dir + x);
+        const path = `profiles/${artist}-b-${sha.slice(0, 8)}.jpg`;
+        if (!files.some((f) => f.path === path)) files.push({ path, sha });
+        return { src: `/${path}`, title: cleanLine(nice(x), 60) };
+      });
+      const info = shaOf.has(`${dir}info.txt`) ? (await readRepoFile(`${dir}info.txt`)) || '' : '';
+      const heading = (info.match(/^title:\s*(.*)$/m) || [])[1] || '';
+      const desc = ((info.match(/^desc(?:ription)?:\s*([\s\S]*)$/m) || [])[1] || '').trim();
+      const id = newWorkId(new Set(works.map((w) => w.id)));
+      const work = {
+        id, title: cleanLine(m[4].replace(/^\d+_/, ''), 80), text: cleanText(desc, 1200), versions, cycle: true, date: day
+      };
+      if (body.convert.transition === 'morph') work.transition = 'morph';
+      if (rest.length) {
+        work.broll = rest;
+        if (heading && heading.trim().toLowerCase() !== work.title.toLowerCase()) work.brollTitle = cleanLine(heading, 80);
+      }
+      works = works.concat(work);
+      // den Eintrag loeschen (Hauptbild + Ordner)
+      files.push({ path: main, remove: true });
+      inDir.forEach((e) => files.push({ path: e.path, remove: true }));
+      convertedId = id;
+    }
+
     // Bilder von Versionen und B-Roll, die es nicht mehr gibt, loeschen
     const keep = new Set(works.flatMap((w) => w.versions.map((v) => v.src).concat((w.broll || []).map((b) => b.src))));
     profile.works.flatMap((w) => w.versions.concat(w.broll || [])).forEach((v) => {
@@ -323,8 +413,8 @@ module.exports = async function handler(req, res) {
     if (spotlight) json.spotlight = spotlight;
     if (works.length) json.works = works;
     files.push({ path: `profiles/${artist}.json`, content: `${JSON.stringify(json, null, 2)}\n` });
-    const commit = await commitFiles(files, `Profil: Kuenstler ${artist}`);
-    return send(res, 200, { ok: true, profile: json, commit });
+    const commit = await commitFiles(files, convertedId ? `Zyklus aus Zeitstrahl-Eintrag: ${(works.find((w) => w.id === convertedId) || {}).title}, Kuenstler ${artist}` : `Profil: Kuenstler ${artist}`);
+    return send(res, 200, { ok: true, profile: json, commit, converted: convertedId });
   } catch (e) {
     console.error('upload-profile', e.message);
     return send(res, 502, { error: 'GitHub hat nicht geantwortet' });

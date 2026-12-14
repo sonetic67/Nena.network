@@ -316,6 +316,16 @@
     .wip-list input[type=date] { width: auto; flex: 1; min-width: 0; margin: 0; }
     .wip-list .wip-tag { font-size: 0.6rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--red); flex: none; }
     .wip-list .link { flex: none; }
+    /* Zyklus: Staende in eigener Reihenfolge, Name und Datum je Stand optional */
+    .cycle-list li { align-items: flex-start; }
+    .cycle-list .cycle-num { flex: none; width: 1.3rem; padding-top: 0.5rem; text-align: right; font-size: 0.75rem; font-weight: 700; color: var(--sub); }
+    .cycle-list .cycle-fields { display: flex; flex-direction: column; gap: 0.4rem; flex: 1; min-width: 0; }
+    .cycle-list .cycle-fields input { margin: 0; width: 100%; }
+    .cycle-list .row-buttons { display: flex; flex-direction: column; gap: 0.35rem; flex: none; }
+    .cycle-list .row-buttons button { padding: 0.4rem 0.65rem; }
+    .cycle-list .row-buttons button[hidden] { display: none; }
+    .cycle-list li.is-off img, .cycle-list li.is-off .cycle-fields { opacity: 0.4; }
+    .work-kind { margin: 0 0 0.5rem; font-size: 0.62rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--red); }
     .work-block { border-top: 1px solid var(--line); padding-top: 1.2rem; margin-top: 1.2rem; }
     .work-block:first-child { border-top: 0; margin-top: 0.4rem; padding-top: 0; }
     .work-block textarea { margin-top: 0.6rem; }
@@ -735,7 +745,7 @@
                     <input type="file" id="wipFormMoreFile" accept="image/*" multiple hidden>
                 </label>
             </div>
-            <p class="hint">Jeder Stand bekommt sein eigenes Datum (aus dem Foto, sonst heute) – die neueste steht vorne.</p>
+            <p class="hint" id="wipFormListHint">Jeder Stand bekommt sein eigenes Datum (aus dem Foto, sonst heute) – die neueste steht vorne.</p>
             <div id="wipFormNew">
                 <label for="wipFormName">Titel</label>
                 <input type="text" id="wipFormName" maxlength="80" autocomplete="off" placeholder="z.B. Mann im Fenster">
@@ -744,6 +754,15 @@
                 <label for="wipFormCollection">Auch in einer Kollektion zeigen (optional)</label>
                 <select id="wipFormCollection"></select>
                 <p class="hint" id="wipFormReplace"></p>
+                <div id="wipFormCycle" hidden>
+                    <label for="wipFormDate">Datum im Zeitstrahl</label>
+                    <input type="date" id="wipFormDate">
+                </div>
+                <label for="wipFormTransition">Play-Knopf: Übergang zwischen den Ständen</label>
+                <select id="wipFormTransition">
+                    <option value="fade">Überblenden</option>
+                    <option value="morph">Morphen (fliessend)</option>
+                </select>
             </div>
             <div class="broll-box" data-broll="wipForm"></div>
             <div class="spot-days spot-choice">
@@ -808,7 +827,7 @@
                 <button type="button" class="link" id="spotNone">Spotlight entfernen</button>
             </div>
 
-            <h2>Werke in Arbeit</h2>
+            <h2>Werke in Arbeit &amp; Zyklen</h2>
             <p class="hint" style="margin-top:0">Neue Werke und Versionen lädst du über «+ Hochladen → Werk in Arbeit» hoch.
                 Sie stehen im Zeitstrahl wie ein Eintrag (mit dem Datum der neuesten Version) und öffnen alle Versionen zum
                 Durchblättern. Hier änderst du Titel, Text und Daten oder entfernst Versionen.</p>
@@ -902,6 +921,29 @@
             <div class="actions">
                 <button type="submit" id="tlButton">Speichern</button>
                 <button type="button" class="quiet" id="tlCancel">Abbrechen</button>
+            </div>
+        </form>
+    </section>
+
+    <!-- ===== ZEITSTRAHL-EINTRAG -> ZYKLUS ===== -->
+    <section id="cycleView" hidden>
+        <form id="cvForm" novalidate>
+            <h1>In Zyklus umwandeln</h1>
+            <p class="hint" id="cvWhere" style="margin-top:0"></p>
+            <p class="hint">Welche Bilder sind Stände? „Stand“ / „B-Roll“ antippen und mit ↑ ordnen: oben der erste Stand,
+                unten der letzte. Was B-Roll bleibt, steht im Zyklus unten zum Scrollen. Name je Stand optional (sonst eine Nummer).</p>
+            <ul class="wip-list cycle-list" id="cvList"></ul>
+            <label for="cvTransition">Play-Knopf: Übergang zwischen den Ständen</label>
+            <select id="cvTransition">
+                <option value="fade">Überblenden</option>
+                <option value="morph">Morphen (fliessend)</option>
+            </select>
+            <p class="hint">Titel, Beschreibung und Datum bleiben. Im Zeitstrahl steht danach „Zyklus“ statt eines Einzelbilds.</p>
+            <p class="error" id="cvError"></p>
+            <div class="progress" id="cvProgress"></div>
+            <div class="actions">
+                <button type="submit" id="cvButton">Umwandeln</button>
+                <button type="button" class="quiet" id="cvCancel">Abbrechen</button>
             </div>
         </form>
     </section>
@@ -1030,7 +1072,7 @@
     const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 
     const $ = (id) => document.getElementById(id);
-    const views = ['loginView', 'agreementView', 'menuView', 'uploadView', 'doneView', 'setupView', 'textView', 'tlTextView'];
+    const views = ['loginView', 'agreementView', 'menuView', 'uploadView', 'doneView', 'setupView', 'textView', 'tlTextView', 'cycleView'];
     const show = (id) => views.forEach((v) => { $(v).hidden = v !== id; });
 
     let artistNames = {};
@@ -2157,7 +2199,7 @@
         if (!profile.works.length) {
             const p = document.createElement('p');
             p.className = 'hint';
-            p.textContent = 'Noch kein Werk in Arbeit.';
+            p.textContent = 'Noch kein Werk in Arbeit und kein Zyklus.';
             box.appendChild(p);
         }
         profile.works.forEach((w) => {
@@ -2182,10 +2224,49 @@
             const coll = document.createElement('select');
             fillCollectionSelect(coll, w.collection);
             coll.addEventListener('change', () => { w.collection = coll.value; profile.worksChanged = true; });
+            // Zyklus oder Werk in Arbeit, Uebergang fuer den Play-Knopf
+            const kind = document.createElement('p');
+            kind.className = 'work-kind';
+            kind.textContent = w.cycle ? 'Zyklus' : 'In Arbeit';
+            const playLabel = document.createElement('span');
+            playLabel.className = 'label';
+            playLabel.textContent = 'Play-Knopf: Übergang';
+            const play = document.createElement('select');
+            [['fade', 'Überblenden'], ['morph', 'Morphen (fliessend)']].forEach(([v, label]) => {
+                const o = document.createElement('option');
+                o.value = v;
+                o.textContent = label;
+                play.appendChild(o);
+            });
+            play.value = w.transition === 'morph' ? 'morph' : 'fade';
+            play.addEventListener('change', () => { w.transition = play.value; profile.worksChanged = true; });
             const list = document.createElement('ul');
             list.className = 'wip-list';
-            const change = (versions) => { w.versions = versions; profile.worksChanged = true; renderWorks(); };
-            renderVersionList(list, w.versions, change);
+            let change;
+            let dayLabel = null;
+            let day = null;
+            if (w.cycle) {
+                // Zyklus: oben der erste Stand (gespeichert wird der letzte zuerst)
+                change = (stages, quiet) => {
+                    w.versions = stages.slice().reverse();
+                    profile.worksChanged = true;
+                    if (!quiet) renderWorks();
+                };
+                renderCycleList(list, w.versions.slice().reverse(), change, 'works');
+                dayLabel = document.createElement('span');
+                dayLabel.className = 'label';
+                dayLabel.textContent = 'Datum im Zeitstrahl';
+                day = document.createElement('input');
+                day.type = 'date';
+                day.value = w.date || '';
+                day.max = todayIso();
+                day.addEventListener('change', () => {
+                    if (/^\d{4}-\d{2}-\d{2}$/.test(day.value)) { w.date = day.value; profile.worksChanged = true; } else day.value = w.date || '';
+                });
+            } else {
+                change = (versions) => { w.versions = versions; profile.worksChanged = true; renderWorks(); };
+                renderVersionList(list, w.versions, change);
+            }
             const actions = document.createElement('div');
             actions.className = 'actions';
             actions.style.marginTop = '0.8rem';
@@ -2202,9 +2283,22 @@
                 const items = await prepareImages(file.files, $('profileProgress'), $('profileError'));
                 file.value = '';
                 if (!items.length) return;
-                change(newestFirst(items.map((item) => ({ item, date: photoDay(item) })).concat(w.versions)).slice(0, 30));
+                if (w.cycle) change(w.versions.slice().reverse().concat(items.map((item) => ({ item, date: '', label: '' }))).slice(0, 30));
+                else change(newestFirst(items.map((item) => ({ item, date: photoDay(item) })).concat(w.versions)).slice(0, 30));
             });
             add.appendChild(file);
+            // Werk in Arbeit -> Zyklus (gespeichert wird mit "Speichern" unten)
+            const finish = document.createElement('button');
+            finish.type = 'button';
+            finish.className = 'quiet';
+            finish.textContent = 'Abschliessen (wird Zyklus)';
+            finish.hidden = Boolean(w.cycle);
+            finish.addEventListener('click', () => {
+                w.cycle = true;
+                w.date = w.versions[0] ? w.versions[0].date : todayIso();
+                profile.worksChanged = true;
+                renderWorks();
+            });
             const del = document.createElement('button');
             del.type = 'button';
             del.className = 'link';
@@ -2215,12 +2309,185 @@
                 profile.worksChanged = true;
                 renderWorks();
             });
-            actions.append(add, del);
-            block.append(title, text, collLabel, coll, list, actions);
+            actions.append(add, finish, del);
+            block.append(kind, title, text, collLabel, coll, playLabel, play);
+            if (day) block.append(dayLabel, day);
+            block.append(list, actions);
             box.appendChild(block);
         });
         renderSpotGrid();
         renderSpotlight();
+    }
+
+    // Zyklus: Staende in eigener Reihenfolge (oben der erste), Name und Datum je Stand optional.
+    // mode 'upload': mit Datum und "Entfernen"; 'convert': ohne Datum, "Stand" / "B-Roll" umschalten
+    function renderCycleList(list, stages, onChange, mode) {
+        list.innerHTML = '';
+        list.classList.add('cycle-list');
+        let n = 0;
+        stages.forEach((v, i) => {
+            const on = mode !== 'convert' || v.on;
+            const li = document.createElement('li');
+            li.classList.toggle('is-off', !on);
+            const num = document.createElement('span');
+            num.className = 'cycle-num';
+            num.textContent = on ? String(++n) : '–';
+            const fields = document.createElement('div');
+            fields.className = 'cycle-fields';
+            const name = document.createElement('input');
+            name.type = 'text';
+            name.maxLength = 40;
+            name.value = v.label || '';
+            name.placeholder = 'Name (optional), z.B. Skizze';
+            name.setAttribute('aria-label', 'Name dieses Stands');
+            name.addEventListener('input', () => { v.label = name.value; if (mode === 'works') onChange(stages, true); });
+            fields.appendChild(name);
+            if (mode !== 'convert') {
+                const date = document.createElement('input');
+                date.type = 'date';
+                date.value = v.date || '';
+                date.max = todayIso();
+                date.setAttribute('aria-label', 'Datum dieses Stands (optional)');
+                date.addEventListener('change', () => {
+                    v.date = /^\d{4}-\d{2}-\d{2}$/.test(date.value) ? date.value : '';
+                    if (mode === 'works') onChange(stages, true);
+                });
+                fields.appendChild(date);
+            }
+            const buttons = document.createElement('div');
+            buttons.className = 'row-buttons';
+            const up = document.createElement('button');
+            up.type = 'button';
+            up.className = 'quiet';
+            up.textContent = '↑';
+            up.setAttribute('aria-label', 'Nach oben');
+            up.hidden = i === 0;
+            up.addEventListener('click', () => {
+                const next = stages.slice();
+                [next[i - 1], next[i]] = [next[i], next[i - 1]];
+                onChange(next);
+            });
+            buttons.appendChild(up);
+            if (mode === 'convert') {
+                const tog = document.createElement('button');
+                tog.type = 'button';
+                tog.className = 'quiet';
+                tog.textContent = on ? 'Stand' : 'B-Roll';
+                tog.setAttribute('aria-pressed', String(on));
+                tog.addEventListener('click', () => { v.on = !v.on; onChange(stages); });
+                buttons.appendChild(tog);
+            } else {
+                const del = document.createElement('button');
+                del.type = 'button';
+                del.className = 'link';
+                del.textContent = 'Entfernen';
+                del.addEventListener('click', () => {
+                    if (v.item) URL.revokeObjectURL(v.item.url);
+                    onChange(stages.filter((x) => x !== v));
+                });
+                buttons.appendChild(del);
+            }
+            li.append(num, versionThumb(v), fields, buttons);
+            list.appendChild(li);
+        });
+    }
+
+    // Werk in Arbeit abschliessen: wird zum Zyklus (Datum im Zeitstrahl = neuester Stand)
+    async function finishWork(id) {
+        const w = profile && profile.works.find((x) => x.id === id);
+        if (!w || busy) return;
+        if (!window.confirm(`„${w.title || 'Ohne Titel'}“ abschliessen?\n\nEs wird zum Zyklus: alle Stände, Texte und B-Roll bleiben, nur „In Arbeit“ und der rote Punkt fallen weg.`)) return;
+        busy = true;
+        try {
+            const works = profile.works.map((x) => (x === w ? { ...x, cycle: true, date: x.versions[0].date } : x));
+            const payload = await worksPayload(works, document.createElement('div'));
+            lastEntry = await api('/api/upload-profile', { method: 'POST', body: JSON.stringify({ partial: true, works: payload }) });
+            profileLoadedFor = null;
+            showDone('profile', `Abgeschlossen: ${w.title || 'Ohne Titel'}`, 'Es steht jetzt als Zyklus im Zeitstrahl.');
+        } catch (e) {
+            if (e.status === 401 || e.code === 'agreement') { await refresh(); return; }
+            toast(e.message, 'bad');
+        } finally {
+            busy = false;
+        }
+    }
+
+    // ---------- Zeitstrahl-Eintrag -> Zyklus (im Seitenfenster) ----------
+    let cvJob = null;
+    function renderConvertList() {
+        renderCycleList($('cvList'), cvJob.stages, (stages) => { cvJob.stages = stages; renderConvertList(); }, 'convert');
+    }
+    async function openCycleConvert(t) {
+        if (!t) return;
+        const entry = t.el.dataset.entry;
+        if (pending.has(`entry:${entry}`)) {
+            toast('Bitte warten, bis die letzte Änderung online ist – danach lädt die Vorschau neu.', 'bad');
+            return;
+        }
+        if (t.el.dataset.artist !== session.artist) { toast('Nur eigene Einträge lassen sich in einen Zyklus umwandeln.', 'bad'); return; }
+        if (!/\.(jpe?g|png|webp)$/i.test(entry)) { toast('Dieser Eintrag lässt sich nicht umwandeln.', 'bad'); return; }
+        cvJob = { entry, stages: [] };
+        $('cvWhere').textContent = [t.el.dataset.title || '', t.el.dataset.date || ''].filter(Boolean).join(' · ');
+        $('cvList').innerHTML = '';
+        $('cvTransition').value = 'fade';
+        $('cvError').textContent = '';
+        $('cvProgress').textContent = 'Wird geladen …';
+        $('cvButton').disabled = true;
+        openSheet('cycleView');
+        try {
+            const r = await fetch(`/timeline/broll.json?v=${Date.now()}`, { cache: 'no-store' });
+            const map = r.ok ? await r.json() : {};
+            const files = Array.isArray(map[entry]) ? map[entry] : [];
+            if (!cvJob || cvJob.entry !== entry) return;
+            // Vorschlag: B-Roll in ihrer Reihenfolge, das Hauptbild als letzter Stand ("Bild 3" als Name weglassen)
+            cvJob.stages = files.map((rel) => {
+                const file = rel.split('/').pop();
+                const title = brollTitleOf(file);
+                return { key: file, src: `/timeline/${rel}`, label: /^bild\s*\d+$/i.test(title) ? '' : title, on: true };
+            }).concat([{ key: 'main', src: `/timeline/${entry}`, label: '', on: true }]);
+            $('cvProgress').textContent = '';
+            if (cvJob.stages.length < 2) {
+                $('cvError').textContent = 'Dieser Eintrag hat nur ein Bild. Für einen Zyklus braucht es mindestens zwei – lade zuerst unter „Texte & B-Roll“ weitere Bilder hoch.';
+                return;
+            }
+            renderConvertList();
+            $('cvButton').disabled = false;
+        } catch (e) {
+            $('cvError').textContent = 'Konnte den Eintrag nicht laden – bitte nochmal versuchen.';
+            $('cvProgress').textContent = '';
+        }
+    }
+    async function submitCycleConvert(ev) {
+        ev.preventDefault();
+        if (busy || !cvJob) return;
+        const on = cvJob.stages.filter((s) => s.on);
+        if (on.length < 2) { $('cvError').textContent = 'Bitte mindestens zwei Bilder als Stand wählen.'; return; }
+        busy = true;
+        $('cvButton').disabled = true;
+        $('cvError').textContent = '';
+        $('cvProgress').textContent = 'Wird umgewandelt …';
+        const entry = cvJob.entry;
+        try {
+            lastEntry = await api('/api/upload-profile', {
+                method: 'POST',
+                body: JSON.stringify({ partial: true, convert: {
+                    path: `timeline/${entry}`, stages: on.map((s) => s.key), labels: on.map((s) => (s.label || '').trim()),
+                    transition: $('cvTransition').value
+                } })
+            });
+            profileLoadedFor = null;
+            pending.add(`entry:${entry}`);
+            const title = $('cvWhere').textContent.split(' · ')[0];
+            cvJob = null;
+            showDone('profile', `Zyklus: ${title} · ${on.length} Stände`, 'Im Zeitstrahl steht der Eintrag danach als Zyklus.');
+        } catch (e) {
+            if (e.status === 401 || e.code === 'agreement') { await refresh(); return; }
+            $('cvError').textContent = e.message;
+        } finally {
+            busy = false;
+            $('cvButton').disabled = false;
+            $('cvProgress').textContent = '';
+        }
     }
 
     // mehrere Fotos vorbereiten (Fehler einzelner Bilder melden, die anderen behalten)
@@ -2243,15 +2510,21 @@
         const out = [];
         for (const w of works) {
             const versions = [];
+            const named = (v) => ((v.label || '').trim() ? { label: v.label.trim() } : {});
             for (const v of w.versions) {
-                if (!v.item) { versions.push({ src: '/' + v.src.replace(/^\/+/, ''), date: v.date }); continue; }
+                if (!v.item) { versions.push({ src: '/' + v.src.replace(/^\/+/, ''), date: v.date || '', ...named(v) }); continue; }
                 n += 1;
                 const label = fresh.length > 1 ? `Stand ${n} von ${fresh.length} wird hochgeladen` : 'Stand wird hochgeladen';
                 progressEl.textContent = label + ' …';
                 const r = await sendImage(v.item, progressFor(progressEl, label, v.item));
-                versions.push({ sha: r.sha, receipt: r.receipt, date: v.date });
+                versions.push({ sha: r.sha, receipt: r.receipt, date: v.date || '', ...named(v) });
             }
-            if (versions.length) out.push({ id: w.id, title: (w.title || '').trim(), text: (w.text || '').trim(), collection: w.collection || '', versions });
+            if (!versions.length) continue;
+            // Zyklus (Reihenfolge, Datum im Zeitstrahl) und Uebergang fuer Play muessen mit, sonst gehen sie beim Speichern verloren
+            const one = { id: w.id, title: (w.title || '').trim(), text: (w.text || '').trim(), collection: w.collection || '', versions };
+            if (w.cycle) Object.assign(one, { cycle: true, date: w.date || '' });
+            if (w.transition === 'morph') one.transition = 'morph';
+            out.push(one);
         }
         return out;
     }
@@ -2451,9 +2724,11 @@
                 collections: data.collections || [],
                 works: (Array.isArray(p.works) ? p.works : []).map((w) => ({
                     id: w.id, title: w.title || '', text: w.text || '', collection: w.collection || '',
-                    versions: (w.versions || []).map((v) => ({ src: v.src.replace(/^\/+/, ''), date: v.date })),
+                    versions: (w.versions || []).map((v) => ({ src: v.src.replace(/^\/+/, ''), date: v.date || '', label: v.label || '' })),
                     broll: (w.broll || []).map((b) => ({ src: b.src.replace(/^\/+/, ''), title: b.title || '' })),
-                    brollTitle: w.brollTitle || '', brollText: w.brollText || ''
+                    brollTitle: w.brollTitle || '', brollText: w.brollText || '',
+                    // Zyklus und Uebergang: muessen beim Speichern wieder mit (sonst wird ein Zyklus zum Werk in Arbeit)
+                    cycle: w.cycle === true, date: w.date || '', transition: w.transition === 'morph' ? 'morph' : 'fade'
                 })),
                 images: data.images || [],
                 worksChanged: false,
@@ -2586,17 +2861,26 @@
     // Profil und Spotlight stehen separat in den Profil-Einstellungen.
     let menuStack = [];
     function uploadMenu() {
-        const works = profile && profile.works ? profile.works.filter((w) => w.versions.length) : [];
+        const works = profile && profile.works ? profile.works.filter((w) => w.versions.length && !w.cycle) : [];
         const wipItems = [{ label: 'Neues Werk starten', hint: 'Ein oder mehrere Stände, jeder mit Datum', go: () => openWipForm('new') }];
         works.forEach((w) => wipItems.push({
             label: `Neuer Stand: ${w.title || 'Ohne Titel'}`,
             hint: `bisher ${w.versions.length} ${w.versions.length === 1 ? 'Stand' : 'Stände'}, zuletzt ${fmtIsoShort(w.versions[0].date)}`,
             go: () => openWipForm('version', w.id)
         }));
+        // fertig: wird zum Zyklus (alles bleibt, nur "In Arbeit" faellt weg)
+        works.forEach((w) => wipItems.push({
+            label: `Abschliessen: ${w.title || 'Ohne Titel'}`,
+            hint: 'Wird zum Zyklus – Stände, Texte und B-Roll bleiben, „In Arbeit“ fällt weg',
+            go: () => finishWork(w.id)
+        }));
         return {
             title: 'Was möchtest du hochladen?',
             items: [
-                { label: 'Zeitstrahl', hint: 'Ein Bild mit Datum, B-Roll optional', go: openTimelineForm },
+                { label: 'Zeitstrahl', hint: 'Einzelbild oder Zyklus', needsProfile: true, items: [
+                    { label: 'Einzelbild', hint: 'Ein Bild mit Datum, B-Roll optional', go: openTimelineForm },
+                    { label: 'Zyklus', hint: 'Mehrere Stände oder Studien – mit Strahl und Play', go: () => openWipForm('cycle') }
+                ] },
                 { label: 'Galerie', hint: 'Mehrere Bilder als Kollektion', items: [
                     { label: 'Neue Kollektion', hint: 'Bis 31 Bilder – neue oder schon hochgeladene', go: openGalleryForm }
                 ] },
@@ -2674,7 +2958,12 @@
     let wipWorkId = null;
     let wipFormVersions = []; // [{ item, date }]
     function renderWipFormList() {
-        renderVersionList($('wipFormList'), wipFormVersions, (versions) => { wipFormVersions = versions; renderWipFormList(); });
+        if (wipMode === 'cycle') {
+            renderCycleList($('wipFormList'), wipFormVersions, (stages) => { wipFormVersions = stages; renderWipFormList(); }, 'upload');
+        } else {
+            $('wipFormList').classList.remove('cycle-list');
+            renderVersionList($('wipFormList'), wipFormVersions, (versions) => { wipFormVersions = versions; renderWipFormList(); });
+        }
         $('wipFormPick').hidden = wipFormVersions.length > 0;
         $('wipFormMore').hidden = wipFormVersions.length === 0;
     }
@@ -2683,7 +2972,9 @@
         $('wipFormFile').value = '';
         $('wipFormMoreFile').value = '';
         if (!items.length) return;
-        wipFormVersions = newestFirst(items.map((item) => ({ item, date: photoDay(item) })).concat(wipFormVersions)).slice(0, 30);
+        wipFormVersions = wipMode === 'cycle'
+            ? wipFormVersions.concat(items.map((item) => ({ item, date: '', label: '' }))).slice(0, 30) // Zyklus: hinten anhaengen
+            : newestFirst(items.map((item) => ({ item, date: photoDay(item) })).concat(wipFormVersions)).slice(0, 30);
         renderWipFormList();
     }
     function resetWipForm() {
@@ -2691,6 +2982,8 @@
         wipFormVersions = [];
         $('wipFormName').value = '';
         $('wipFormText').value = '';
+        $('wipFormDate').value = '';
+        $('wipFormTransition').value = 'fade';
         $('wipFormError').textContent = '';
         resetSpotChoice($('wipForm'));
         wipBroll.reset();
@@ -2699,12 +2992,25 @@
     }
     function openWipForm(mode, workId) {
         const w = mode === 'version' && profile ? profile.works.find((x) => x.id === workId) : null;
-        wipMode = w ? 'version' : 'new';
+        const next = w ? 'version' : (mode === 'cycle' ? 'cycle' : 'new');
+        // Zyklus und Werk in Arbeit ordnen die Staende verschieden: beim Wechsel frisch anfangen
+        if ((next === 'cycle') !== (wipMode === 'cycle') && wipFormVersions.length) resetWipForm();
+        wipMode = next;
         wipWorkId = w ? w.id : null;
-        $('wipFormHeading').textContent = w ? `Neuer Stand: ${w.title || 'Ohne Titel'}` : 'Neues Werk starten';
+        const cycle = wipMode === 'cycle';
+        $('wipFormHeading').textContent = w ? `Neuer Stand: ${w.title || 'Ohne Titel'}` : (cycle ? 'Neuer Zyklus' : 'Neues Werk starten');
         $('wipFormWhere').textContent = w
             ? `Bisher ${w.versions.length} ${w.versions.length === 1 ? 'Stand' : 'Stände'}. Neue Stände kommen dazu; der neueste steht vorne und rückt das Werk im Zeitstrahl nach oben.`
-            : 'Ein Bild, an dem du arbeitest – gleich mit allen bisherigen Ständen. Es erscheint im Zeitstrahl wie ein Eintrag und öffnet alle Stände zum Durchblättern.';
+            : (cycle
+                ? 'Mehrere Stände eines Bildes oder Studien eines Motivs – abgeschlossen. Im Zeitstrahl steht „Zyklus“; man blättert mit dem Strahl oder Play durch alle Stände.'
+                : 'Ein Bild, an dem du arbeitest – gleich mit allen bisherigen Ständen. Es erscheint im Zeitstrahl wie ein Eintrag und öffnet alle Stände zum Durchblättern.');
+        $('wipFormListHint').textContent = cycle
+            ? 'Mit ↑ ordnen: oben der erste Stand, unten der letzte. Name und Datum je Stand sind optional (sonst eine Nummer).'
+            : 'Jeder Stand bekommt sein eigenes Datum (aus dem Foto, sonst heute) – die neueste steht vorne.';
+        $('wipFormCycle').hidden = !cycle;
+        $('wipFormDate').max = todayIso();
+        if (!$('wipFormDate').value) $('wipFormDate').value = todayIso();
+        $('wipFormButton').textContent = cycle ? 'Zyklus hochladen' : 'Hochladen';
         $('wipFormNew').hidden = Boolean(w);
         $('wipFormReplace').textContent = '';
         if (profile) fillCollectionSelect($('wipFormCollection'), '');
@@ -2725,9 +3031,11 @@
         if (busy) return;
         const err = $('wipFormError');
         err.textContent = '';
-        const isNew = wipMode === 'new';
+        const isNew = wipMode !== 'version';
+        const isCycle = wipMode === 'cycle';
         const target = isNew ? null : profile.works.find((x) => x.id === wipWorkId);
         if (!wipFormVersions.length) { err.textContent = 'Bitte mindestens ein Foto auswählen.'; return; }
+        if (isCycle && wipFormVersions.length < 2) { err.textContent = 'Ein Zyklus braucht mindestens zwei Stände.'; return; }
         if (isNew && !$('wipFormName').value.trim()) { err.textContent = 'Bitte einen Titel eingeben.'; return; }
         if (!isNew && !target) { err.textContent = 'Dieses Werk gibt es nicht mehr.'; return; }
         const brollProblem = wipBroll.problem();
@@ -2742,8 +3050,11 @@
                 ? { ...w, versions: newestFirst(wipFormVersions.concat(w.versions)) }
                 : w));
             if (isNew) {
-                works.push({ id, title: $('wipFormName').value.trim(), text: $('wipFormText').value.trim(),
-                    collection: $('wipFormCollection').value, versions: wipFormVersions.slice() });
+                const work = { id, title: $('wipFormName').value.trim(), text: $('wipFormText').value.trim(),
+                    collection: $('wipFormCollection').value, transition: $('wipFormTransition').value,
+                    versions: isCycle ? wipFormVersions.slice().reverse() : wipFormVersions.slice() }; // gespeichert: letzter Stand zuerst
+                if (isCycle) Object.assign(work, { cycle: true, date: $('wipFormDate').value || todayIso() });
+                works.push(work);
             }
             const payload = await worksPayload(works, $('wipFormProgress'));
             // B-Roll des Werks: die bisherige bleibt, neue Bilder kommen hinten dazu
@@ -2760,7 +3071,8 @@
             profileLoadedFor = null;
             const n = wipFormVersions.length;
             const nb = wipBroll.items.length;
-            const title = (isNew ? `Werk gestartet: ${$('wipFormName').value.trim()}` : `${n === 1 ? 'Neuer Stand' : `${n} neue Stände`}: ${target.title || 'Ohne Titel'}`)
+            const title = (isCycle ? `Zyklus: ${$('wipFormName').value.trim()} · ${n} Stände`
+                : isNew ? `Werk gestartet: ${$('wipFormName').value.trim()}` : `${n === 1 ? 'Neuer Stand' : `${n} neue Stände`}: ${target.title || 'Ohne Titel'}`)
                 + (nb ? ` · ${nb} B-Roll` : '');
             resetWipForm();
             showDone('profile', title, days ? `Oben auf deinem Profil angepinnt (${days} Tage).` : 'Es steht jetzt im Zeitstrahl.');
@@ -2836,8 +3148,8 @@
             profile: async () => {
                 const want = entry.profile;
                 const got = await json(`/profiles/${encodeURIComponent(session.artist)}.json`);
-                return Boolean(want && got) && JSON.stringify([got.text, got.picture, got.order, got.spotlight || null, got.wip || null])
-                    === JSON.stringify([want.text, want.picture, want.order, want.spotlight || null, want.wip || null]);
+                return Boolean(want && got) && JSON.stringify([got.text, got.picture, got.order, got.spotlight || null, got.wip || null, got.works || null])
+                    === JSON.stringify([want.text, want.picture, want.order, want.spotlight || null, want.wip || null, want.works || null]);
             }
         };
         const started = Date.now();
@@ -3161,6 +3473,7 @@
         if (t.kind === 'timeline') {
             setActions(replace,
                 editButton('Texte & B-Roll', 'quiet', () => { const j = editJob; closeEdit(); openTimelineEditor(j); }),
+                editButton('In Zyklus umwandeln', 'quiet', () => { const j = editJob; closeEdit(); openCycleConvert(j); }),
                 editButton('Eintrag löschen', '', () => confirmStep('timeline')),
                 cancel);
         } else {
@@ -4006,6 +4319,8 @@
     $('textForm').addEventListener('submit', submitTexts);
     $('txtFiles').addEventListener('change', (e) => { const files = Array.from(e.target.files || []); e.target.value = ''; addTextImages(files); });
     $('tlForm').addEventListener('submit', submitTimelineText);
+    $('cvForm').addEventListener('submit', submitCycleConvert);
+    $('cvCancel').addEventListener('click', () => { cvJob = null; closeSheet(); });
     $('tlCancel').addEventListener('click', () => { tlJob = null; closeSheet(); });
     $('txtCancel').addEventListener('click', () => { textJob = null; closeSheet(); });
     $('replaceFile').addEventListener('change', (e) => pickReplacement(e.target.files[0]));
