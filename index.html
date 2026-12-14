@@ -1441,6 +1441,44 @@
         }
     }
 
+    /* Schliessen: der rote Punkt (gleiche Stelle wie der Menue-Punkt) morpht beim Oeffnen zu einem Kreuz.
+       Zwei Balken, anfangs so breit wie der Kreis (= voller Kreis), werden schmal. Der Kreis schneidet ihre Enden ab:
+       das Kreuz ist genau so gross wie der Punkt, und die Enden haben genau seine Rundung. */
+    .overlay-close-btn .red-dot-btn,
+    .event-close-btn .red-dot-btn,
+    .mobile-menu-close-btn .red-dot-btn {
+        --cross-w: 4px;
+        position: relative;
+        background-color: transparent !important;
+        border-radius: 50%;
+        overflow: hidden;
+        clip-path: circle(50% at 50% 50%);
+    }
+    .overlay-close-btn .red-dot-btn::before, .overlay-close-btn .red-dot-btn::after,
+    .event-close-btn .red-dot-btn::before, .event-close-btn .red-dot-btn::after,
+    .mobile-menu-close-btn .red-dot-btn::before, .mobile-menu-close-btn .red-dot-btn::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 160%; /* laenger als der Kreis - die Enden schneidet der Kreis */
+        height: var(--cross-w);
+        background: var(--accent-red);
+        transform: translate(-50%, -50%) rotate(45deg);
+    }
+    .overlay-close-btn .red-dot-btn::after,
+    .event-close-btn .red-dot-btn::after,
+    .mobile-menu-close-btn .red-dot-btn::after { transform: translate(-50%, -50%) rotate(-45deg); }
+    /* jedes Mal beim Oeffnen neu vom Kreis zum Kreuz (die Overlays sind sonst nur unsichtbar, nicht weg) */
+    .overlay-backdrop.active .overlay-close-btn .red-dot-btn::before, .overlay-backdrop.active .overlay-close-btn .red-dot-btn::after,
+    .event-overlay.active .event-close-btn .red-dot-btn::before, .event-overlay.active .event-close-btn .red-dot-btn::after,
+    .vflow.active .event-close-btn .red-dot-btn::before, .vflow.active .event-close-btn .red-dot-btn::after,
+    .nav-wrapper.mobile-menu-active .mobile-menu-close-btn .red-dot-btn::before,
+    .nav-wrapper.mobile-menu-active .mobile-menu-close-btn .red-dot-btn::after {
+        animation: dotToCross 0.45s cubic-bezier(0.65, 0, 0.35, 1) 0.08s both;
+    }
+    @keyframes dotToCross { from { height: 100%; } to { height: var(--cross-w); } }
+
     /* B-ROLL-SYMBOL: sitzt genau ueber der roten Linie, gleiche Breite */
     .broll-btn {
         position: fixed;
@@ -2647,23 +2685,33 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
             transition: height 0.25s ease, margin 0.25s ease;
         }
         .cover-stack span + span { margin: 0 28px; opacity: 0.5; }
+        /* Pfeil: gleiches SVG wie die anderen Pfeile der Seite, so breit wie der rote Punkt und genau darunter */
         .cover-stack .cover-arrow {
             display: block;
             position: absolute;
-            right: calc(var(--nav-dot-right) + 2px); /* buendig mit dem Namen darunter */
+            right: var(--nav-dot-right);
             top: 100%;
-            margin: 6px 0 0;
-            height: auto;
-            width: 12px;
-            aspect-ratio: 1;
+            margin: 8px 0 0;
+            width: var(--nav-dot);
+            height: var(--nav-dot) !important;
             border: 0;
-            border-right: 2px solid var(--accent-red);
-            border-bottom: 2px solid var(--accent-red);
+            border-radius: 0;
             background: none;
             opacity: 1;
-            transform: rotate(45deg);
-            transform-origin: center;
+            transform: none;
             animation: coverNudge 2.4s ease-in-out infinite;
+        }
+        .cover-stack .cover-arrow svg {
+            display: block;
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+            fill: none;
+            stroke: var(--accent-red);
+            stroke-width: 3;
+            stroke-linecap: butt;
+            stroke-linejoin: miter;
+            stroke-miterlimit: 10;
         }
         @keyframes coverNudge { 0%, 70%, 100% { translate: 0 0; } 82% { translate: 0 4px; } }
         }
@@ -6715,7 +6763,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         const edges = document.createElement('div');
         edges.className = 'cover-stack';
         edges.setAttribute('aria-hidden', 'true');
-        edges.innerHTML = '<span></span><span></span><span class="cover-arrow"></span>';
+        edges.innerHTML = '<span></span><span></span><span class="cover-arrow" aria-hidden="true"><svg viewBox="0 0 18 18"><polyline points="1.5,5.8 9,12.2 16.5,5.8"></polyline></svg></span>';
         if (coverWrapper) heroStack.appendChild(edges);
         hero.appendChild(heroStack);
 
