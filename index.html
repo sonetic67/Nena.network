@@ -7105,6 +7105,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   function titlePieces(text) {
     const out = [];
     text.split(/\s+/).filter(Boolean).forEach((word) => {
+      // einzelnes Zeichen wie "/" oder "&" nie an den Anfang einer Zeile: bleibt am Wort davor
+      if (/^[\/\-–—&+|·]+$/.test(word) && out.length) { out[out.length - 1].t += ` ${word}`; return; }
       const parts = word.split(/(?<=[\/\-–—])(?=.)/);
       parts.forEach((t, i) => out.push({ t, sp: i === parts.length - 1 }));
     });
