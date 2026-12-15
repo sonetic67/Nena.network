@@ -3593,17 +3593,25 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     }
     /* Kollektionstitel am Desktop (Galerie + geoeffnete Kollektion): umgekehrt - leuchten rot auf und werden
        Buchstabe fuer Buchstabe zur Schriftfarbe (hell: schwarz, dunkel: weiss) */
+    /* Desktop: wie die uebrige Schrift beim ersten Besuch - sofort rot (kein weisses Aufblitzen), rot halten, dann
+       Buchstabe fuer Buchstabe von rechts zurueck zur Schriftfarbe, gleicher Takt (--name-step): alle starten
+       zusammen, der laengste Titel braucht am laengsten. Der Schieber einer Line wechselt mit ihrem letzten Buchstaben */
     @media (min-width: 901px) {
         .intro-play .coll-desc-title.ct-host .ct-l,
         .intro-play .coll-line-title.ct-host .ct-l,
         .event-head.intro-play .event-big-title.event-stretched .ct-l {
-            animation: titleLetterRed 0.45s ease-out forwards, titleLetterBack 1ms linear forwards;
-            animation-delay: calc(0s - var(--el, 0s)), calc(0.45s + var(--i) * var(--name-step) - var(--el, 0s));
+            animation: titleLetterBack 1ms linear both;
+            animation-delay: calc(var(--name-phase) + var(--name-red) + var(--r, 0) * var(--name-step) - var(--el, 0s));
+        }
+        .coll-line-thumb { background: var(--text-color); opacity: 0.7; }
+        .coll-line.intro-play .coll-line-thumb {
+            animation: thumbBack 1ms linear both;
+            animation-delay: calc(var(--name-phase) + var(--name-red) + (var(--n, 1) - 1) * var(--name-step));
         }
     }
-    @keyframes titleLetterRed {
-        from { color: var(--text-color); }
-        to   { color: var(--accent-red); }
+    @keyframes thumbBack {
+        from { background: var(--accent-red); opacity: 1; }
+        to   { background: var(--text-color); opacity: 0.7; }
     }
     @keyframes titleLetterBack {
         from { color: var(--accent-red); }
@@ -4231,6 +4239,8 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         #eventWrapper .event-big-title.event-stretched,
         .coll-desc-title,
         .coll-line-title { color: var(--text-color); opacity: 0.7; }
+        #eventWrapper .event-big-title.event-stretched,
+        .coll-desc-title { opacity: 0.85; } /* Haupttitel etwas kraeftiger als die Lines */
     }
 
     .event-artist {
@@ -7687,6 +7697,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   function buildCollectionLine(line, onChange) {
     const block = document.createElement('section');
     block.className = 'coll-line';
+    block.style.setProperty('--n', String(Math.max(1, String(line.subtitle || '').replace(/\s+/g, '').length)));
     const title = document.createElement('h3');
     title.className = 'coll-line-title';
     title.textContent = line.subtitle || '';
@@ -7847,6 +7858,16 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   function layoutGrid(grid) {
     layoutGridInner(grid);
     revealLoadedImages(grid); // Bilder, die vor dem Einsortieren schon fertig waren
+    resumeIntros(grid);
+  }
+  // Neu einsortierte Kacheln (aus dem DOM genommen und wieder eingefuegt) starten ihre Animation von vorn:
+  // dort weitermachen, wo sie war, damit alles im selben Takt bleibt
+  function resumeIntros(root) {
+    root.querySelectorAll('.intro-play').forEach((host) => {
+      if (!host._introStart) return;
+      const el = `${((performance.now() - host._introStart) / 1000).toFixed(3)}s`;
+      host.querySelectorAll('.ct-host').forEach((t) => t.style.setProperty('--el', el));
+    });
   }
 
   function layoutGridInner(grid) {
@@ -8176,6 +8197,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     // laeuft das Aufleuchten gerade (neu eingepasst, z.B. weil ein Bild fertig geladen hat): an derselben Stelle weiter
     const host = el.closest('.intro-play');
     el.style.setProperty('--el', host && host._introStart ? `${((performance.now() - host._introStart) / 1000).toFixed(3)}s` : '0s');
+    const all = [];
     el.querySelectorAll('.cover-title-line').forEach((line) => {
       const text = line.textContent;
       line.textContent = '';
@@ -8186,8 +8208,10 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         sp.textContent = ch;
         sp.style.setProperty('--i', String(i++));
         line.appendChild(sp);
+        all.push(sp);
       });
     });
+    all.forEach((sp, k) => sp.style.setProperty('--r', String(all.length - 1 - k))); // von rechts (Desktop)
   }
 
   // Aufleuchten der gestreckten Titel (und am Handy des Kuenstlernamens): sie leuchten auf und werden Buchstabe fuer
@@ -8203,6 +8227,10 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     w.querySelectorAll('.ct-host').forEach((t) => t.style.setProperty('--el', '0s'));
     void w.offsetWidth;
     w.classList.add('intro-play');
+    // Desktop, geoeffnete Kollektion: die Lines starten im selben Moment wie der Titel (nicht erst beim Hinscrollen)
+    if (w.classList.contains('event-head') && desktopGridQuery.matches) {
+      document.querySelectorAll('#eventWrapper .coll-line').forEach((b) => { if (!b._introPlayed) playIntro(b); });
+    }
   }
   // Hauptseite: das Titelbild, das nach dem Einsortieren und Laden als erstes zu sehen ist (sonst keins mehr)
   function tryGalleryIntro() {
@@ -8228,6 +8256,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         if (w.classList.contains('cover-mode')) tryGalleryIntro();
         return;
       }
+      if (w.classList.contains('coll-line') && desktopGridQuery.matches) return; // Desktop: startet mit dem Titel
       playIntro(w);
     });
   }, { threshold: [0.5] }) : null;
