@@ -3694,7 +3694,7 @@
             const file = String(im.src || '').split('/').pop() || '';
             const key = /^main\./i.test(file) ? 'main' : String(parseInt(file, 10));
             const cap = (info.captions || {})[key];
-            return { kind: 'img', key, src: im.src, caption: cap ? (cap.raw || '') : '' };
+            return { kind: 'img', key, src: im.src, caption: cap ? (cap.raw || '') : '', wide: !!(cap && cap.wide) };
         }).filter((im) => im.key === 'main' || /^\d+$/.test(im.key));
         // Lines aus der Vorschau: Bilder einer Line kommen in ihren Block (dort, wo ihr erstes Bild stand)
         const lineOf = info.lineOf || {};
@@ -3864,8 +3864,10 @@
             renderTextImages();
             ln.sub.focus({ preventScroll: true });
         });
-        buttons.append(top, up, down, out, mkLine, repl, del, file);
-        Object.assign(im, { input, li, meta, up, down, top, out, mkLine, replBtn: repl, del });
+        // Vollbild: am Desktop ueber beide Spalten ("dc" in info.txt)
+        const wideBtn = smallButton('Volle Breite', 'Am Desktop über beide Spalten', () => { im.wide = !im.wide; renderTextImages(); });
+        buttons.append(top, up, down, out, mkLine, wideBtn, repl, del, file);
+        Object.assign(im, { input, li, meta, up, down, top, out, mkLine, wideBtn, replBtn: repl, del });
         mid.append(meta, input);
         li.append(img, mid, buttons);
     }
@@ -4127,6 +4129,7 @@
             if (isMain) tags.push('Hauptbild');
             if (im.item) tags.push('neu');
             if (im.own) tags.push('aus deinen Bildern');
+            if (im.wide && !isMain && !line) tags.push('volle Breite (Desktop)');
             if (im.repl) tags.push('wird ersetzt');
             if (im.removed) tags.push('wird gelöscht');
             im.meta.textContent = tags.join(' · ');
@@ -4141,6 +4144,9 @@
             im.down.hidden = !!im.removed || i >= sib.length - 1 || (isMain && (!sib[i + 1] || sib[i + 1].kind !== 'img'));
             im.out.hidden = !line || !!im.removed;
             im.mkLine.hidden = !!line || isMain || !!im.removed;
+            im.wideBtn.hidden = !!line || isMain || !!im.removed;
+            im.wideBtn.setAttribute('aria-pressed', String(!!im.wide));
+            im.wideBtn.textContent = im.wide ? 'Normale Breite' : 'Volle Breite';
             im.replBtn.hidden = isNewImg(im) || !!im.removed;
             im.replBtn.textContent = im.repl ? 'Original' : 'Ersetzen'; // gewaehlten Ersatz wieder verwerfen
             im.del.textContent = isNewImg(im) ? '×' : (im.removed ? 'Behalten' : 'Löschen');
@@ -4234,7 +4240,9 @@
                     removed: allImages(j).filter((im) => im.removed && !isNewImg(im)).map((im) => im.key),
                     replaced,
                     lines: lines.map((ln) => ({ subtitle: ln.sub.value, text: ln.textEl.value, items: ln.items.filter((im) => !im.removed).map(keyOf) })),
-                    textAfter, textWidth: j.textWidth
+                    textAfter, textWidth: j.textWidth,
+                    // volle Breite am Desktop: nur Bilder in der Spalte (nicht das Hauptbild, nicht in Lines)
+                    wide: j.entries.filter((e) => e.kind === 'img' && e.wide && !e.removed).map(keyOf).filter((k) => k !== order[0])
                 })
             });
             closeSheet();

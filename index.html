@@ -4115,6 +4115,12 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         height: 100%;
         object-fit: cover;
     }
+    /* volle Breite ("dc"): ganze Reihe, ganzes Bild (nicht beschnitten) */
+    @media (min-width: 901px) {
+        .event-grid > .gallery-item.wide-span { grid-column: 1 / -1; }
+        .event-grid > .gallery-item.wide-span .image-wrapper { aspect-ratio: auto; }
+        .event-grid > .gallery-item.wide-span .image-wrapper img { height: auto; }
+    }
 
     /* Beschreibung: nur Text, ohne Rahmen, ueber beide Spalten (vor den Bildern) */
     .event-desc-block {
@@ -7766,7 +7772,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       bar.addEventListener('pointercancel', up, { once: true });
     });
 
-    // Titel: gestreckt ueber 80 % der Breite (gleich hoch wie vorher, Buchstaben schmaler), flacher als der Kollektionstitel
+    // Titel: Hoehe wie bei 80 % der Breite, aber ueber die ganze Breite gestreckt; flacher als der Kollektionstitel
     let titleWidth = 0;
     const fitTitle = (force) => {
       if (!line.subtitle || !block.clientWidth) return;
@@ -7774,6 +7780,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       if (w === titleWidth && force !== true) return; // nur bei anderer Breite neu (nicht bei jedem geladenen Bild)
       titleWidth = w;
       fitStretchedTitle(title, Math.round(w * 0.8), 0, Math.max(20, w * (desktopGridQuery.matches ? 0.04 : 0.06)));
+      const h = parseFloat(title.style.fontSize) || 0; // diese Hoehe bleibt
+      if (h > 0) fitStretchedTitle(title, w, 0, h, title.querySelectorAll('.cover-title-line').length <= 1);
     };
     // Bilder fuellen immer die ganze Breite: passen alle hinein, werden sie gemeinsam hoeher (bis 1.8-fach),
     // bis die Reihe genau so breit ist wie die Spalte; sonst wie gehabt zum Schieben
@@ -10321,7 +10329,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       frame.addEventListener('click', () => openLightbox(imgData.src, imgData.title, imgData.description, columnList, columnList.indexOf(imgData)));
       card.appendChild(frame);
       grid.appendChild(card);
-      half = !half;
+      // "dc" in info.txt: am Desktop ueber beide Spalten (ganze Reihe)
+      if (imgData.wide && desktopGridQuery.matches) { card.classList.add('wide-span'); half = false; } else half = !half;
       placeDesc(imgData);
     });
     if (descBlock) grid.appendChild(descBlock); // weniger Bilder als gedacht: ans Ende

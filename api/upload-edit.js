@@ -22,6 +22,8 @@
 //           lines (optional) = Lines (horizontale Bildreihen): [{ subtitle, text, items: ["2", "new0", ...] }];
 //             die Bilder einer Line stehen in order direkt hintereinander, nie das Hauptbild. Mit lines wird der
 //             Bilder-Teil von info.txt neu geschrieben:  line: UNTERTITEL / line text: ... / 2: ... / 3: / line end
+//           wide (optional, mit lines) = Schluessel (wie in order) der Bilder, die am Desktop ueber beide Spalten gehen
+//             ("dc" vor dem Bildtext; nie das Hauptbild, nie in einer Line). Ohne wide bleibt es, wie es war.
 //           textAfter (optional, mit lines) = Bild (Schluessel wie in order), nach dem die Beschreibung steht -> "desc: 2"
 //             (in einer Line: nach deren Ende); textWidth 1 oder 2
 //   { action: "text", type: "timeline", entry, title, heading, description,
@@ -555,13 +557,14 @@ async function editCollectionText(body, artist, tree) {
       return line ? line.replace(/^[^:]*:\s*/, '').replace(/^dc(\s+|$)/i, '').trim() : '';
     };
     const wideOld = new Set(String(old).split('\n').map((l) => l.trim().match(/^(main|\d+)\s*:\s*dc(\s+|$)/i)).filter(Boolean).map((mm) => mm[1].toLowerCase()));
+    const wideWanted = Array.isArray(body.wide) ? new Set(body.wide.map((x) => String(x).toLowerCase())) : null;
     const rows = order.map((key, i) => {
       const finalKey = moved ? (i === 0 ? 'main' : String(i)) : key;
       const given = givenFor(key);
       return {
         key: finalKey,
         caption: given !== undefined ? captionText(given) : (isNew(key) ? '' : oldCaption(key)),
-        wide: !isNew(key) && wideOld.has(key)
+        wide: i > 0 && (wideWanted ? wideWanted.has(key) : !isNew(key) && wideOld.has(key))
       };
     });
     // Platz der Beschreibung: nach diesem Bild; steht es in einer Line, nach deren Ende
