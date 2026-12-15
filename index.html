@@ -517,14 +517,11 @@
     #dynamicGallery .collection-wrapper .gallery-desc-tile,
     #dynamicGallery .collection-wrapper .hero-artist-big {
         visibility: hidden;
-        opacity: 0;
-        transition: opacity 0.35s ease;
     }
     #dynamicGallery .collection-wrapper.hero-ready .single-line-label,
     #dynamicGallery .collection-wrapper.hero-ready .gallery-desc-tile,
     #dynamicGallery .collection-wrapper.hero-ready .hero-artist-big {
         visibility: visible;
-        opacity: 1;
     }
 
     .single-line-label {
@@ -5102,10 +5099,9 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         gap: 0.9rem;
         min-width: 0;
         padding-bottom: 0.4rem;
-        opacity: 0;
-        transition: opacity 0.45s ease;
+        visibility: hidden;
     }
-    .daily-pick.is-ready .daily-pick-info { opacity: 1; }
+    .daily-pick.is-ready .daily-pick-info { visibility: visible; }
     .daily-pick-info .pick-more { margin-top: 1.2rem; }
 
     @media (max-width: 900px) {
