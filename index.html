@@ -1863,27 +1863,28 @@
         transform: scaleY(1.2);
     }
 
-    /* Unified Expanding Title & Description Box */
+    /* Unified Expanding Title & Description Box: ruhig, ohne Rahmen; Titel umbricht (nichts wird abgeschnitten),
+       die Beschreibung faehrt weich darunter auf */
     .overlay-expandable-drawer {
         /* Out of the layout flow: the box no longer widens the hover area of the line */
         position: absolute;
-        right: calc(100% + 1rem);
-        bottom: 0;
-        background-color: rgba(15, 15, 15, 0.95);
-        border: 1px solid var(--accent-red);
-        padding: 0.6rem 1rem;
+        right: calc(100% + 1.1rem);
+        bottom: -2px;
+        width: max-content;
+        max-width: min(340px, calc(100vw - 7rem));
+        padding: 0.7rem 1.1rem 0.75rem;
+        background: rgba(14, 14, 14, 0.82);
+        -webkit-backdrop-filter: blur(8px);
+        backdrop-filter: blur(8px);
+        border: 0;
+        border-radius: 2px;
+        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
         color: #ddd;
         opacity: 0;
         visibility: hidden;
-        transform: translateX(15px);
-        transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s, max-height 0.4s ease;
+        transform: translateX(12px);
+        transition: opacity 0.3s ease, transform 0.35s cubic-bezier(.2,.8,.2,1), visibility 0.3s;
         z-index: 2004;
-        display: flex;
-        flex-direction: column;
-        gap: 0.3rem;
-        max-width: 320px;
-        max-height: 40px; /* Initially height fit for Title only */
-        overflow: hidden;
         cursor: pointer;
     }
 
@@ -1909,40 +1910,45 @@
     .lightbox-info-group.suppress-hover:hover .overlay-expandable-drawer:not(.expanded) {
         opacity: 0;
         visibility: hidden;
-        transform: translateX(15px);
-    }
-
-    /* Expand Description on Click */
-    .overlay-expandable-drawer.expanded {
-        max-height: 70vh; /* Expanded height to fit the full description */
-        overflow-y: auto;
-        padding: 0.8rem 1.2rem;
+        transform: translateX(12px);
     }
 
     .overlay-drawer-title {
         color: #fff;
-        font-size: 0.8rem;
+        font-size: 0.78rem;
         font-weight: 700;
-        letter-spacing: 0.1em;
+        letter-spacing: 0.12em;
+        line-height: 1.35;
         text-transform: uppercase;
-        white-space: nowrap;
+        overflow-wrap: anywhere;
     }
 
+    /* Beschreibung: weiches Aufklappen ueber die Zeilenhoehe */
+    .overlay-drawer-body {
+        display: grid;
+        grid-template-rows: 0fr;
+        transition: grid-template-rows 0.4s cubic-bezier(.2,.8,.2,1);
+    }
+    .overlay-expandable-drawer.expanded .overlay-drawer-body { grid-template-rows: 1fr; }
     .overlay-drawer-desc {
+        min-height: 0;
+        overflow: hidden;
+        max-height: 60vh;
         font-size: 0.75rem;
-        color: #aaa;
-        line-height: 1.4;
+        color: #b5b5b5;
+        line-height: 1.5;
         opacity: 0;
-        max-height: 0;
-        transition: opacity 0.3s ease 0.1s, max-height 0.3s ease;
         white-space: pre-line;
+        transition: opacity 0.3s ease 0.08s;
     }
-
     .overlay-expandable-drawer.expanded .overlay-drawer-desc {
         opacity: 1;
-        max-height: none;
-        margin-top: 4px;
+        overflow-y: auto;
+        padding-top: 0.55rem;
+        margin-top: 0.55rem;
+        border-top: 1px solid rgba(153, 15, 2, 0.7);
     }
+    .overlay-drawer-desc:empty { display: none; }
 
     /* Neu laden durch Ziehen (geoeffnete Kollektion, Staende-Ansicht): roter Ring oben in der Mitte */
     .ptr-ring {
@@ -5520,7 +5526,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         <div class="lightbox-info-group">
             <div class="overlay-expandable-drawer" id="overlayDrawer" lang="de" onclick="toggleOverlayExpansion(event)">
                 <div class="overlay-drawer-title" id="drawerTitle"></div>
-                <div class="overlay-drawer-desc" id="drawerDesc"></div>
+                <div class="overlay-drawer-body"><div class="overlay-drawer-desc" id="drawerDesc"></div></div>
             </div>
             <div class="lightbox-red-line-trigger" onclick="toggleOverlayExpansion(event)" title="Details anzeigen" data-i18n-title="details"></div>
         </div>
