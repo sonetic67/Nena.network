@@ -1561,6 +1561,12 @@
     .timeline-caption .broll-badge { align-self: center; margin-right: -0.5rem; }
     /* Kuenstler-Seite: unter dem Titel */
     .artist-tl-text .broll-badge { margin-left: 0; margin-top: 0.15rem; align-self: flex-start; }
+    /* "In Arbeit · 5" / "Zyklus · 4" gleich neben dem B-Roll-Symbol: in der Timeline rechts vor dem Kuenstler */
+    .timeline-caption > .timeline-work-tag { margin: 0 -0.5rem 0 auto; align-self: center; flex-shrink: 0; white-space: nowrap; }
+    .timeline-caption > .timeline-work-tag + .broll-badge { margin-left: 0; }
+    .artist-tl-marks { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.15rem; }
+    .artist-tl-marks .artist-tl-work { margin-top: 0; }
+    .artist-tl-text .artist-tl-marks .broll-badge { margin-top: 0; align-self: center; }
 
     /* ===== B-ROLL IN DER BILDANSICHT =====
        Hat ein Bild B-Roll, schaut die Liste immer schon halb durchsichtig am rechten Rand hervor
@@ -9535,16 +9541,24 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       title.className = 'artist-tl-title';
       title.textContent = it.title || it.location || '';
       text.append(date, title);
-      if (it.broll && it.broll.images && it.broll.images.length) {
-        text.appendChild(createBrollBadge(it.broll.images.length, () => openTimelineItemWithBroll(it, items)));
-      }
-      row.append(thumb, text);
+      // "In Arbeit · 5" und das B-Roll-Symbol nebeneinander in einer Zeile unter dem Titel
+      const marks = [];
       if (it.isWork) {
         const tag = document.createElement('span');
         tag.className = 'artist-tl-work';
         tag.textContent = workTag(it.work);
-        text.appendChild(tag);
+        marks.push(tag);
       }
+      if (it.broll && it.broll.images && it.broll.images.length) {
+        marks.push(createBrollBadge(it.broll.images.length, () => openTimelineItemWithBroll(it, items)));
+      }
+      if (marks.length) {
+        const markRow = document.createElement('span');
+        markRow.className = 'artist-tl-marks';
+        markRow.append(...marks);
+        text.appendChild(markRow);
+      }
+      row.append(thumb, text);
       row.addEventListener('click', (e) => {
         e.preventDefault();
         if (it.isCollection) { openEventOverlay(it); return; }
@@ -10549,12 +10563,12 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         };
         refreshTag();
         item.onImagesChanged = refreshTag;
-        // Werk in Arbeit: "In Arbeit · 5" statt B-Roll
+        // Werk in Arbeit / Zyklus: "In Arbeit · 5" rechts, dort wo das B-Roll-Symbol steht (gleich daneben)
         if (item.isWork) {
           const tag = document.createElement('span');
           tag.className = 'timeline-multi-tag timeline-work-tag';
           tag.textContent = workTag(item.work);
-          left.appendChild(tag);
+          caption.insertBefore(tag, artistEl);
         }
 
         // B-Roll-Symbol auch in der normalen Timeline-Ansicht (etwas blasser); Klick oeffnet Bild + B-Roll-Liste
