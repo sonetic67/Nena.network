@@ -132,6 +132,8 @@
     .chev { display: inline-block; width: 0.8em; height: 0.8em; vertical-align: -0.06em; }
     .chev svg { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.6px; stroke-linecap: butt; stroke-linejoin: miter; }
     .chev polyline { vector-effect: non-scaling-stroke; }
+    .chev svg { stroke: var(--red); } /* alle Pfeile im Editor rot */
+    .text-captions li.text-block > label:first-of-type { margin-top: 0.2rem; }
     button.link {
         background: none;
         border: none;
@@ -888,18 +890,28 @@
         <form id="textForm" novalidate>
             <h1>Kollektion bearbeiten</h1>
             <p class="hint" id="textWhere" style="margin-top:0"></p>
-            <label for="txtTitle">Titel</label>
-            <input type="text" id="txtTitle" maxlength="60" autocomplete="off">
-            <label for="txtSubtitle">Untertitel (optional)</label>
-            <input type="text" id="txtSubtitle" maxlength="40" autocomplete="off">
-            <p class="hint">Titel und Untertitel erscheinen in Grossbuchstaben, wie bei den anderen Kollektionen.</p>
-            <label for="txtDesc">Beschreibung (optional)</label>
-            <textarea id="txtDesc" maxlength="3000" style="min-height:9rem"></textarea>
-            <p class="hint">Leerzeile = neuer Absatz.</p>
-            <h2>Bilder und Bildtexte</h2>
-            <p class="hint" style="margin-top:0">„Hauptbild“ antippen oder mit ↑ nach oben schieben – das oberste ist das Hauptbild.
-                Neue Bilder kommen unten dazu. Löschen und Ersetzen passieren erst beim Speichern.</p>
-            <ul class="broll-list text-captions" id="txtCaptions"></ul>
+            <p class="hint">Alles in der Reihenfolge der Kollektion. Das oberste Bild ist das Hauptbild („Hauptbild“ antippen
+                oder mit ↑ nach oben schieben). Text und Lines verschiebst du mit ↑ und ↓. Neue Bilder kommen unten dazu;
+                Löschen und Ersetzen passieren erst beim Speichern.</p>
+            <ul class="broll-list text-captions" id="txtCaptions">
+                <li class="line-block text-block" id="txtTextBlock">
+                    <div class="line-head">
+                        <span class="line-label">Titel &amp; Text</span>
+                        <div class="row-buttons">
+                            <button type="button" class="quiet" id="txtBlockUp" aria-label="Text nach oben">↑</button>
+                            <button type="button" class="quiet" id="txtBlockDown" aria-label="Text nach unten">↓</button>
+                        </div>
+                    </div>
+                    <label for="txtTitle">Titel</label>
+                    <input type="text" id="txtTitle" maxlength="60" autocomplete="off">
+                    <label for="txtSubtitle">Untertitel (optional)</label>
+                    <input type="text" id="txtSubtitle" maxlength="40" autocomplete="off">
+                    <p class="hint">Titel und Untertitel erscheinen in Grossbuchstaben, wie bei den anderen Kollektionen.</p>
+                    <label for="txtDesc">Beschreibung (optional)</label>
+                    <textarea id="txtDesc" maxlength="3000" style="min-height:9rem"></textarea>
+                    <p class="hint">Leerzeile = neuer Absatz. Wo dieser Block steht, erscheint die Beschreibung in der Kollektion.</p>
+                </li>
+            </ul>
             <div class="actions" style="margin-top:0.8rem">
                 <label class="button quiet" style="margin:0;color:var(--text)">
                     Neue Bilder hinzufügen
@@ -3664,8 +3676,9 @@
     // Das oberste Bild ist das Hauptbild. Loeschen und Ersetzen werden erst beim Speichern ausgefuehrt.
     let textJob = null;
     const TXT_MAX = 31;
-    const imgCount = (j) => j.entries.reduce((n, e) => n + (e.kind === 'line' ? e.items.length : 1), 0);
-    const allImages = (j) => j.entries.flatMap((e) => (e.kind === 'line' ? e.items : [e]));
+    const imgCount = (j) => j.entries.reduce((n, e) => n + (e.kind === 'line' ? e.items.length : e.kind === 'img' ? 1 : 0), 0);
+    const allImages = (j) => j.entries.flatMap((e) => (e.kind === 'line' ? e.items : e.kind === 'img' ? [e] : []));
+    const blockEntry = { kind: 'text' }; // Titel, Untertitel, Beschreibung: ein Block in der Liste (Platz = Beschreibung)
     function openTextEditor(t) {
         if (!t) return;
         if (pending.has(`coll:${t.key}`) || pending.has(`artist:${t.el.dataset.artist}`)) {
@@ -3698,15 +3711,22 @@
             }
             ln.items.push(im);
         });
+        // Textblock: nach dem Bild aus "desc: 1/2" (bzw. nach dessen Line), sonst gleich nach dem Hauptbild
+        const placed = info.descriptionAfter !== undefined;
+        const afterKey = placed ? (info.descriptionAfter === 0 ? 'main' : String(info.descriptionAfter)) : 'main';
+        let at = entries.findIndex((e) => (e.kind === 'line' ? e.items.some((im) => im.key === afterKey) : e.key === afterKey));
+        entries.splice(at < 0 ? Math.min(1, entries.length) : at + 1, 0, blockEntry);
         const artist = t.el.dataset.artist;
         if (textJob) allImages(textJob).forEach((im) => { if (im.item) URL.revokeObjectURL(im.item.url); if (im.repl) URL.revokeObjectURL(im.repl.url); });
-        textJob = { key: t.key, artist, el: t.el, oldTitle: info.title || '', entries, original: {}, added: 0 };
+        textJob = { key: t.key, artist, el: t.el, oldTitle: info.title || '', entries, original: {}, added: 0,
+            textPlaced: placed, textWidth: info.descriptionWidth === 1 ? 1 : 2, textStart: entries.indexOf(blockEntry) };
         $('textWhere').textContent = `${info.title || t.key}${artist !== session.artist ? ` · ${nameOf(artist)}` : ''}`;
         $('txtTitle').value = info.title || '';
         $('txtSubtitle').value = info.subtitle || '';
         $('txtDesc').value = info.description || '';
-        $('txtCaptions').innerHTML = '';
-        entries.forEach((e) => { if (e.kind === 'line') { lineBlock(e); e.items.forEach(textRow); } else textRow(e); });
+        Array.from($('txtCaptions').children).forEach((li) => { if (li.id !== 'txtTextBlock') li.remove(); });
+        blockEntry.li = $('txtTextBlock');
+        entries.forEach((e) => { if (e.kind === 'line') { lineBlock(e); e.items.forEach(textRow); } else if (e.kind === 'img') textRow(e); });
         renderTextImages();
         ['txtTitle', 'txtSubtitle', 'txtDesc'].forEach((id) => { textJob.original[id] = $(id).value; });
         $('txtError').textContent = '';
@@ -3850,12 +3870,8 @@
         label.textContent = 'Line';
         const hb = document.createElement('div');
         hb.className = 'row-buttons';
-        const up = smallButton('↑', 'Line nach oben', () => {
-            const i = textJob.entries.indexOf(ln);
-            if (i < 2) return; // nie ueber das Hauptbild
-            [textJob.entries[i - 1], textJob.entries[i]] = [textJob.entries[i], textJob.entries[i - 1]];
-            renderTextImages();
-        });
+        const up = smallButton('↑', 'Line nach oben', () => moveEntry(ln, -1));
+        const down = smallButton('↓', 'Line nach unten', () => moveEntry(ln, 1));
         const dissolve = smallButton('Line auflösen', 'Line auflösen, Bilder bleiben', () => {
             const i = textJob.entries.indexOf(ln);
             if (i < 0) return;
@@ -3864,7 +3880,7 @@
             li.remove();
             renderTextImages();
         });
-        hb.append(up, dissolve);
+        hb.append(up, down, dissolve);
         head.append(label, hb);
         const sub = document.createElement('input');
         sub.type = 'text';
@@ -3902,7 +3918,20 @@
         picker.className = 'line-picker';
         picker.hidden = true;
         li.append(head, sub, text, ul, empty, add, picker);
-        Object.assign(ln, { li, ul, up, sub, textEl: text, empty, picker, pickBtn: pick, ownBtn: own });
+        Object.assign(ln, { li, ul, up, down, sub, textEl: text, empty, picker, pickBtn: pick, ownBtn: own });
+    }
+
+    // Line oder Textblock um einen Platz verschieben (nie vor das Hauptbild)
+    function moveEntry(e, d) {
+        const list = textJob.entries;
+        const i = list.indexOf(e);
+        const k = i + d;
+        if (i < 0 || k < 1 || k >= list.length) return;
+        [list[i], list[k]] = [list[k], list[i]];
+        renderTextImages();
+        const btn = d < 0 ? e.up : e.down;
+        if (btn && !btn.hidden) btn.focus({ preventScroll: true });
+        e.li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
 
     // vorhandene Bilder der Kollektion (Spalte, nicht das Hauptbild) in die Line holen
@@ -3912,8 +3941,8 @@
         if (!box.hidden && box.dataset.mode === 'coll') { box.hidden = true; return; }
         box.dataset.mode = 'coll';
         box.innerHTML = '';
-        const firstImg = j.entries.find((e) => e.kind !== 'line' && !e.removed);
-        const free = j.entries.filter((e) => e.kind !== 'line' && e !== firstImg && !e.removed);
+        const firstImg = j.entries.find((e) => e.kind === 'img' && !e.removed);
+        const free = j.entries.filter((e) => e.kind === 'img' && e !== firstImg && !e.removed);
         if (!free.length) {
             const p = document.createElement('p');
             p.className = 'hint';
@@ -4056,9 +4085,9 @@
     function renderTextImages() {
         const j = textJob;
         const list = $('txtCaptions');
-        const main = j.entries.find((e) => e.kind !== 'line' && !e.removed);
-        // eine Line ganz oben geht nicht (dort steht das Hauptbild): unter das erste Bild
-        if (j.entries[0] && j.entries[0].kind === 'line' && main) {
+        const main = j.entries.find((e) => e.kind === 'img' && !e.removed);
+        // eine Line oder der Text ganz oben geht nicht (dort steht das Hauptbild): unter das erste Bild
+        if (j.entries[0] && j.entries[0].kind !== 'img' && main) {
             j.entries.splice(j.entries.indexOf(main), 1);
             j.entries.unshift(main);
         }
@@ -4085,11 +4114,18 @@
             im.input.setAttribute('aria-label', isMain ? 'Bildtext Hauptbild' : 'Bildtext');
         };
         j.entries.forEach((e, i) => {
+            if (e.kind === 'text') {
+                e.up.hidden = i < 2;
+                e.down.hidden = i === j.entries.length - 1;
+                list.appendChild(e.li);
+                return;
+            }
             if (e.kind === 'line') {
                 e.up.hidden = i < 2;
+                e.down.hidden = i === j.entries.length - 1;
                 e.items.forEach((im, k) => { setImg(im, k, e); e.ul.appendChild(im.li); });
                 e.empty.hidden = e.items.length > 0;
-                e.pickBtn.disabled = !j.entries.some((x) => x.kind !== 'line' && x !== main && !x.removed);
+                e.pickBtn.disabled = !j.entries.some((x) => x.kind === 'img' && x !== main && !x.removed);
                 list.appendChild(e.li);
             } else {
                 setImg(e, i, null);
@@ -4106,7 +4142,7 @@
         if (!$('txtTitle').value.trim()) { $('txtError').textContent = 'Bitte einen Titel eingeben.'; return; }
         const kept = allImages(j).filter((im) => !im.removed);
         if (!kept.length) { $('txtError').textContent = 'Mindestens ein Bild muss bleiben – sonst lösche die ganze Kollektion.'; return; }
-        const firstTop = j.entries.find((e) => (e.kind === 'line' ? e.items.some((im) => !im.removed) : !e.removed));
+        const firstTop = j.entries.find((e) => e.kind !== 'text' && (e.kind === 'line' ? e.items.some((im) => !im.removed) : !e.removed));
         if (!firstTop || firstTop.kind === 'line') { $('txtError').textContent = 'Ganz oben muss ein Bild stehen (das Hauptbild), keine Line.'; return; }
         // nur geaenderte Texte pruefen (alte Texte bleiben, wie sie sind)
         const lines = j.entries.filter((e) => e.kind === 'line');
@@ -4144,7 +4180,13 @@
             if (total) $('txtProgress').textContent = 'Wird gespeichert …';
             const keyOf = (im) => sendKey.get(im) || im.key;
             const order = [];
-            j.entries.forEach((e) => (e.kind === 'line' ? e.items : [e]).forEach((im) => { if (!im.removed) order.push(keyOf(im)); }));
+            let textAfter = null;
+            j.entries.forEach((e) => {
+                if (e.kind === 'text') { textAfter = order.length ? order[order.length - 1] : null; return; }
+                (e.kind === 'line' ? e.items : [e]).forEach((im) => { if (!im.removed) order.push(keyOf(im)); });
+            });
+            // Platz der Beschreibung nur mitschicken, wenn er gesetzt war oder verschoben wurde
+            const textMoved = j.entries.indexOf(blockEntry) !== j.textStart;
             const result = await api('/api/upload-edit', {
                 method: 'POST',
                 body: JSON.stringify({
@@ -4160,7 +4202,8 @@
                     added,
                     removed: allImages(j).filter((im) => im.removed && !isNewImg(im)).map((im) => im.key),
                     replaced,
-                    lines: lines.map((ln) => ({ subtitle: ln.sub.value, text: ln.textEl.value, items: ln.items.filter((im) => !im.removed).map(keyOf) }))
+                    lines: lines.map((ln) => ({ subtitle: ln.sub.value, text: ln.textEl.value, items: ln.items.filter((im) => !im.removed).map(keyOf) })),
+                    ...(j.textPlaced || textMoved ? { textAfter, textWidth: j.textWidth } : {})
                 })
             });
             closeSheet();
@@ -4897,6 +4940,10 @@
     $('textForm').addEventListener('submit', submitTexts);
     $('txtFiles').addEventListener('change', (e) => { const files = Array.from(e.target.files || []); e.target.value = ''; addTextImages(files); });
     $('txtAddLine').addEventListener('click', addLine);
+    blockEntry.up = $('txtBlockUp');
+    blockEntry.down = $('txtBlockDown');
+    blockEntry.up.addEventListener('click', () => moveEntry(blockEntry, -1));
+    blockEntry.down.addEventListener('click', () => moveEntry(blockEntry, 1));
     $('workForm').addEventListener('submit', submitWork);
     $('workCancel').addEventListener('click', () => { endWorkEditor(true); closeSheet(); });
     $('tlForm').addEventListener('submit', submitTimelineText);

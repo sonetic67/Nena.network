@@ -7221,6 +7221,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
             return;
           }
           if (/^line\s*end\b/i.test(trimmed)) { curLine = null; return; }
+          // jede Bild-Zeile (auch ohne Bildtext): "desc: 1/2" danach steht nach diesem Bild
+          if ((lm = trimmed.match(/^(main|\d+)\s*:/i))) lastPictureKey = /^main$/i.test(lm[1]) ? 0 : parseInt(lm[1], 10);
           // Bild-Zeile in einem Line-Block (auch ohne Bildtext, z.B. "5:"): gehoert zu dieser Line
           if (curLine && (lm = trimmed.match(/^(\d+)\s*:/))) {
             const key = String(parseInt(lm[1], 10));
@@ -7577,6 +7579,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
           addGridItem(grid, block);
         }
         block._addImage(entry);
+        if (descTile && numeric >= descTileAfter) { addGridItem(grid, descTile); descTile = null; } // Beschreibung nach der Line
         scheduleArtistRender();
       } else {
         const card = document.createElement('div');
@@ -10073,6 +10076,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     openEventOverlay({
       images: images.slice(),
       lines: info.lines || [],
+      descriptionAfter: info.descriptionAfter, // Platz der Beschreibung ("desc: 1/2" in info.txt)
       eventTitle: info.title || '',
       dateText: info.subtitle || info.date || '',
       artistCode: w.dataset.artist || info.artist || '',
@@ -10150,17 +10154,29 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const grid = document.createElement('div');
     grid.className = 'event-grid';
 
+    // Beschreibung: am Anfang - oder nach dem Bild aus "desc: 1/2" (bzw. nach dessen Line)
+    let descBlock = null;
+    const descAfter = typeof item.descriptionAfter === 'number' ? item.descriptionAfter : 0;
+    const keyNum = (im) => { const f = String((im && im.src) || '').split('/').pop(); return /^main\./i.test(f) ? 0 : parseInt(f, 10); };
     if (item.description) {
-      const block = document.createElement('div');
-      block.className = 'event-desc-block';
+      descBlock = document.createElement('div');
+      descBlock.className = 'event-desc-block';
 
       const text = document.createElement('div');
       text.className = 'event-desc-text';
       text.textContent = item.description;
-      block.appendChild(text);
+      descBlock.appendChild(text);
 
-      grid.appendChild(block);
+      if (descAfter <= 0) { grid.appendChild(descBlock); descBlock = null; }
     }
+    // nie neben eine halb volle Reihe (sonst bleibt neben dem letzten Bild ein Loch): dann ein Bild spaeter
+    let half = false;
+    let descDue = false;
+    const placeDesc = (im) => {
+      if (!descBlock) return;
+      if (keyNum(im) >= descAfter) descDue = true;
+      if (descDue && !half) { grid.appendChild(descBlock); descBlock = null; }
+    };
 
     const lineBlocks = new Map();
     others.forEach((imgData) => {
@@ -10171,8 +10187,10 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
           block = buildCollectionLine(item.lines[imgData.line]);
           lineBlocks.set(imgData.line, block);
           grid.appendChild(block);
+          half = false;
         }
         block._addImage(imgData);
+        placeDesc(imgData);
         return;
       }
       const card = document.createElement('div');
@@ -10188,7 +10206,10 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       frame.addEventListener('click', () => openLightbox(imgData.src, imgData.title, imgData.description, columnList, columnList.indexOf(imgData)));
       card.appendChild(frame);
       grid.appendChild(card);
+      half = !half;
+      placeDesc(imgData);
     });
+    if (descBlock) grid.appendChild(descBlock); // weniger Bilder als gedacht: ans Ende
 
     host.appendChild(grid);
 

@@ -22,6 +22,8 @@
 //           lines (optional) = Lines (horizontale Bildreihen): [{ subtitle, text, items: ["2", "new0", ...] }];
 //             die Bilder einer Line stehen in order direkt hintereinander, nie das Hauptbild. Mit lines wird der
 //             Bilder-Teil von info.txt neu geschrieben:  line: UNTERTITEL / line text: ... / 2: ... / 3: / line end
+//           textAfter (optional, mit lines) = Bild (Schluessel wie in order), nach dem die Beschreibung steht -> "desc: 2"
+//             (in einer Line: nach deren Ende); textWidth 1 oder 2
 //   { action: "text", type: "timeline", entry, title, heading, description,
 //     broll: [{ file: "b2_skizze.jpg", title: "skizze", changed: true, remove?: true, replace?: { sha, receipt } }, ...] }
 //     (B-Roll in neuer Reihenfolge; remove = Bild loeschen, replace = Bild ersetzen, vorher ueber /api/upload-image)
@@ -383,7 +385,7 @@ function rewriteInfo(old, { title, subtitle, description, captions, wide }) {
 // info.txt mit Lines: Kopf (Titel, Untertitel, Beschreibung, Datum, ...) wie rewriteInfo, danach alle Bilder in
 // Reihenfolge neu - Lines als Block:  line: UNTERTITEL / line text: ... / 2: ... / 3: / line end
 // rows = [{ key: "main"|"1"|..., caption, wide }], lines = [{ subtitle, text, from, to }] (Positionen in rows)
-function buildInfoWithLines(old, { title, subtitle, description, rows, lines }) {
+function buildInfoWithLines(old, { title, subtitle, description, rows, lines, descAt = -1, descWidth = 2 }) {
   const head = rewriteInfo(old, { title, subtitle, description, captions: {}, wide: null }).split('\n');
   const kept = [];
   for (let i = 0; i < head.length;) {
@@ -410,8 +412,9 @@ function buildInfoWithLines(old, { title, subtitle, description, rows, lines }) 
     }
     const inLine = lines.some((l) => i >= l.from && i <= l.to);
     const cap = `${r.wide && !inLine ? 'dc ' : ''}${r.caption || ''}`.trim();
-    if (cap || inLine) out.push(`${r.key}:${cap ? ` ${cap}` : ''}`);
+    if (cap || inLine || i === descAt) out.push(`${r.key}:${cap ? ` ${cap}` : ''}`); // vor "desc:" muss das Bild genannt sein
     if (lines.some((l) => l.to === i)) out.push('line end', '');
+    if (i === descAt) out.push(`desc: ${descWidth === 1 ? 1 : 2}`, ''); // Platz der Beschreibung
   });
   return `${out.join('\n').replace(/\n{3,}/g, '\n\n').trim()}\n`;
 }
@@ -561,7 +564,14 @@ async function editCollectionText(body, artist, tree) {
         wide: !isNew(key) && wideOld.has(key)
       };
     });
-    content = buildInfoWithLines(old, { title, subtitle, description, rows, lines });
+    // Platz der Beschreibung: nach diesem Bild; steht es in einer Line, nach deren Ende
+    let descAt = -1;
+    if (body.textAfter !== undefined && body.textAfter !== null) {
+      descAt = order.indexOf(String(body.textAfter).toLowerCase());
+      const inLine = lines.find((l) => descAt >= l.from && descAt < l.to);
+      if (inLine) descAt = inLine.to;
+    }
+    content = buildInfoWithLines(old, { title, subtitle, description, rows, lines, descAt, descWidth: Number(body.textWidth) === 1 ? 1 : 2 });
   } else {
     content = rewriteInfo(old, { title, subtitle, description, captions, wide });
   }
