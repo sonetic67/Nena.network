@@ -4201,11 +4201,9 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         object-fit: cover;
     }
     /* volle Breite ("dc"): ganze Reihe, ganzes Bild (nicht beschnitten) */
-    @media (min-width: 901px) {
-        .event-grid > .gallery-item.wide-span { grid-column: 1 / -1; }
-        .event-grid > .gallery-item.wide-span .image-wrapper { aspect-ratio: auto; }
-        .event-grid > .gallery-item.wide-span .image-wrapper img { height: auto; }
-    }
+    .event-grid > .gallery-item.wide-span { grid-column: 1 / -1; }
+    .event-grid > .gallery-item.wide-span .image-wrapper { aspect-ratio: auto; }
+    .event-grid > .gallery-item.wide-span .image-wrapper img { height: auto; }
 
     /* Beschreibung: nur Text, ohne Rahmen, ueber beide Spalten (vor den Bildern) */
     .event-desc-block {
@@ -10666,8 +10664,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       frame.addEventListener('click', () => openLightbox(imgData.src, imgData.title, imgData.description, columnList, columnList.indexOf(imgData)));
       card.appendChild(frame);
       grid.appendChild(card);
-      // "dc" in info.txt: am Desktop ueber beide Spalten (ganze Reihe)
-      if (imgData.wide && desktopGridQuery.matches) { card.classList.add('wide-span'); half = false; } else half = !half;
+      // "dc" in info.txt: ueber beide Spalten (ganze Reihe), am Desktop und auf dem Handy
+      if (imgData.wide) { card.classList.add('wide-span'); half = false; } else half = !half;
       placeDesc(imgData);
     });
     if (descBlock) grid.appendChild(descBlock); // weniger Bilder als gedacht: ans Ende

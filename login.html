@@ -3912,7 +3912,7 @@
             ln.sub.focus({ preventScroll: true });
         });
         // Vollbild: am Desktop ueber beide Spalten ("dc" in info.txt)
-        const wideBtn = smallButton('Volle Breite', 'Am Desktop über beide Spalten', () => { im.wide = !im.wide; renderTextImages(); });
+        const wideBtn = smallButton('Volle Breite', 'Über beide Spalten', () => { im.wide = !im.wide; renderTextImages(); });
         buttons.append(top, up, down, out, mkLine, wideBtn, repl, del, file);
         Object.assign(im, { input, li, meta, up, down, top, out, mkLine, wideBtn, replBtn: repl, del });
         mid.append(meta, input);
@@ -4176,7 +4176,7 @@
             if (isMain) tags.push('Hauptbild');
             if (im.item) tags.push('neu');
             if (im.own) tags.push('aus deinen Bildern');
-            if (im.wide && !isMain && !line) tags.push('volle Breite (Desktop)');
+            if (im.wide && !isMain && !line) tags.push('volle Breite');
             if (im.repl) tags.push('wird ersetzt');
             if (im.removed) tags.push('wird gelöscht');
             im.meta.textContent = tags.join(' · ');
