@@ -7548,21 +7548,21 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
               const key = match[1].toLowerCase();
               let rawValue = match[2].trim();
 
-              // "3: =work:d7bef6" / "2: =timeline:05122026_name_1.jpg" = kein eigenes Bild, sondern ein Eintrag,
-              // der schon im Zeitstrahl bzw. bei den Werken steht (Titel, Text, Bilder kommen von dort)
-              const linkMatch = /^\d+$|^main$/.test(key) && rawValue.match(/^=\s*(work|timeline)\s*:\s*(.+)$/i);
-              if (linkMatch) {
-                info.links[key] = `${linkMatch[1].toLowerCase()}:${linkMatch[2].trim()}`;
-                info.captions[key] = { title: '', description: '', wide: false, raw: '' };
-                if (key === 'main') lastPictureKey = 0; else lastPictureKey = parseInt(key, 10);
-                return;
-              }
-
               // "dc" am Anfang = Bild geht am Desktop ueber beide Spalten, z.B. "1: dc erste oelstudie - ..."
               let wide = false;
               if (/^dc(\s+|$)/i.test(rawValue)) {
                 wide = true;
                 rawValue = rawValue.replace(/^dc\s*/i, '').trim();
+              }
+
+              // "3: =work:d7bef6" / "2: =timeline:05122026_name_1.jpg" (auch "3: dc =work:...") = kein eigenes Bild, sondern ein Eintrag,
+              // der schon im Zeitstrahl bzw. bei den Werken steht (Titel, Text, Bilder kommen von dort)
+              const linkMatch = /^\d+$|^main$/.test(key) && rawValue.match(/^=\s*(work|timeline)\s*:\s*(.+)$/i);
+              if (linkMatch) {
+                info.links[key] = `${linkMatch[1].toLowerCase()}:${linkMatch[2].trim()}`;
+                info.captions[key] = { title: '', description: '', wide, raw: '' };
+                if (key === 'main') lastPictureKey = 0; else lastPictureKey = parseInt(key, 10);
+                return;
               }
 
               let title = rawValue;
@@ -7626,7 +7626,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const onEntry = async (path, key, _count, linked) => {
       const info = await infoPromise;
       const numeric = key === 'main' ? 0 : parseInt(key, 10);
-      const meta = linked ? { title: linked.title, description: linked.description, wide: false } : collectionImageMeta(info, key);
+      const meta = linked ? { title: linked.title, description: linked.description, wide: !!(info.captions[key] && info.captions[key].wide) } : collectionImageMeta(info, key);
 
       const entry = {
         src: path,

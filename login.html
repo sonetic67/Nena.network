@@ -3740,7 +3740,7 @@
             const key = im.key !== undefined ? String(im.key) : (/^main\./i.test(file) ? 'main' : String(parseInt(file, 10)));
             const cap = (info.captions || {})[key];
             const link = im.link ? `=${im.link}` : '';
-            return { kind: 'img', key, src: im.src, link, caption: link || (cap ? (cap.raw || '') : ''), wide: !!(cap && cap.wide) };
+            return { kind: 'img', key, src: im.src, link, caption: link ? (im.title || '') : (cap ? (cap.raw || '') : ''), wide: !!(cap && cap.wide) };
         }).filter((im) => im.key === 'main' || /^\d+$/.test(im.key));
         // Lines aus der Vorschau: Bilder einer Line kommen in ihren Block (dort, wo ihr erstes Bild stand)
         const lineOf = info.lineOf || {};
@@ -4281,7 +4281,7 @@
                     title: $('txtTitle').value,
                     subtitle: $('txtSubtitle').value,
                     description: $('txtDesc').value,
-                    captions: Object.fromEntries(kept.map((im) => [keyOf(im), im.input.value])),
+                    captions: Object.fromEntries(kept.map((im) => [keyOf(im), im.link || im.input.value])), // verknuepfte Eintraege: die Verknuepfung, nicht der angezeigte Titel
                     order,
                     added,
                     removed: allImages(j).filter((im) => im.removed && !isNewImg(im)).map((im) => im.key),
