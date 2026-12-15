@@ -3749,16 +3749,20 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
 
         .prof-dot.is-on { display: block; position: fixed; inset: 0; z-index: 1001; pointer-events: none; }
         /* Name wie die Navigation: Grossbuchstaben, fett, gesperrt */
-        /* Grossbuchstaben genau so hoch wie der Kreis (Groesse und Lage setzt placeProfDot nach den Schriftmassen) */
+        /* Antippen (nur Handy): der weisse Punkt bleibt ein Punkt und schwingt wie ein Uhrzeiger um den roten Punkt
+           (die Achse) 90 Grad nach links, bis er waagrecht neben ihm steht. Dann kommt der Name Buchstabe fuer Buchstabe
+           heraus - so gross wie "NENANETWORK" - und darunter klein: Kollektionen und Eintraege im Zeitstrahl.
+           Masse setzt placeProfDot: --pd-d (Durchmesser des roten Punkts), --pd-left/--pd-top (Punkt unten),
+           --pd-pivot-y (Achse), --pd-open-left (linke Kante des Punkts, wenn er waagrecht steht), --pd-cy (Mitte der Kopfzeile). */
         .pd-name {
             position: absolute;
-            right: calc(100% - var(--pd-left) + 0.8rem);
-            margin-right: -0.15em; /* der Sperrabstand nach dem letzten Buchstaben zaehlt nicht zum Abstand */
-            top: var(--pd-top);
+            right: calc(100% - var(--pd-open-left) + 0.7rem);
+            top: calc(var(--pd-cy) - 0.5em);
             transform-origin: right center;
-            font-size: var(--pd-size);
+            font-size: 0.95rem; /* wie .title-text */
             font-weight: 700;
-            letter-spacing: 0.15em;
+            letter-spacing: 0.25em;
+            margin-right: -0.25em; /* der Sperrabstand nach dem letzten Buchstaben zaehlt nicht zum Abstand */
             text-transform: uppercase;
             line-height: 1;
             white-space: nowrap;
@@ -3767,55 +3771,63 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         }
         .prof-dot.pd-show .pd-name { visibility: visible; }
         .pd-l { color: var(--text-color); opacity: 0; }
-        /* heraus: vom Kreis aus nach links, ein Buchstabe nach dem anderen */
+        /* heraus: vom Punkt aus nach links, ein Buchstabe nach dem anderen */
         .prof-dot.pd-in .pd-l {
             animation: heroLetterIn 1ms linear both;
             animation-delay: calc(var(--r) * var(--name-step));
         }
-        /* hinein: von links her zum Kreis zurueck */
+        /* hinein: von links her zum Punkt zurueck */
         .prof-dot.pd-in.pd-out .pd-l {
             animation: heroLetterOut 1ms linear both;
             animation-delay: calc((var(--n) - 1 - var(--r)) * var(--name-step));
         }
+        /* kleine Zeile unter dem Namen, rechtsbuendig mit ihm */
+        .pd-meta {
+            position: absolute;
+            right: calc(100% - var(--pd-open-left) + 0.7rem);
+            top: calc(var(--pd-cy) + 0.5 * 0.95rem + 0.4rem);
+            transform-origin: right center;
+            font-size: 0.6rem;
+            font-weight: 600;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            line-height: 1;
+            white-space: nowrap;
+            color: var(--subtext-color);
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.35s ease;
+        }
+        .prof-dot.pd-in:not(.pd-out) .pd-meta { opacity: 1; visibility: visible; }
+        .prof-dot.pd-open .pd-name, .prof-dot.pd-open .pd-meta { pointer-events: auto; cursor: pointer; }
         .pd-circle {
             position: absolute;
             left: var(--pd-left);
             top: var(--pd-top);
-            width: var(--pd-size);
-            height: var(--pd-size);
+            width: var(--pd-d);
+            height: var(--pd-d);
+            padding: 0;
+            border: 0;
             border-radius: 50%;
             background: var(--prof-dot);
             opacity: 0;
-            transform: none;
-            transform-origin: center;
+            transform: rotate(0deg);
+            transform-origin: calc(var(--pd-d) / 2) var(--pd-pivot-y); /* die Achse ist der rote Punkt */
             -webkit-tap-highlight-color: transparent;
-            transition: opacity 0.5s ease, transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+            transition: opacity 0.4s ease, transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
         }
-        .pd-circle img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; transition: opacity 0.5s ease; }
-        .pd-initial { display: none; }
-        /* ohne Profilbild: nur der Name (endet neben der Stelle des Punkts), danach springt dort der Punkt auf */
-        .prof-dot.pd-nopic .pd-circle img { display: none; }
-        .prof-dot.pd-nopic .pd-name { right: calc(100% - var(--pd-dot-left) + 0.8rem); }
-        .prof-dot.pd-nopic .pd-circle {
-            opacity: 0;
-            transform: translate(var(--pd-dx), var(--pd-dy)) scale(var(--pd-scale));
-            box-shadow: none;
-            transition: opacity 0.25s ease;
-        }
-        .prof-dot.pd-nopic:not(.pd-go) .pd-circle { opacity: 0; pointer-events: none; }
-        .prof-dot.pd-nopic.pd-go .pd-circle { opacity: 1; }
-        /* der Kreis ersetzt oben Profilbild und grossen Namen (auch unter Spotlight bzw. erster Kollektion) */
+        .pd-circle img, .pd-initial { display: none; }
+        /* der Punkt ersetzt oben Profilbild und grossen Namen (auch unter Spotlight bzw. erster Kollektion) */
         #artistMain.prof-dot-page .artist-big,
         #artistMain.prof-dot-page .artist-name-plain { display: none; }
         .prof-dot.pd-show .pd-circle { opacity: 1; }
-        .prof-dot.pd-go .pd-circle { transform: translate(var(--pd-dx), var(--pd-dy)) scale(var(--pd-scale)); box-shadow: none; }
-        .prof-dot.pd-go .pd-circle img { opacity: 0; }
+        .prof-dot.pd-swung .pd-circle { transform: rotate(90deg); } /* im Uhrzeigersinn: von unten nach links */
         .prof-dot.is-dot .pd-circle,
         .prof-dot.pd-open .pd-circle { pointer-events: auto; cursor: pointer; }
         /* grosse Trefferflaeche rund um den kleinen Punkt (wie beim roten Punkt) */
         .prof-dot.is-dot .pd-circle::after { content: ""; position: absolute; inset: -40px; border-radius: 50%; }
-        .prof-dot.pd-instant .pd-circle, .prof-dot.pd-instant .pd-circle img { transition: none; }
-        .prof-dot.pd-instant .pd-name { visibility: hidden; }
+        .prof-dot.pd-instant .pd-circle { transition: none; }
+        .prof-dot.pd-instant .pd-name, .prof-dot.pd-instant .pd-meta { visibility: hidden; }
     }
     .artist-profile-text {
         color: var(--subtext-color);
@@ -11523,7 +11535,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const initial = document.createElement('span'); // ohne Profilbild: Anfangsbuchstabe auf Rot (wie die Kuenstlerkarte)
     initial.className = 'pd-initial';
     circle.append(document.createElement('img'), initial);
-    circle.addEventListener('click', (e) => {
+    const tap = (e) => {
       e.stopPropagation();
       if (dot.classList.contains('is-dot')) openProfDot(dot);
       else if (dot.classList.contains('pd-open')) {
@@ -11532,8 +11544,13 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
           switchView('artist', true, slug); // schliesst die Kollektion selbst (ohne Zurueck-Schritt, sonst bliebe die Adresse /gallery)
         } else closeProfDot(dot);
       }
-    });
-    dot.append(name, circle);
+    };
+    circle.addEventListener('click', tap);
+    const meta = document.createElement('span'); // kleine Zeile unter dem Namen
+    meta.className = 'pd-meta';
+    name.addEventListener('click', tap);
+    meta.addEventListener('click', tap);
+    dot.append(name, meta, circle);
     document.getElementById(hostId).appendChild(dot);
     // offen: ein Tipp irgendwo sonst oder Scrollen klappt wieder zu
     const closeIfOpen = () => { if (dot.classList.contains('pd-open')) closeProfDot(dot); };
@@ -11543,35 +11560,49 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     if (scroller) scroller.addEventListener('scroll', closeIfOpen, { passive: true });
     return dot;
   }
-  // d = Durchmesser des roten Punkts. Kreis: Mitte 2d links und 2d unter dem roten Punkt.
-  // Punkt am Ende: Groesse d, genau unter dem roten Punkt (gleiche Spalte), Mitte 2d tiefer.
+  // d = Durchmesser des roten Punkts. Der weisse Punkt (gleiche Groesse) steht genau unter dem roten, Mitte 2d tiefer.
+  // Beim Antippen schwingt er um die Mitte des roten Punkts 90 Grad im Uhrzeigersinn und steht dann 2d links davon.
   function placeProfDot(dot, tries = 0) {
     const btn = document.getElementById('menuToggleBtn');
     const r = btn ? btn.getBoundingClientRect() : null;
     if (!r || !r.width) { if (tries < 20) requestAnimationFrame(() => placeProfDot(dot, tries + 1)); return; }
     const d = r.width;
     const cx = r.left + d / 2, cy = r.top + r.height / 2;
-    const size = PROF_DOT_SIZE;
-    dot.style.setProperty('--pd-size', size + 'px');
-    dot.style.setProperty('--pd-left', (cx - 2 * d - size / 2) + 'px');
-    dot.style.setProperty('--pd-top', (cy + 2 * d - size / 2) + 'px');
-    dot.style.setProperty('--pd-dx', (2 * d) + 'px');
-    dot.style.setProperty('--pd-dy', '0px');
-    dot.style.setProperty('--pd-scale', String(d / size));
-    dot.style.setProperty('--pd-dot-left', (cx - d / 2) + 'px');
-    // Name links vom Kreis: Grossbuchstaben genau so hoch wie der Kreis (Oberkante bis Grundlinie = Kreis oben bis
-    // unten). Ein langer Name wird schmaler gezogen statt kleiner, nie ueber den linken Rand.
+    dot.style.setProperty('--pd-d', d + 'px');
+    dot.style.setProperty('--pd-left', (cx - d / 2) + 'px');
+    dot.style.setProperty('--pd-top', (cy + 2 * d - d / 2) + 'px');
+    dot.style.setProperty('--pd-pivot-y', (-1.5 * d) + 'px'); // rote Mitte relativ zur Oberkante des weissen Punkts
+    dot.style.setProperty('--pd-open-left', (cx - 2 * d - d / 2) + 'px');
+    dot.style.setProperty('--pd-cy', cy + 'px');
+    // lange Namen werden schmaler gezogen statt ueber den Titel "NENANETWORK" zu laufen
     const name = dot.querySelector('.pd-name');
-    const m = capMetrics(getComputedStyle(name));
-    const fs = size / m.cap;
-    name.style.fontSize = fs + 'px';
-    // Zeilenhoehe = Schriftgroesse: Grundlinie liegt bei (fs - (asc + desc) * fs) / 2 + asc * fs
-    const baseline = (fs - (m.asc + m.desc) * fs) / 2 + m.asc * fs;
-    name.style.top = (cy + 2 * d - size / 2 + size - baseline) + 'px';
-    name.style.transform = '';
-    const avail = cx - 2 * d - size / 2 - 0.8 * 16 - 16;
-    const w = name.getBoundingClientRect().width;
-    if (w > avail && avail > 0) name.style.transform = `scaleX(${(avail / w).toFixed(4)})`;
+    const meta = dot.querySelector('.pd-meta');
+    const titleEl = dot._kind === 'event' ? document.querySelector('.event-logo') : document.querySelector('#mainHeader .title-text');
+    const tr = titleEl ? titleEl.getBoundingClientRect() : null;
+    const rightX = cx - 2 * d - d / 2 - 0.7 * 16;
+    [name, meta].forEach((el) => { if (el) el.style.transform = ''; });
+    if (name && tr && tr.width) {
+      const avail = rightX - tr.right - 12;
+      const w = name.getBoundingClientRect().width;
+      if (w > avail && avail > 0) name.style.transform = `scaleX(${(avail / w).toFixed(4)})`;
+    }
+    if (meta) { // die kleine Zeile liegt unter der Titelzeile: nur der Rand begrenzt sie
+      const avail = rightX - 16;
+      const w = meta.getBoundingClientRect().width;
+      if (w > avail && avail > 0) meta.style.transform = `scaleX(${(avail / w).toFixed(4)})`;
+    }
+  }
+  // "4 Kollektionen · 23 im Zeitstrahl" (wie auf der Kuenstlerkarte am Desktop)
+  function buildProfMeta(dot) {
+    const meta = dot.querySelector('.pd-meta');
+    if (!meta) return;
+    const code = dot.dataset.artist || '';
+    const colls = code ? document.querySelectorAll(`#dynamicGallery .collection-wrapper[data-artist="${CSS.escape(code)}"]`).length : 0;
+    const tl = code ? timelineAllItems.filter((it) => it.artistCode === code).length : 0;
+    const parts = [];
+    if (colls) parts.push(`${colls} ${t(colls === 1 ? 'collOne' : 'collMany')}`);
+    if (tl) parts.push(`${tl} ${t('inTimeline')}`);
+    meta.textContent = parts.join(' · ');
   }
   // Masse der Schrift je 1px Groesse: Hoehe der Grossbuchstaben, Ober- und Unterlaenge der Zeile
   function capMetrics(cs) {
@@ -11609,19 +11640,19 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     return n;
   }
   function clearProfDotTimers(dot) { (dot._timers || []).forEach(clearTimeout); dot._timers = []; }
-  // auf: erst das Bild heraus, dann der Name
+  // auf: der Punkt schwingt um den roten Punkt nach links, dann kommt der Name (und darunter die kleine Zeile)
   function openProfDot(dot) {
     clearProfDotTimers(dot);
     buildProfName(dot, dot.dataset.name || '');
+    buildProfMeta(dot);
     placeProfDot(dot);
-    const nopic = dot.classList.contains('pd-nopic'); // ohne Bild bleibt der Punkt, nur der Name kommt
     dot.classList.remove('is-dot', 'pd-instant', 'pd-in', 'pd-out');
     dot.classList.add('pd-show', 'pd-open');
     void dot.offsetWidth; // Uebergang ab der Punkt-Stellung
-    if (!nopic) dot.classList.remove('pd-go');
-    dot._timers.push(setTimeout(() => dot.classList.add('pd-in'), nopic ? 0 : 450));
+    dot.classList.add('pd-swung');
+    dot._timers.push(setTimeout(() => dot.classList.add('pd-in'), 450));
   }
-  // zu: erst der Name hinein, dann das Bild in den Punkt
+  // zu: erst der Name hinein, dann schwingt der Punkt zurueck unter den roten
   function closeProfDot(dot) {
     clearProfDotTimers(dot);
     const n = dot.querySelectorAll('.pd-l').length;
@@ -11629,7 +11660,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     dot.classList.add('pd-out');
     const T = nameTiming();
     const nameDone = dot.classList.contains('pd-in') ? n * T.step + 100 : 0;
-    dot._timers.push(setTimeout(() => dot.classList.add('pd-go'), nameDone));
+    dot._timers.push(setTimeout(() => dot.classList.remove('pd-swung'), nameDone));
     dot._timers.push(setTimeout(() => {
       dot.classList.add('is-dot');
       dot.classList.remove('pd-in', 'pd-out');
@@ -11660,7 +11691,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     if (info.picture) setSizedSrc(img, info.picture, 'thumb'); else img.removeAttribute('src');
     placeProfDot(dot);
     // von Anfang an nur der Punkt; aufklappen erst beim Antippen
-    dot.classList.add('pd-show', 'pd-go', 'is-dot', 'pd-instant');
+    dot.classList.add('pd-show', 'is-dot', 'pd-instant');
     profDotState.set(`${kind}:${info.code}`, 'done');
   }
   document.addEventListener('nena:textintro', (e) => { if (e.detail === 'artist' && profDotWaiting) profDotWaiting(); });
