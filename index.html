@@ -4073,6 +4073,47 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         min-height: 100%;
     }
 
+    .event-logo { display: none; }
+    .event-artist-dot { display: none; }
+    @media (min-width: 901px) {
+        .event-logo {
+            display: flex;
+            align-items: center;
+            position: fixed;
+            top: 0;
+            left: 2rem;
+            height: 60px;
+            z-index: 1510;
+        }
+        .event-artist-dot {
+            display: block;
+            position: fixed;
+            top: calc(30px + 1.5 * var(--nav-dot));
+            right: var(--nav-dot-right);
+            width: var(--nav-dot);
+            height: var(--nav-dot);
+            border-radius: 50%;
+            background: var(--text-color);
+            z-index: 1509; /* unter dem roten Punkt: kommt aus ihm heraus */
+            opacity: 0;
+            visibility: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .event-artist-dot::after { content: ""; position: absolute; inset: -14px; border-radius: 50%; }
+        .event-overlay.active .event-artist-dot:not([hidden]) {
+            visibility: visible;
+            opacity: 1;
+            animation: evDotPop 0.3s cubic-bezier(0.16, 1, 0.3, 1) 0.2s backwards;
+        }
+    }
+    @keyframes evDotPop {
+        0%   { transform: translateY(calc(-1.5 * var(--nav-dot))); opacity: 0; }
+        1%   { opacity: 1; }
+        100% { transform: none; opacity: 1; }
+    }
+    /* Kuenstlerkarte mit Profilbild entfaellt: der weisse Punkt ersetzt sie */
+    #eventWrapper > .event-artist { display: none !important; }
+
     /* Schliessen-Punkt: exakt dieselbe Box wie der Menue-Punkt (gleiche Position/Groesse) */
     .event-close-btn {
         position: fixed;
@@ -5368,6 +5409,10 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     <a class="artist-back-arrow event-back-arrow" id="eventBackArrow" href="#" onclick="event.preventDefault(); closeEventOverlay();" aria-label="Zurück" data-i18n-title="close">
         <svg viewBox="0 0 18 18" aria-hidden="true"><polyline points="12.2,1.5 5.8,9 12.2,16.5" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="butt" stroke-linejoin="miter"/></svg>
     </a>
+    <!-- Desktop: Titel oben links wie auf der Startseite (die Kollektion liegt ueber der Kopfzeile) -->
+    <span class="title-text event-logo" translate="no" onclick="switchView('gallery')"><span class="title-accent">NENA</span>NETWORK</span>
+    <!-- Desktop: weisser Punkt unter dem roten, kommt beim Oeffnen aus ihm heraus; fuehrt zum Profil des Kuenstlers -->
+    <a class="event-artist-dot" id="eventArtistDot" href="#" hidden></a>
     <div class="event-scroll" id="eventScroll">
         <section class="collection-wrapper" id="eventWrapper"></section>
     </div>
@@ -9109,6 +9154,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     btn.hidden = true;
     btn.innerHTML = HEART + '<span class="like-count"></span>';
     btn.setAttribute('aria-label', 'Like');
+    btn.dataset.key = wrapper.dataset.key;
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       toggleLike(wrapper.dataset.key, btn);
@@ -9118,6 +9164,14 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   }
 
   function renderLikes() {
+    // Herz unter dem Hauptbild der geoeffneten Kollektion
+    document.querySelectorAll('#eventWrapper .like-btn').forEach((btn) => {
+      const st = likeState[btn.dataset.key];
+      btn.hidden = !likesAvailable;
+      btn.classList.toggle('liked', !!(st && st.liked));
+      btn.setAttribute('aria-pressed', String(!!(st && st.liked)));
+      btn.querySelector('.like-count').textContent = st ? String(st.count) : '';
+    });
     document.querySelectorAll('#dynamicGallery .collection-wrapper').forEach((w) => {
       const st = likeState[w.dataset.key];
       const btn = w.querySelector('.like-btn');
@@ -9158,10 +9212,10 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   }
 
   async function toggleLike(key, btn) {
-    const wrapper = btn.closest('.collection-wrapper');
+    const wrapper = btn.closest('#dynamicGallery .collection-wrapper');
     // Eigener Like ordnet sofort um; die gelikte Collection bleibt dabei unter dem Finger stehen,
     // nur die anderen rutschen darueber/darunter
-    const resort = () => { if (gallerySort === 'recommended') applyGallerySort(wrapper); };
+    const resort = () => { if (wrapper && gallerySort === 'recommended') applyGallerySort(wrapper); };
     const before = likeState[key] || { count: 0, liked: false };
     likeState[key] = { liked: !before.liked, count: Math.max(0, before.count + (before.liked ? -1 : 1)) };
     renderLikes();
@@ -10199,6 +10253,16 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   function syncEventProfDot(code) {
     const ov = document.getElementById('eventOverlay');
     if (ov) ov.dataset.artist = code;
+    // Desktop: weisser Punkt (ohne Profilbild) unter dem roten Punkt
+    const ad = document.getElementById('eventArtistDot');
+    if (ad) {
+      ad.hidden = !code;
+      if (code) { ad.dataset.artist = code; ad.title = artistName(code); ad.href = artistPagePath(artistSlug(code)); }
+      if (!ad._bound) {
+        ad._bound = true;
+        ad.addEventListener('click', (e) => { e.preventDefault(); if (ad.dataset.artist) switchView('artist', true, artistSlug(ad.dataset.artist)); });
+      }
+    }
     if (!code) { syncProfDot(null, 'event'); return; }
     const prof = artistProfileFor(code);
     syncProfDot({ code, picture: (prof && prof.picture) || '', name: artistName(code) }, 'event');
@@ -10272,6 +10336,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const images = w._images || [];
     if (!images.length) return;
     openEventOverlay({
+      likeWrapper: w,
       images: images.slice(),
       lines: info.lines || [],
       descriptionAfter: info.descriptionAfter, // Platz der Beschreibung ("desc: 1/2" in info.txt)
@@ -10326,7 +10391,14 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     strong.textContent = item.eventTitle;
     label.appendChild(strong);
     if (item.dateText) label.appendChild(document.createTextNode(' — ' + item.dateText));
-    if (item.artistCode) label.appendChild(document.createTextNode(' — ' + artistName(item.artistCode)));
+    if (item.artistCode) { // wie in der Galerie: Name rechts unten am Bild, daneben das Herz
+      const art = document.createElement('span');
+      art.className = 'label-artist';
+      art.textContent = artistName(item.artistCode);
+      label.appendChild(art);
+      const lw = item.likeWrapper || Array.from(document.querySelectorAll('#dynamicGallery .collection-wrapper')).find((x) => (x.dataset.artist || '') === item.artistCode && ((x._info || {}).title || '') === item.eventTitle);
+      if (lw && lw.dataset.key) label.appendChild(createLikeButton(lw));
+    }
     hero.appendChild(label);
     host.appendChild(hero);
 
@@ -10415,7 +10487,40 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     scroller.scrollTop = 0;
     overlay.classList.add('active');
     // Handy: der grosse Titel wie auf der Startseite in die volle Breite gezogen (Zeilen beruehren sich)
+    // Desktop: das Hauptbild so gross wie moeglich und GANZ (nicht beschnitten); die Spalten rechts bekommen den Rest
+    // mit kleinem Abstand
+    const fitHero = () => {
+      if (!hero.isConnected) return;
+      const reset = () => {
+        host.style.gridTemplateColumns = ''; host.style.columnGap = '';
+        hero.style.height = ''; hero.style.alignSelf = ''; heroFrame.style.cssText = heroFrame.style.cursor ? 'cursor:pointer' : ''; heroImg.style.cssText = '';
+      };
+      if (!desktopGridQuery.matches) { reset(); return; }
+      const ratio = heroImg.naturalWidth / heroImg.naturalHeight;
+      if (!(ratio > 0)) return;
+      const vw = document.documentElement.clientWidth;
+      const vh = document.documentElement.clientHeight;
+      const gap = 20;
+      const sideRoom = vw - 4 * 16 - gap;                 // links und rechts je 2rem
+      const labelH = label.offsetHeight + 6;
+      let h = vh - 80 - 16 - labelH;                       // Hauptbild klebt 80px unter dem Rand
+      let w = h * ratio;
+      const maxW = sideRoom * 0.62;                        // sehr breite Bilder: rechts bleibt genug Platz
+      if (w > maxW) { w = maxW; h = w / ratio; }
+      w = Math.floor(w); h = Math.floor(h);
+      host.style.gridTemplateColumns = `${w}px minmax(0, 1fr)`;
+      host.style.columnGap = gap + 'px';
+      hero.style.height = 'auto';
+      hero.style.alignSelf = 'start';
+      heroFrame.style.flex = 'none';
+      heroFrame.style.width = w + 'px';
+      heroFrame.style.height = h + 'px';
+      heroImg.style.width = w + 'px';
+      heroImg.style.height = h + 'px';
+      heroImg.style.objectFit = 'contain';
+    };
     eventTitleFit = () => {
+      fitHero();
       if (!bigTitle.isConnected || !overlay.classList.contains('active')) return;
       bigTitle.classList.add('event-stretched');
       if (desktopGridQuery.matches) {
