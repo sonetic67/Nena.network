@@ -4906,10 +4906,10 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         position: absolute; left: 0; top: 0; width: 0; height: 1px;
         background: var(--vf-line); opacity: 0; pointer-events: none; z-index: 3;
     }
-    .vflow-dock { position: fixed; right: 2.5rem; bottom: 2.5rem; width: 32px; height: 48px; z-index: 2005; }
+    .vflow-dock { position: fixed; right: 2.5rem; bottom: 2.5rem; width: 32px; height: 57px; z-index: 2005; }
     .vflow-dock[hidden] { display: none; }
-    .vflow-dock svg { position: absolute; inset: 0; width: 32px; height: 48px; overflow: visible; pointer-events: none; }
-    .vflow-dock polygon { fill: var(--accent-red); fill-opacity: 0; stroke: var(--accent-red); stroke-width: 4; stroke-linejoin: miter; stroke-miterlimit: 8; }
+    .vflow-dock svg { position: absolute; inset: 0; width: 32px; height: 57px; overflow: visible; pointer-events: none; }
+    .vflow-dock polygon { fill: var(--accent-red); fill-opacity: 1; stroke: var(--accent-red); stroke-width: 4; stroke-linejoin: miter; stroke-miterlimit: 8; }
     .vflow-play {
         position: absolute; left: 0; top: 0; width: 32px; height: 38px; padding: 0; border: 0; background: none;
         cursor: pointer; -webkit-tap-highlight-color: transparent;
@@ -11884,7 +11884,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       + '<div class="vflow-fader"><button type="button" class="vflow-nav-btn vflow-next"><svg viewBox="0 0 18 18" aria-hidden="true"><polyline points="1.5,5.8 9,12.2 16.5,5.8"></polyline></svg></button><div class="vflow-now"><span class="vflow-date"></span><span class="vflow-tag"></span>'
       + '<span class="vflow-count"></span></div><div class="vflow-controls"><div class="vflow-rail">'
       + '<input type="range" class="vflow-range" min="0" max="1" step="0.001" value="0"><div class="vflow-fill"></div><svg class="vflow-bump" aria-hidden="true"></svg><div class="vflow-ticks"></div></div><span class="vflow-ctl"><button type="button" class="vflow-go"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 1 L17 9 L3 17 Z"></path></svg></button><button type="button" class="vflow-stop"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="2" width="14" height="14"></rect></svg></button></span></div>'
-      + '<div class="vflow-dock"><svg viewBox="0 0 32 48" aria-hidden="true"><polygon points="4,18.5 30,3.5 30,33.5 30,33.5"></polygon></svg>'
+      + '<div class="vflow-dock"><svg viewBox="0 0 32 57" aria-hidden="true"><polygon points="4,18.5 30,3.5 30,33.5 30,33.5"></polygon></svg>'
       + '<button type="button" class="vflow-play"></button><button type="button" class="vflow-bar" title="Details"></button>'
       + '<div class="overlay-expandable-drawer vflow-drawer"><div class="overlay-drawer-title"></div><div class="overlay-drawer-body"><div class="overlay-drawer-desc"></div></div></div></div>'
       + '<i class="vflow-ray"></i></div></div>'
@@ -12083,7 +12083,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   const vfLater = (f, ms) => { vfUi.timers.push(setTimeout(f, ms)); };
   const vfEase = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
   const VF_TRI = [[4, 18.5], [30, 3.5], [30, 33.5], [30, 33.5]];
-  const VF_BAR = [[0, 44], [32, 44], [32, 48], [0, 48]];
+  const VF_BAR = [[0, 53], [32, 53], [32, 57], [0, 57]];
   function vfDraw(a, b, k, fill) {
     const pg = versionFlow().querySelector('.vflow-dock polygon');
     pg.setAttribute('points', a.map((p, i) => `${(p[0] + (b[i][0] - p[0]) * k).toFixed(1)},${(p[1] + (b[i][1] - p[1]) * k).toFixed(1)}`).join(' '));
@@ -12133,7 +12133,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     el.querySelector('.vflow-dock').classList.remove('is-hidden-play');
     el.querySelector('.vflow-bar').classList.remove('pulse');
     vfRay({ transition: 'none', opacity: '0', width: '0px' });
-    vfDraw(VF_TRI, VF_BAR, 0, 0);
+    vfDraw(VF_TRI, VF_BAR, 0, 1);
   }
   function vfSliderOpen(autoPlay) {
     if (!vf || vf.versions.length < 2 || vfUi.busy || vfUi.open) return;
@@ -12143,7 +12143,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const dock = el.querySelector('.vflow-dock');
     const bar = el.querySelector('.vflow-bar');
     el.classList.add('slider-open');
-    vfAnim(380, (k) => vfDraw(VF_TRI, VF_BAR, k, k), () => {
+    vfAnim(380, (k) => vfDraw(VF_TRI, VF_BAR, k, 1), () => {
       el.querySelector('.vflow-dock polygon').style.display = 'none';
       dock.classList.add('is-hidden-play');
       bar.classList.add('pulse');
@@ -12180,10 +12180,10 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     vfLater(() => {
       el.querySelector('.vflow-dock').classList.remove('is-hidden-play');
       bar.classList.add('pulse');
-      vfAnim(380, (k) => vfDraw(VF_BAR, VF_TRI, k, 1 - k), () => {
+      vfAnim(380, (k) => vfDraw(VF_BAR, VF_TRI, k, 1), () => {
         bar.classList.remove('pulse');
         vfRay({ transition: 'none', opacity: '0' });
-        vfDraw(VF_TRI, VF_BAR, 0, 0);
+        vfDraw(VF_TRI, VF_BAR, 0, 1);
         vfUi.open = false;
         vfUi.busy = false;
       });
