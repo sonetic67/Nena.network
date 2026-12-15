@@ -1977,6 +1977,47 @@
         visibility: visible;
         transform: translateY(0);
     }
+    .back-to-top-btn .btt-mob { display: none; }
+    /* Handy: nur der rote Winkel (wie der Zurueck-Pfeil, so dick wie das Kreuz), in der Spalte des roten Punkts,
+       zwei Punkte darunter; erscheint kurz nach mehrmaligem Wischen Richtung Anfang (siehe TopArrow) */
+    @media (max-width: 900px), (hover: none) and (pointer: coarse) {
+        .back-to-top-btn {
+            top: var(--btt-top, 66px);
+            right: var(--nav-dot-right);
+            bottom: auto;
+            width: var(--nav-dot);
+            height: var(--nav-dot);
+            padding: 0;
+            border: 0;
+            border-radius: 0;
+            background: none;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+            z-index: 1000;
+            transform: translateY(8px);
+            transition: opacity 0.25s ease, transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0.35s;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .back-to-top-btn.visible { transform: translateY(0); transition: opacity 0.25s ease, transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s; }
+        .back-to-top-btn::before { content: ""; position: absolute; inset: -16px; } /* groessere Trefferflaeche */
+        .back-to-top-btn:hover { border: 0; background: none; transform: none; }
+        .back-to-top-btn .btt-desk { display: none; }
+        .back-to-top-btn .btt-mob {
+            display: block;
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+            fill: none;
+            stroke: var(--accent-red);
+            stroke-width: 4;
+            stroke-linecap: butt;
+            stroke-linejoin: miter;
+            transform: none;
+        }
+        .back-to-top-btn:hover svg { transform: none; }
+        /* Zeitstrahl: die Seite selbst bleibt genau bildschirmhoch (Neuladen durch Ziehen ganz oben) */
+        body[data-view="timeline"] #visitCounter { display: none; }
+    }
 
     @media (max-width: 900px) {
         .collection-wrapper {
@@ -2786,7 +2827,8 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         /* ===== REELS: ein Eintrag pro Bildschirm, rastet beim Scrollen ein (wie die Startseite).
            Das Datum steht fest oben links und dreht sich beim Scrollen wie ein Uhrenrad (#reelDate). ===== */
         :root { --reel-date-y: 92px; --reel-top: 124px; }
-        #timelineView.timeline-view.timeline-reels { scroll-snap-type: y mandatory; }
+        /* overscroll auto: ganz oben laedt Ziehen nach unten die Seite neu (wie in der Galerie) */
+        #timelineView.timeline-view.timeline-reels { scroll-snap-type: y mandatory; overscroll-behavior-y: auto !important; }
         #timelineView.timeline-reels #timelineStack.timeline-stack { padding: 0; }
         #timelineView.timeline-reels #timelineStack .timeline-row {
             height: 100vh !important;
@@ -5181,9 +5223,10 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
 
 <!-- BACK TO TOP BUTTON -->
 <button class="back-to-top-btn" id="backToTopBtn" onclick="scrollToTop()" aria-label="Nach oben" data-i18n-aria="toTop">
-    <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <svg class="btt-desk" viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
         <polyline points="18 15 12 9 6 15"></polyline>
     </svg>
+    <svg class="btt-mob" viewBox="0 0 18 18" aria-hidden="true"><polyline points="1.5,12.2 9,5.8 16.5,12.2"></polyline></svg>
 </button>
 
 <script>
@@ -5597,7 +5640,9 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         const isScrollingUp = scrollTop < lastScrollY;
         const scrollThreshold = 250;
 
-        if (isScrollingUp && scrollTop > scrollThreshold) {
+        if (isMobileNav()) {
+            if (scrollTop < 10) TopArrow.hide(); // Handy: eigene Logik (TopArrow), oben angekommen = weg
+        } else if (isScrollingUp && scrollTop > scrollThreshold) {
             backToTopBtn.classList.add('visible');
         } else {
             backToTopBtn.classList.remove('visible');
@@ -5605,6 +5650,73 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
 
         lastScrollY = scrollTop;
     };
+
+    // ===== NACH OBEN (Handy, Galerie und Zeitstrahl) =====
+    // Wer zwei Mal etwas langsamer oder drei Mal Richtung Anfang wischt, sieht kurz einen roten Winkel nach oben
+    // (unter dem roten Punkt); Antippen springt an den Anfang. Zwei schnelle Wischer zeigen ihn nicht - ganz oben
+    // laedt Ziehen die Seite neu (wie gewohnt; im Zeitstrahl darf das Ziehen dafuer zur Seite durchreichen).
+    const TopArrow = (() => {
+        const FAST_MS = 550;   // zwei Wischer schneller als das: noch kein Pfeil (erst beim dritten)
+        const WINDOW_MS = 4000;
+        const SHOW_MS = 2600;
+        let swipes = [];
+        let hideTimer = 0;
+        let start = null;
+        const overlayOpen = () => !!document.querySelector('.overlay-backdrop.active, .event-overlay.active, .vflow.active, .nav-wrapper.mobile-menu-active');
+        const reelsTimeline = () => {
+            const tv = document.getElementById('timelineView');
+            return tv && tv.classList.contains('timeline-reels') && tv.classList.contains('active-view') ? tv : null;
+        };
+        const eligible = () => isMobileNav() && !overlayOpen() && (document.body.dataset.view === 'gallery' || !!reelsTimeline());
+        const position = () => { const tv = reelsTimeline(); return tv ? tv.scrollTop : window.scrollY; };
+        function place() {
+            const btn = document.getElementById('menuToggleBtn');
+            const r = btn && btn.getBoundingClientRect();
+            if (r && r.width) backToTopBtn.style.setProperty('--btt-top', Math.round(r.top + r.height / 2 + 2 * r.width - r.width / 2) + 'px');
+        }
+        function show() {
+            place();
+            backToTopBtn.classList.add('visible');
+            clearTimeout(hideTimer);
+            hideTimer = setTimeout(hide, SHOW_MS);
+        }
+        function hide() {
+            clearTimeout(hideTimer);
+            backToTopBtn.classList.remove('visible');
+        }
+        document.addEventListener('touchstart', (e) => {
+            start = null;
+            if (e.touches.length !== 1 || !eligible() || backToTopBtn.contains(e.target)) return;
+            start = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        }, { passive: true, capture: true });
+        document.addEventListener('touchend', (e) => {
+            if (!start || !e.changedTouches.length) return;
+            const dx = e.changedTouches[0].clientX - start.x;
+            const dy = e.changedTouches[0].clientY - start.y; // > 0: Finger nach unten = Richtung Anfang
+            start = null;
+            if (Math.abs(dy) < 40 || Math.abs(dx) > Math.abs(dy)) return;
+            if (dy < 0) { swipes = []; hide(); return; } // weiter nach unten: weg damit
+            const now = performance.now();
+            swipes = swipes.filter((t) => now - t < WINDOW_MS);
+            swipes.push(now);
+            const n = swipes.length;
+            const slowPair = n === 2 && swipes[1] - swipes[0] >= FAST_MS;
+            if (n < 3 && !slowPair) return;
+            // erst nach dem Einrasten nachsehen, wo man steht: so nah am Anfang braucht es keinen Pfeil
+            setTimeout(() => { if (eligible() && position() > window.innerHeight * 1.2) show(); }, 380);
+        }, { passive: true, capture: true });
+        return { show, hide, position };
+    })();
+
+    function scrollToTop() {
+        TopArrow.hide();
+        const tv = document.getElementById('timelineView');
+        if (tv && tv.classList.contains('active-view') && tv.classList.contains('timeline-reels')) {
+            tv.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
 
     function setHeaderScrolledState(isScrolled) {
         if (isScrolled) {
@@ -7137,6 +7249,14 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         heroImg.addEventListener('error', markHeroReady, { once: true });
         heroResizeObserver.observe(heroFrame);
         heroFrame._layoutHero = layoutHero;
+        // Bildschirm gedreht: die festen Masse aus fitCover loesen und neu einpassen. Sonst bleibt das Bild so klein
+        // wie im Querformat - sein Rahmen aendert die Groesse dann nicht mehr, und der ResizeObserver meldet nichts.
+        wrapper._relayout = () => {
+          heroImg.style.maxHeight = '';
+          heroImg.style.width = '';
+          heroImg.style.objectFit = '';
+          layoutHero();
+        };
 
         // Handy: keine Nebenbilder und keine Beschreibung - beides zeigt die geoeffnete Kollektion
         if (!coverWrapper) {
@@ -7700,6 +7820,22 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   const heroResizeObserver = new ResizeObserver((entries) => {
     entries.forEach((e) => e.target._layoutHero && e.target._layoutHero());
   });
+
+  // Drehen / andere Fensterbreite: alle Titelbilder der Galerie neu einpassen. Nur bei anderer Breite - die
+  // Adressleiste beim Scrollen aendert nur die Hoehe. Android meldet die neuen Masse teils spaet: zweimal nachfassen.
+  let galleryRefitWidth = window.innerWidth;
+  let galleryRefitTimers = [];
+  function refitGalleryCovers() {
+    document.querySelectorAll('#dynamicGallery .collection-wrapper').forEach((w) => { if (w._relayout) w._relayout(); });
+  }
+  function galleryViewportChanged(force) {
+    if (!force && window.innerWidth === galleryRefitWidth) return;
+    galleryRefitWidth = window.innerWidth;
+    galleryRefitTimers.forEach(clearTimeout);
+    galleryRefitTimers = [60, 400, 900].map((t) => setTimeout(refitGalleryCovers, t));
+  }
+  window.addEventListener('resize', () => galleryViewportChanged(false));
+  window.addEventListener('orientationchange', () => galleryViewportChanged(true));
 
   // Spielt die Kuenstlernamen-Animation ab, sobald ein Hauptbild zur Haelfte sichtbar ist,
   // und setzt sie zurueck, wenn es den Bildschirm verlaesst (beim naechsten Mal wieder von vorn).
@@ -9139,6 +9275,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         timelineScrollRaf = 0;
         if (!view.classList.contains('active-view') || !timelineItemsGlobal.length) return;
         paintReelDate(true);
+        if (view.scrollTop < 10 && typeof TopArrow !== 'undefined') TopArrow.hide(); // oben angekommen: Pfeil weg
         setHeaderScrolledState(view.scrollTop > 10);
         // aktiv ist die Zeile, die die Linie bei 40 % der Bildschirmhoehe kreuzt
         const line = window.innerHeight * 0.4;
