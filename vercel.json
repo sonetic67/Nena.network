@@ -17,6 +17,8 @@
     { "source": "/info", "destination": "/index.html" },
     { "source": "/gallery", "destination": "/index.html" },
     { "source": "/galerie", "destination": "/index.html" },
+    { "source": "/galerie/:slug", "destination": "/index.html" },
+    { "source": "/gallery/:slug", "destination": "/index.html" },
     { "source": "/timeline", "destination": "/index.html" },
     { "source": "/zeitstrahl", "destination": "/index.html" },
     { "source": "/artists", "destination": "/index.html" },

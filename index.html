@@ -750,6 +750,7 @@
     body.txi-wait #timelineStack .tl-artist,
     body.txi-wait #artistsList a,
     body.txi-wait #artistMain .single-line-label strong,
+    body.txi-wait #artistMain .artist-spotlight .pick-title,
     body.txi-wait #artistTimelineList .artist-tl-title {
         color: var(--accent-red);
     }
@@ -761,6 +762,14 @@
 
     @keyframes txiRedHold {
         from, to { color: var(--accent-red); }
+    }
+
+    /* Gegenstueck: Schrift, die am Ende rot ist (Kuenstlername oben rechts), steht zuerst in der Schriftfarbe und wird
+       im selben Takt Buchstabe fuer Buchstabe von rechts nach links rot */
+    body.txi-wait #artistMain .artist-spot-name, body.txi-wait #artistAsideName { color: var(--text-color); }
+    .txi-l.txi-inv { animation-name: txiTextHold; }
+    @keyframes txiTextHold {
+        from, to { color: var(--text-color); }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -5545,7 +5554,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
             gallery: '#dynamicGallery .single-line-label strong',
             timeline: '#timelineStack .tl-title, #timelineStack .tl-artist',
             artists: '#artistsList a',
-            artist: '#artistMain .single-line-label strong, #artistTimelineList .artist-tl-title',
+            artist: '#artistMain .single-line-label strong, #artistMain .artist-spotlight .pick-title, #artistTimelineList .artist-tl-title',
             info: ''
         };
         const inView = (el) => {
@@ -5579,7 +5588,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         };
 
         // Teilt den eigenen Text eines Elements in Buchstaben (Kind-Elemente wie das rote "NENA" bleiben unberuehrt)
-        function wrap(el) {
+        function wrap(el, inverse) {
             if (!el || el.querySelector(':scope > .txi')) return;
             const texts = Array.from(el.childNodes).filter((n) => n.nodeType === 3 && n.nodeValue.trim());
             if (!texts.length) return;
@@ -5590,7 +5599,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
                 Array.from(node.nodeValue).forEach((ch) => {
                     if (/\s/.test(ch)) { box.appendChild(document.createTextNode(ch)); return; }
                     const s = document.createElement('span');
-                    s.className = 'txi-l';
+                    s.className = inverse ? 'txi-l txi-inv' : 'txi-l';
                     s.textContent = ch;
                     box.appendChild(s);
                     letters.push(s);
@@ -5643,7 +5652,8 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
             pending = null;
             markSeen(view);
             wrap(document.querySelector('.title-text'));
-            if (TARGETS[view]) document.querySelectorAll(TARGETS[view]).forEach(wrap);
+            if (TARGETS[view]) document.querySelectorAll(TARGETS[view]).forEach((el) => wrap(el));
+            if (view === 'artist') document.querySelectorAll("#artistMain .artist-spot-name, #artistAsideName").forEach((el) => wrap(el, true));
             document.body.classList.remove('txi-wait');
             document.dispatchEvent(new CustomEvent('nena:textintro', { detail: view }));
         }
@@ -6046,11 +6056,17 @@ const OverlayHistory = (() => {
     let ignorePops = 0;   // eigene history.back()-Aufrufe
     let fromPop = false;  // Schliessen kommt gerade von der Zurueck-Taste
     let silent = 0;       // Schliessen beim Seitenwechsel: kein history.back() (der Wechsel legt selbst einen Eintrag an)
-    function opened(name, close) {
-        if (stack.length && stack[stack.length - 1].name === name) return; // schon offen (z.B. naechstes Bild)
+    let restoring = 0;    // Ebene wird passend zur Adresse wieder geoeffnet (Vor-/Zurueck-Taste): kein neuer Verlaufseintrag
+    function opened(name, close, url) {
+        if (stack.length && stack[stack.length - 1].name === name) { // schon offen (z.B. naechstes Bild)
+            if (url && !restoring) { try { history.replaceState(history.state, '', url); } catch (e) { /* egal */ } }
+            return;
+        }
         stack.push({ name, close });
-        history.pushState({ ...(history.state || {}), overlay: name, depth: stack.length, idx: ((history.state && history.state.idx) || 0) + 1 }, '', location.href);
+        if (restoring) return;
+        history.pushState({ ...(history.state || {}), overlay: name, depth: stack.length, idx: ((history.state && history.state.idx) || 0) + 1 }, '', url || location.href);
     }
+    function restore(fn) { restoring++; try { fn(); } finally { restoring--; } }
     function closed(name) {
         const i = stack.map((e) => e.name).lastIndexOf(name);
         if (i < 0) return;
@@ -6080,7 +6096,7 @@ const OverlayHistory = (() => {
     function backOr(fallback) {
         if (history.state && history.state.idx > 0) history.back(); else fallback();
     }
-    return { opened, closed, handlePop, quietly, backOr, swap };
+    return { opened, closed, handlePop, quietly, backOr, swap, restore };
 })();
 
 function switchView(viewName, updateUrl = true, artistSlug = null) {
@@ -6153,6 +6169,7 @@ function switchView(viewName, updateUrl = true, artistSlug = null) {
 // Support browser back and forward buttons
 window.addEventListener("popstate", (e) => {
     if (OverlayHistory.handlePop()) return; // erst offene Ebenen schliessen
+    if (window.openCollectionFromPath && window.openCollectionFromPath(true)) return; // Adresse einer Collection (z.B. Vorwaerts)
     const view = viewFromPath(window.location.pathname);
     const same = document.getElementById(view + 'View') && document.getElementById(view + 'View').classList.contains('active-view')
         && (view !== 'artist' || artistSlugFromPath(window.location.pathname) === currentArtistSlug);
@@ -7241,7 +7258,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     };
 
     try {
-      const response = await fetch(`${basePath}/${folderName}/info.txt`);
+      const response = await fetch(`${basePath}/${folderName}/info.txt`, { cache: 'no-cache' }); // immer den aktuellen Stand (Reihenfolge aus dem Editor)
       // Manche Server liefern fuer fehlende Dateien die Startseite (HTML) mit Status 200 aus
       const contentType = response.headers.get('content-type') || '';
       if (response.ok && !contentType.includes('text/html')) {
@@ -9617,7 +9634,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     // Spotlight aktiv: Name oben rechts ueber dem Zeitstrahl (Desktop)
     layoutEl.classList.toggle('spot-hero', !!spot);
     const asideName = document.getElementById('artistAsideName');
-    if (asideName) asideName.textContent = artistName(code);
+    if (asideName && asideName.textContent !== artistName(code)) asideName.textContent = artistName(code); // gleicher Name: nicht neu setzen (sonst bricht die Farbanimation ab)
 
     // --- Rechts: Zeitstrahl dieses Kuenstlers (ohne Eintraege: Spalte und Linie ausgeblendet) ---
     const items = timelineAllItems.filter((it) => it.artistCode === code);
@@ -10188,6 +10205,68 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   }
 
   // Collection aus der Galerie / von der Kuenstlerseite als ganze Ansicht oeffnen (Klick auf den Titel)
+  // ----- Eigene Adresse je Collection: /galerie/Herbst_Winter_2026 -----
+  // Nur gueltige Zeichen (A-Z, 0-9, _): Umlaute werden umschrieben, alles andere wird zu einem Unterstrich.
+  function slugWords(text) {
+    return String(text || '')
+      .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/Ä/g, 'Ae').replace(/Ö/g, 'Oe').replace(/Ü/g, 'Ue').replace(/ß/g, 'ss')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .split(/[^A-Za-z0-9]+/).filter(Boolean)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join('_');
+  }
+  // Gleicher Titel bei zwei Kuenstlern: der Name des Kuenstlers kommt dazu
+  function collectionSlug(title, artistCode) {
+    const base = slugWords(title);
+    if (!base) return '';
+    let clash = false;
+    document.querySelectorAll('#dynamicGallery .collection-wrapper').forEach((w) => {
+      const inf = w._info || {};
+      if (slugWords(inf.title) === base && (w.dataset.artist || inf.artist || '') !== (artistCode || '')) clash = true;
+    });
+    return clash && artistCode ? base + '_' + slugWords(artistName(artistCode)) : base;
+  }
+  function collectionUrl(item) {
+    const slug = collectionSlug(item && item.eventTitle, item && item.artistCode);
+    return slug ? VIEW_PATHS.gallery + '/' + slug : null;
+  }
+  function collectionSlugFromPath(pathname) {
+    const m = String(pathname || '').replace(/\/+$/, '').match(/^\/(?:galerie|gallery)\/([^\/]+)$/i);
+    return m ? decodeURIComponent(m[1]).toLowerCase() : null;
+  }
+  // Adresse zeigt auf eine Collection: oeffnen, sobald sie geladen ist (restore = ohne neuen Verlaufseintrag)
+  let openFromPathTimer = 0;
+  function openCollectionFromPath(restore) {
+    const want = collectionSlugFromPath(window.location.pathname);
+    if (!want) return false;
+    const overlay = document.getElementById('eventOverlay');
+    if (overlay && overlay.classList.contains('active')) return true;
+    clearInterval(openFromPathTimer);
+    const started = Date.now();
+    const tryOpen = () => {
+      const found = Array.from(document.querySelectorAll('#dynamicGallery .collection-wrapper')).find((w) => {
+        const inf = w._info || {};
+        return w._images && w._images.length && collectionSlug(inf.title, w.dataset.artist || inf.artist || '').toLowerCase() === want;
+      });
+      if (found) {
+        clearInterval(openFromPathTimer);
+        const run = () => openCollectionView(found);
+        if (restore) OverlayHistory.restore(run);
+        else { // erster Aufruf der Adresse: Verlauf hat nur diesen Eintrag -> Galerie darunter, Collection als Ebene darueber
+          try { history.replaceState(history.state, '', VIEW_PATHS.gallery); } catch (e) { /* egal */ }
+          run();
+        }
+      } else if (Date.now() - started > 20000) {
+        clearInterval(openFromPathTimer);
+        try { history.replaceState(history.state, '', VIEW_PATHS.gallery); } catch (e) { /* egal */ }
+      }
+    };
+    openFromPathTimer = setInterval(tryOpen, 150);
+    tryOpen();
+    return true;
+  }
+  window.openCollectionFromPath = openCollectionFromPath;
+  if (collectionSlugFromPath(window.location.pathname)) openCollectionFromPath(false); // Adresse direkt aufgerufen
+
   function openCollectionView(w) {
     const info = w._info || {};
     const images = w._images || [];
@@ -10352,7 +10431,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     if (introObserver) introObserver.observe(head); // grosser Titel leuchtet beim Oeffnen auf
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => eventTitleFit && eventTitleFit());
     heroImg.addEventListener('load', () => eventTitleFit && eventTitleFit(), { once: true });
-    OverlayHistory.opened('collection', closeEventOverlay);
+    OverlayHistory.opened('collection', closeEventOverlay, collectionUrl(item));
+    if (item.eventTitle) document.title = item.eventTitle + ' – ' + t('pageTitle');
     syncEventProfDot(item.artistCode || '');
     overlay.setAttribute('aria-hidden', 'false');
   }
@@ -10364,6 +10444,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const overlay = document.getElementById('eventOverlay');
     if (!overlay) return;
     OverlayHistory.closed('collection');
+    if (overlay.classList.contains('active')) document.title = t('pageTitle');
     overlay.classList.remove('active');
     overlay.setAttribute('aria-hidden', 'true');
     const dot = document.getElementById('eventProfDot');
@@ -10450,7 +10531,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
 
     const folder = images[0].src.slice(0, images[0].src.lastIndexOf('/'));
     try {
-      const res = await fetch(`${folder}/info.txt`);
+      const res = await fetch(`${folder}/info.txt`, { cache: 'no-cache' });
       const type = res.headers.get('content-type') || '';
       if (res.ok && !type.includes('text/html')) {
         let last = 0;
