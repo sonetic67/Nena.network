@@ -4080,6 +4080,20 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
 
     .event-logo { display: none; }
     .event-artist-dot { display: none; }
+    /* Handy: Titel oben links, bis man in der Kollektion scrollt (wie auf der Startseite) */
+    @media (max-width: 900px) {
+        .event-logo {
+            display: flex;
+            align-items: center;
+            position: fixed;
+            top: 0;
+            left: 2rem;
+            height: 60px;
+            z-index: 1510;
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
+        }
+        .event-overlay.scrolled .event-logo { transform: translateY(-100%); opacity: 0; pointer-events: none; }
+    }
     @media (min-width: 901px) {
         .event-logo {
             display: flex;
@@ -6048,6 +6062,12 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         scroller.addEventListener('touchcancel', reset, { passive: true });
     }
     pullToReload(document.getElementById('eventScroll'));
+    // Handy: Titel in der Kollektion verschwindet beim Scrollen (wie auf der Startseite)
+    (() => {
+      const sc = document.getElementById('eventScroll');
+      const ov = document.getElementById('eventOverlay');
+      if (sc && ov) sc.addEventListener('scroll', () => ov.classList.toggle('scrolled', sc.scrollTop > 20), { passive: true });
+    })();
 
     // ===== NACH OBEN (Handy, Galerie und Zeitstrahl) =====
     // Wer zwei Mal etwas langsamer oder drei Mal Richtung Anfang wischt, sieht kurz einen roten Winkel nach oben
@@ -10535,6 +10555,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     if (!overlay || !host || !scroller || !item || !item.images || item.images.length === 0) return;
 
     host.innerHTML = '';
+    overlay.classList.remove('scrolled');
     host.classList.toggle('has-artist', !!item.artistCode);
     const heroData = item.images[0];
     const others = item.images.slice(1);
