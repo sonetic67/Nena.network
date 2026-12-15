@@ -2637,8 +2637,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         width: max-content;
         -webkit-text-size-adjust: 100%; /* keine automatische Schriftvergroesserung (wuerde ueber den Rand schieben) */
         text-size-adjust: 100%;
-        color: var(--text-color);
-        opacity: 0.7;
+        color: var(--accent-red);
         font-family: "Anton", Impact, "Arial Narrow", sans-serif;
         font-size: 2rem;
         font-weight: 400;
@@ -2701,7 +2700,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
            der Name steht ganz rechts */
         #dynamicGallery .cover-mode .cover-meta, #dynamicGallery .cover-mode .cover-text { padding: 0 var(--nav-dot-right); }
         #dynamicGallery .cover-mode .cover-meta { margin-top: 1.1rem; }
-        #dynamicGallery .cover-mode .single-line-label strong.cover-title { opacity: 0.7; }
+        #dynamicGallery .cover-mode .single-line-label strong.cover-title { opacity: 0.85; }
         #dynamicGallery .cover-mode .cover-meta::before { content: ""; order: 0; flex: 1 1 0; } /* Abstand zwischen Untertitel und Rest */
         #dynamicGallery .cover-mode .cover-meta .label-subtitle { order: -1; } /* Datum wie der Name: Grossbuchstaben */
         #dynamicGallery .cover-mode .single-line-label .cover-meta .label-subtitle {
@@ -3586,12 +3585,20 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
        seinen Platz), dann der Name Buchstabe fuer Buchstabe (gleich in Schriftfarbe, ohne Farbwechsel). Zu: erst der Name hinein,
        dann das Bild zurueck in den Punkt. Kein weisser Rand. */
     /* roter Pfeil zurueck: links oben, gleich gross und gleich weit vom Rand wie der rote Punkt rechts */
-    /* Gestreckte Titel (Kollektionen, geoeffnete Kollektion, Lines) beim Erscheinen: umgekehrt zum Kuenstlernamen -
-       leuchten rot auf und werden Buchstabe fuer Buchstabe zur Schriftfarbe (hell: schwarz, dunkel: weiss).
-       --el = schon vergangene Zeit, wenn der Titel neu eingepasst wurde */
+    /* Gestreckte Titel (Kollektion am Handy, geoeffnete Kollektion, Lines) beim Erscheinen: leuchten in der Schriftfarbe
+       auf und werden Buchstabe fuer Buchstabe rot. --el = schon vergangene Zeit, wenn der Titel neu eingepasst wurde */
     .intro-play .ct-host .ct-l {
-        animation: titleLetterRed 0.45s ease-out forwards, titleLetterBack 1ms linear forwards;
+        animation: labelLetterLight 0.45s ease-out forwards, labelLetterRed 1ms linear forwards;
         animation-delay: calc(0s - var(--el, 0s)), calc(0.45s + var(--i) * var(--name-step) - var(--el, 0s));
+    }
+    /* Kollektionstitel am Desktop (Galerie + geoeffnete Kollektion): umgekehrt - leuchten rot auf und werden
+       Buchstabe fuer Buchstabe zur Schriftfarbe (hell: schwarz, dunkel: weiss) */
+    @media (min-width: 901px) {
+        .intro-play .coll-desc-title.ct-host .ct-l,
+        .event-head.intro-play .event-big-title.event-stretched .ct-l {
+            animation: titleLetterRed 0.45s ease-out forwards, titleLetterBack 1ms linear forwards;
+            animation-delay: calc(0s - var(--el, 0s)), calc(0.45s + var(--i) * var(--name-step) - var(--el, 0s));
+        }
     }
     @keyframes titleLetterRed {
         from { color: var(--text-color); }
@@ -3621,8 +3628,8 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         letter-spacing: 0;
         line-height: 1;
         white-space: nowrap;
-        color: var(--text-color);
-        opacity: 0.7;
+        color: var(--accent-red);
+        opacity: 0.85;
         transform-origin: left top;
         -webkit-text-size-adjust: 100%;
         text-size-adjust: 100%;
@@ -4195,8 +4202,8 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         width: max-content;
         -webkit-text-size-adjust: 100%;
         text-size-adjust: 100%;
-        color: var(--text-color);
-        opacity: 0.7;
+        color: var(--accent-red);
+        opacity: 0.85;
         font-family: "Anton", Impact, "Arial Narrow", sans-serif;
         font-size: inherit;
         font-weight: 400;
@@ -4217,6 +4224,11 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     }
     .coll-desc-title + .gallery-desc-inner { margin-top: 0.9rem; } /* der Titel setzt seinen eigenen Rand auf 0 */
     .coll-desc-title.coll-link:hover { color: var(--accent-red) !important; opacity: 1; }
+    /* Desktop: Kollektionstitel in der Schriftfarbe, etwas durchsichtiger (rot nur beim Aufleuchten) */
+    @media (min-width: 901px) {
+        #eventWrapper .event-big-title.event-stretched,
+        .coll-desc-title { color: var(--text-color); opacity: 0.7; }
+    }
 
     .event-artist {
         display: flex;
