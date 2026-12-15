@@ -7684,13 +7684,30 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       bar.addEventListener('pointercancel', up, { once: true });
     });
 
-    const fitTitle = () => {
+    // Titel: gestreckt ueber die ganze Breite, aber flacher als der Kollektionstitel
+    let titleWidth = 0;
+    const fitTitle = (force) => {
       if (!line.subtitle || !block.clientWidth) return;
       const w = block.clientWidth;
-      fitStretchedTitle(title, w, 0, Math.max(26, w * (desktopGridQuery.matches ? 0.06 : 0.085)));
+      if (w === titleWidth && force !== true) return; // nur bei anderer Breite neu (nicht bei jedem geladenen Bild)
+      titleWidth = w;
+      fitStretchedTitle(title, w, 0, Math.max(20, w * (desktopGridQuery.matches ? 0.04 : 0.06)));
     };
-    new ResizeObserver(() => { fitTitle(); sync(); }).observe(block);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTitle);
+    // Bilder fuellen immer die ganze Breite: passen alle hinein, werden sie gemeinsam hoeher (bis 1.8-fach),
+    // bis die Reihe genau so breit ist wie die Spalte; sonst wie gehabt zum Schieben
+    const fitRow = () => {
+      const items = Array.from(track.children);
+      if (!items.length || !track.clientWidth) return;
+      block.style.removeProperty('--line-h');
+      const base = items[0].offsetHeight;
+      if (!base) return;
+      const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
+      const sum = items.reduce((a, it) => a + (parseFloat(it.style.getPropertyValue('--r')) || 0.8), 0);
+      const free = track.clientWidth - gap * (items.length - 1);
+      if (base * sum < free) block.style.setProperty('--line-h', `${Math.floor(Math.min(base * 1.8, free / sum))}px`);
+    };
+    new ResizeObserver(() => { fitTitle(); fitRow(); sync(); }).observe(block);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitTitle(true));
 
     block._addImage = (entry) => {
       const item = document.createElement('div');
@@ -7704,6 +7721,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       img.addEventListener('load', () => {
         if (img.naturalWidth && img.naturalHeight) item.style.setProperty('--r', String(img.naturalWidth / img.naturalHeight));
         img.classList.add('is-loaded');
+        fitRow();
         sync();
         if (onChange) onChange();
       });
@@ -7715,6 +7733,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       item.appendChild(frame);
       track.appendChild(item);
       ImageLoader.add(img, entry.src, () => viewportDistance(frame));
+      fitRow();
       sync();
     };
     return block;
