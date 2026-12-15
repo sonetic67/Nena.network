@@ -11477,7 +11477,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const versions = spot.kind === 'versions' ? spot.wip.versions : null;
     const kicker = versions ? `${t('spotlight')} · ${workKind(spot.wip)}` : t('spotlight');
     text.appendChild(buildPickText({ ...d, artist: '' }, kicker)); // der Name steht schon gross auf der Seite
-    text.appendChild(pickLink('pick-open', versions && versions.length > 1 ? t('allVersions') : t('pickOpen'), () => openPoolItem(spot)));
+    if (!(versions && versions.length > 1)) text.appendChild(pickLink('pick-open', t('pickOpen'), () => openPoolItem(spot)));
     box.append(frame, text);
     if (versions && versions.length > 1) {
       // die aelteren Versionen als Leiste zum Durchscrollen (neueste steht gross daneben)
