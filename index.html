@@ -7281,14 +7281,29 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     if (!it) return null;
     return { src: it.src, title: it.isCollection ? it.eventTitle : (it.title || it.location || ''), description: it.description || it.dateText || '' };
   }
-  async function discoverLinked(info, onFound) {
+  // Gemischt: verknuepfte Eintraege ("=work:..") UND normale Bilder aus dem Ordner (z.B. im Editor neu hochgeladen)
+  // stehen in einer Reihenfolge - die Nummern aus info.txt (main, 1, 2, ...) entscheiden.
+  async function discoverLinked(info, onFound, folderPath, exts) {
     await settleWithin(timelineReady, 15000); // Zeitstrahl und Werke muessen da sein
-    const keys = Object.keys(info.links).sort((a, b) => (a === 'main' ? -1 : b === 'main' ? 1 : Number(a) - Number(b)));
+    let files = {};
+    try {
+      const r = await fetch('/collection/images.json', { cache: 'no-cache' });
+      const manifest = r.ok ? await r.json() : null;
+      ((manifest && manifest[folderPath.replace(/^\/collection\//, '')]) || []).forEach((f) => { files[f.replace(/\.[^.]+$/, '').toLowerCase()] = f; });
+    } catch (e) { files = {}; }
+    const isKey = (k) => k === 'main' || /^\d+$/.test(k);
+    const keys = [...new Set([...Object.keys(info.links), ...Object.keys(info.captions).filter(isKey), ...Object.keys(files).filter(isKey)])]
+      .sort((a, b) => (a === 'main' ? -1 : b === 'main' ? 1 : Number(a) - Number(b)));
     let count = 0;
     for (const key of keys) {
-      const linked = linkedEntryFor(info.links[key]);
-      if (!linked) { console.warn(`Collection "${info.title}": Verknuepfung ${key} -> ${info.links[key]} nicht gefunden`); continue; }
-      await onFound(linked.src, key, count++, linked);
+      if (info.links[key]) {
+        const linked = linkedEntryFor(info.links[key]);
+        if (!linked) { console.warn(`Collection "${info.title}": Verknuepfung ${key} -> ${info.links[key]} nicht gefunden`); continue; }
+        await onFound(linked.src, key, count++, linked);
+      } else {
+        const path = files[key] ? `${folderPath}/${files[key]}` : await findImage(`${folderPath}/${key}`, exts);
+        if (path) await onFound(path, key, count++);
+      }
     }
     return count;
   }
@@ -7882,7 +7897,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       }
     };
     const infoNow = await infoPromise;
-    if (Object.keys(infoNow.links).length) await discoverLinked(infoNow, onEntry);   // verknuepfte Collection
+    if (Object.keys(infoNow.links).length) await discoverLinked(infoNow, onEntry, `${basePath}/${folder}`, COLLECTION_IMAGE_EXTENSIONS);   // verknuepfte Collection
     else await discoverImages(`${basePath}/${folder}`, COLLECTION_IMAGE_EXTENSIONS, onEntry);
 
     // Weniger Bilder als in info.txt angegeben: Textkachel ans Ende
