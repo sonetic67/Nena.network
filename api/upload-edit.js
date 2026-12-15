@@ -16,6 +16,11 @@
 //           added (optional) = neue Bilder [{ sha, receipt }] (vorher ueber /api/upload-image); in order und captions
 //           heissen sie "new0", "new1", ... und koennen an jeder Stelle stehen, auch als Hauptbild
 //           Bildtexte (nach bisherigem Namen) und breite Bilder ("dc") wandern mit
+//           removed (optional) = bisherige Bilder, die wegfallen ["3", ...] (dann nicht in order)
+//           replaced (optional) = { "2": { sha, receipt } } - Bild ersetzen, Name und Bildtext bleiben
+//           lines (optional) = Lines (horizontale Bildreihen): [{ subtitle, text, items: ["2", "new0", ...] }];
+//             die Bilder einer Line stehen in order direkt hintereinander, nie das Hauptbild. Mit lines wird der
+//             Bilder-Teil von info.txt neu geschrieben:  line: UNTERTITEL / line text: ... / 2: ... / 3: / line end
 //   { action: "text", type: "timeline", entry, title, heading, description,
 //     broll: [{ file: "b2_skizze.jpg", title: "skizze", changed: true }, ...] }   (B-Roll in neuer Reihenfolge)
 //        -> Titel (benennt Bild und B-Roll-Ordner um), Ueberschrift und Beschreibung der B-Roll (info.txt),
@@ -312,7 +317,11 @@ async function replaceImage(body, artist, tree) {
 }
 
 // ---------- Texte einer Kollektion ----------
-const KEY_LINE = /^(title|subtitle|date|artist|desc|description\s*[12]?|main|\d+)\s*:/i;
+const KEY_LINE = /^(title|subtitle|date|artist|desc|description\s*[12]?|main|\d+|line|line\s+text)\s*:|^line\s*end\b/i;
+const LINE_START = /^line\s*:\s*(.*)$/i;
+const LINE_TEXT = /^line\s+text\s*:\s*(.*)$/i;
+const LINE_END = /^line\s*end\b/i;
+const MAX_LINES = 12;
 const PLACEMENT = /^(desc|description)\s*:\s*[12]\s*$/i; // "desc: 1" = wo die Beschreibungs-Kachel steht
 
 // "dc" am Anfang eines Bildtextes hiesse "breites Bild" - so wie beim Hochladen entschaerfen
@@ -369,6 +378,42 @@ function rewriteInfo(old, { title, subtitle, description, captions, wide }) {
   return `${text}\n`;
 }
 
+// info.txt mit Lines: Kopf (Titel, Untertitel, Beschreibung, Datum, ...) wie rewriteInfo, danach alle Bilder in
+// Reihenfolge neu - Lines als Block:  line: UNTERTITEL / line text: ... / 2: ... / 3: / line end
+// rows = [{ key: "main"|"1"|..., caption, wide }], lines = [{ subtitle, text, from, to }] (Positionen in rows)
+function buildInfoWithLines(old, { title, subtitle, description, rows, lines }) {
+  const head = rewriteInfo(old, { title, subtitle, description, captions: {}, wide: null }).split('\n');
+  const kept = [];
+  for (let i = 0; i < head.length;) {
+    const t = head[i].trim();
+    if (/^(main|\d+)\s*:/i.test(t) || LINE_START.test(t) || LINE_END.test(t) || PLACEMENT.test(t)) { i += 1; continue; }
+    if (LINE_TEXT.test(t)) {
+      i += 1;
+      while (i < head.length && !KEY_LINE.test(head[i].trim())) i += 1; // Folgezeilen des alten Line-Texts
+      continue;
+    }
+    kept.push(head[i]);
+    i += 1;
+  }
+  const out = [kept.join('\n').replace(/\n{3,}/g, '\n\n').trim(), ''];
+  rows.forEach((r, i) => {
+    const L = lines.find((l) => l.from === i);
+    if (L) {
+      if (out[out.length - 1] !== '') out.push('');
+      out.push(`line: ${L.subtitle}`.trimEnd());
+      if (L.text) {
+        const parts = L.text.split('\n');
+        out.push(`line text: ${parts[0]}`, ...parts.slice(1));
+      }
+    }
+    const inLine = lines.some((l) => i >= l.from && i <= l.to);
+    const cap = `${r.wide && !inLine ? 'dc ' : ''}${r.caption || ''}`.trim();
+    if (cap || inLine) out.push(`${r.key}:${cap ? ` ${cap}` : ''}`);
+    if (lines.some((l) => l.to === i)) out.push('line end', '');
+  });
+  return `${out.join('\n').replace(/\n{3,}/g, '\n\n').trim()}\n`;
+}
+
 async function editCollectionText(body, artist, tree) {
   const m = String(body.key || '').match(/^(\d+)\/collection(\d+)$/);
   if (!m) return { status: 400, error: 'Unbekannte Kollektion' };
@@ -397,20 +442,55 @@ async function editCollectionText(body, artist, tree) {
   for (const a of added) {
     if (!a || !checkReceipt(a.sha, artist, a.receipt)) return { status: 400, error: 'Ein neues Bild fehlt - bitte nochmal auswählen' };
   }
-  if (images.length + added.length > 31) return { status: 400, error: 'Höchstens 31 Bilder pro Kollektion' };
   const isNew = (key) => /^new\d+$/.test(key);
+  const stale = { status: 409, error: 'Die Bilder haben sich inzwischen geändert – bitte neu laden und nochmal versuchen.' };
 
-  // neue Reihenfolge (die bisherigen Namen + die neuen, jedes Bild genau einmal)
-  const all = current.map((c) => c.key).concat(added.map((_, i) => `new${i}`));
+  // wegfallende und ersetzte Bilder
+  const removed = Array.isArray(body.removed) ? [...new Set(body.removed.map((x) => String(x).toLowerCase()))] : [];
+  if (removed.some((key) => !current.some((c) => c.key === key))) return stale;
+  const replaced = new Map();
+  if (body.replaced && typeof body.replaced === 'object') {
+    for (const [key, r] of Object.entries(body.replaced)) {
+      const k2 = String(key).toLowerCase();
+      if (!current.some((c) => c.key === k2) || removed.includes(k2)) return stale;
+      if (!r || !checkReceipt(r.sha, artist, r.receipt)) return { status: 400, error: 'Ein Ersatzbild fehlt - bitte nochmal auswählen' };
+      replaced.set(k2, r.sha);
+    }
+  }
+  const kept = current.filter((c) => !removed.includes(c.key));
+  if (kept.length + added.length < 1) return { status: 400, error: 'Mindestens ein Bild muss bleiben – sonst lösche die ganze Kollektion.' };
+  if (kept.length + added.length > 31) return { status: 400, error: 'Höchstens 31 Bilder pro Kollektion' };
+
+  // neue Reihenfolge (die bleibenden Namen + die neuen, jedes Bild genau einmal)
+  const all = kept.map((c) => c.key).concat(added.map((_, i) => `new${i}`));
   let order = all;
   if (Array.isArray(body.order)) {
     const want = body.order.map((x) => String(x).toLowerCase());
-    if (want.length !== all.length || new Set(want).size !== want.length || want.some((x) => !all.includes(x))) {
-      return { status: 409, error: 'Die Bilder haben sich inzwischen geändert – bitte neu laden und nochmal versuchen.' };
-    }
+    if (want.length !== all.length || new Set(want).size !== want.length || want.some((x) => !all.includes(x))) return stale;
     order = want;
   }
-  const moved = added.length > 0 || order.some((key, i) => key !== current[i].key);
+  const moved = added.length > 0 || removed.length > 0 || order.some((key, i) => key !== current[i].key);
+
+  // Lines: Positionen in order (die Bilder einer Line direkt hintereinander, nie das Hauptbild)
+  let lines = null;
+  if (Array.isArray(body.lines)) {
+    if (body.lines.length > MAX_LINES) return { status: 400, error: `Höchstens ${MAX_LINES} Lines pro Kollektion` };
+    lines = [];
+    const used = new Set();
+    for (const l of body.lines) {
+      const items = (Array.isArray(l && l.items) ? l.items : []).map((x) => String(x).toLowerCase());
+      if (!items.length) continue; // leere Line faellt weg
+      const pos = items.map((key) => order.indexOf(key));
+      if (pos.some((p) => p < 0) || items.some((key) => used.has(key))) return stale;
+      const from = Math.min(...pos);
+      const to = Math.max(...pos);
+      if (from === 0) return { status: 400, error: 'Das Hauptbild kann nicht in einer Line stehen.' };
+      if (to - from + 1 !== items.length) return { status: 400, error: 'Die Bilder einer Line müssen zusammen stehen – bitte neu laden.' };
+      items.forEach((key) => used.add(key));
+      lines.push({ subtitle: cleanLine(l.subtitle, 60).toUpperCase(), text: cleanText(l.text, 1500), from, to });
+    }
+    lines.sort((a, b) => a.from - b.from);
+  }
 
   const files = [];
   const captions = {};
@@ -418,6 +498,7 @@ async function editCollectionText(body, artist, tree) {
   if (!moved) {
     // nur Texte: Bildtexte bleiben bei ihrem Bild
     current.forEach((c) => { if (givenFor(c.key) !== undefined) captions[c.key] = captionText(givenFor(c.key)); });
+    replaced.forEach((sha, key) => { const c = current.find((x) => x.key === key); if (c.e.sha !== sha) files.push({ path: c.e.path, sha }); });
   } else {
     // Bilder neu benennen: erstes = Hauptbild, dann 1, 2, ... (Bildtext und "breit" wandern mit)
     const wideOld = new Set(String(old).split('\n').map((l) => l.trim().match(/^(main|\d+)\s*:\s*dc(\s+|$)/i)).filter(Boolean).map((mm) => mm[1].toLowerCase()));
@@ -431,7 +512,7 @@ async function editCollectionText(body, artist, tree) {
       } else {
         const src = current.find((c) => c.key === oldKey).e;
         const name = src.path.slice(base.length);
-        wanted.set(`${base}${newKey}${name.slice(name.lastIndexOf('.')).toLowerCase()}`, src.sha);
+        wanted.set(`${base}${newKey}${name.slice(name.lastIndexOf('.')).toLowerCase()}`, replaced.get(oldKey) || src.sha);
       }
       const oldCaption = givenFor(oldKey);
       captions[newKey] = captionText(oldCaption !== undefined ? oldCaption : '');
@@ -450,10 +531,34 @@ async function editCollectionText(body, artist, tree) {
     });
   }
 
-  const content = rewriteInfo(old, { title, subtitle, description, captions, wide });
+  let content;
+  if (lines) {
+    // alle Bilder der Reihe nach (endgueltige Namen), Bildtext aus der Anfrage oder aus der alten Datei
+    const oldCaption = (key) => {
+      const line = String(old).split('\n').map((l) => l.trim()).find((l) => new RegExp(`^${key}\\s*:`, 'i').test(l));
+      return line ? line.replace(/^[^:]*:\s*/, '').replace(/^dc(\s+|$)/i, '').trim() : '';
+    };
+    const wideOld = new Set(String(old).split('\n').map((l) => l.trim().match(/^(main|\d+)\s*:\s*dc(\s+|$)/i)).filter(Boolean).map((mm) => mm[1].toLowerCase()));
+    const rows = order.map((key, i) => {
+      const finalKey = moved ? (i === 0 ? 'main' : String(i)) : key;
+      const given = givenFor(key);
+      return {
+        key: finalKey,
+        caption: given !== undefined ? captionText(given) : (isNew(key) ? '' : oldCaption(key)),
+        wide: !isNew(key) && wideOld.has(key)
+      };
+    });
+    content = buildInfoWithLines(old, { title, subtitle, description, rows, lines });
+  } else {
+    content = rewriteInfo(old, { title, subtitle, description, captions, wide });
+  }
   if (content === old && !files.length) return { status: 200, data: { ok: true, type: 'text', unchanged: true, check: { wait: 0 } } };
   if (content !== old) files.push({ path: `${base}info.txt`, content });
-  const what = added.length ? `${added.length} ${added.length === 1 ? 'Bild' : 'Bilder'} hinzugefuegt` : (moved ? 'Kollektion umsortiert' : 'Texte geaendert');
+  const what = [
+    added.length ? `${added.length} ${added.length === 1 ? 'Bild' : 'Bilder'} hinzugefuegt` : '',
+    removed.length ? `${removed.length} ${removed.length === 1 ? 'Bild' : 'Bilder'} geloescht` : '',
+    replaced.size ? `${replaced.size} ${replaced.size === 1 ? 'Bild' : 'Bilder'} ersetzt` : ''
+  ].filter(Boolean).join(', ') || (moved ? 'Kollektion umsortiert' : 'Texte geaendert');
   const commit = await commitFiles(files, `${what}: ${title} (collection${k}), Kuenstler ${owner}`);
   // ohne neue info.txt (z.B. nur Bilder ohne Bildtexte) am neuen Hauptbild/letzten Bild erkennen, dass es online ist
   const check = content !== old ? { path: `${base}info.txt`, content } : { wait: 90 };
@@ -626,3 +731,4 @@ module.exports = async function handler(req, res) {
   }
 };
 module.exports.rewriteInfo = rewriteInfo; // fuer Tests
+module.exports.buildInfoWithLines = buildInfoWithLines;

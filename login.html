@@ -213,6 +213,27 @@
         .text-captions .row-buttons { grid-column: 2; }
     }
     .text-captions .meta { margin: 0 0 0.3rem; }
+    .text-captions .row-buttons { flex-wrap: wrap; }
+    .text-captions li.is-removed img, .text-captions li.is-removed input { opacity: 0.35; }
+    .text-captions li.is-removed .meta { color: var(--red); }
+    /* Line im Editor: eigener Block mit rotem Rand links */
+    .text-captions li.line-block {
+        display: block;
+        margin: 0.8rem 0;
+        padding: 0.8rem 0 0.8rem 0.9rem;
+        border-left: 2px solid var(--red);
+        border-bottom: 1px solid var(--line);
+    }
+    .line-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-bottom: 0.5rem; }
+    .line-label { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--red); }
+    .line-block > input, .line-block > textarea { width: 100%; margin-top: 0.4rem; }
+    .line-block > textarea { min-height: 5rem; }
+    .line-items { margin-top: 0.4rem; }
+    .line-items li:last-child { border-bottom: 0; }
+    .line-actions { margin-top: 0.4rem; flex-wrap: wrap; }
+    .line-actions .button, .line-actions button { margin: 0; color: var(--text); }
+    .line-picker { margin-top: 0.6rem; }
+    .line-picker[hidden], .line-empty[hidden] { display: none; }
 
     .progress { margin-top: 1rem; font-size: 0.85rem; color: var(--sub); min-height: 1.3em; }
     .done-title { font-size: 1.1rem; font-weight: 700; margin: 1rem 0 0.5rem; }
@@ -878,14 +899,17 @@
             <p class="hint">Leerzeile = neuer Absatz.</p>
             <h2>Bilder und Bildtexte</h2>
             <p class="hint" style="margin-top:0">„Hauptbild“ antippen oder mit ↑ nach oben schieben – das oberste ist das Hauptbild.
-                Neue Bilder kommen unten dazu.</p>
+                Neue Bilder kommen unten dazu. Löschen und Ersetzen passieren erst beim Speichern.</p>
             <ul class="broll-list text-captions" id="txtCaptions"></ul>
             <div class="actions" style="margin-top:0.8rem">
                 <label class="button quiet" style="margin:0;color:var(--text)">
                     Neue Bilder hinzufügen
                     <input type="file" id="txtFiles" accept="image/*" multiple hidden>
                 </label>
+                <button type="button" class="quiet" id="txtAddLine">Line hinzufügen</button>
             </div>
+            <p class="hint">Eine Line ist eine Reihe von Bildern nebeneinander (zum Seitwärts-Schieben) mit eigenem Untertitel und Text.
+                Bilder dafür lädst du direkt in die Line hoch oder holst sie aus der Kollektion.</p>
             <label class="check autocorrect-row"><input type="checkbox" class="autocorrect" checked>
                 <span>Rechtschreibung prüfen und korrigieren</span></label>
             <p class="error" id="txtError"></p>
@@ -893,6 +917,22 @@
             <div class="actions">
                 <button type="submit" id="txtButton">Speichern</button>
                 <button type="button" class="quiet" id="txtCancel">Abbrechen</button>
+            </div>
+        </form>
+    </section>
+
+    <!-- ===== WERK IN ARBEIT / ZYKLUS BEARBEITEN (aus der Vorschau) ===== -->
+    <section id="workView" hidden>
+        <form id="workForm" novalidate>
+            <h1 id="workHeading">Zyklus bearbeiten</h1>
+            <p class="hint" id="workWhere" style="margin-top:0"></p>
+            <p class="hint">Stände ordnen, benennen, einzeln entfernen oder neue hinzufügen; dazu Titel, Text und Übergang.</p>
+            <div id="workEditBox"></div>
+            <p class="error" id="workError"></p>
+            <div class="progress" id="workProgress"></div>
+            <div class="actions">
+                <button type="submit" id="workButton">Speichern</button>
+                <button type="button" class="quiet" id="workCancel">Abbrechen</button>
             </div>
         </form>
     </section>
@@ -1076,7 +1116,7 @@
     const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 
     const $ = (id) => document.getElementById(id);
-    const views = ['loginView', 'agreementView', 'menuView', 'uploadView', 'doneView', 'setupView', 'textView', 'tlTextView', 'cycleView'];
+    const views = ['loginView', 'agreementView', 'menuView', 'uploadView', 'doneView', 'setupView', 'textView', 'tlTextView', 'cycleView', 'workView'];
     const show = (id) => views.forEach((v) => { $(v).hidden = v !== id; });
 
     let artistNames = {};
@@ -2197,16 +2237,19 @@
     }
 
     // Profil-Einstellungen: jedes Werk mit Titel, Text und Staenden
+    // wo die Werke stehen: Profil (alle) oder die Bearbeiten-Ansicht aus der Vorschau (nur eines)
+    let worksView = { box: 'worksBox', only: null, progress: 'profileProgress', error: 'profileError' };
     function renderWorks() {
-        const box = $('worksBox');
+        const box = $(worksView.box);
         box.innerHTML = '';
-        if (!profile.works.length) {
+        const shown = profile.works.filter((w) => !worksView.only || w.id === worksView.only);
+        if (!shown.length) {
             const p = document.createElement('p');
             p.className = 'hint';
-            p.textContent = 'Noch kein Werk in Arbeit und kein Zyklus.';
+            p.textContent = worksView.only ? 'Gelöscht – mit „Speichern“ übernehmen.' : 'Noch kein Werk in Arbeit und kein Zyklus.';
             box.appendChild(p);
         }
-        profile.works.forEach((w) => {
+        shown.forEach((w) => {
             const block = document.createElement('div');
             block.className = 'work-block';
             const title = document.createElement('input');
@@ -2284,7 +2327,7 @@
             file.multiple = true;
             file.hidden = true;
             file.addEventListener('change', async () => {
-                const items = await prepareImages(file.files, $('profileProgress'), $('profileError'));
+                const items = await prepareImages(file.files, $(worksView.progress), $(worksView.error));
                 file.value = '';
                 if (!items.length) return;
                 if (w.cycle) change(w.versions.slice().reverse().concat(items.map((item) => ({ item, date: '', label: '' }))).slice(0, 30));
@@ -3341,6 +3384,9 @@
         if (holder.closest('.artist-profile-section')) {
             return tabFromPath(currentSitePath()) === 'profile' ? { kind: 'profile', holder, img } : null;
         }
+        // Werk in Arbeit / Zyklus (steht im eigenen Profil): nur die eigenen
+        const workEl = holder.closest('[data-work]');
+        if (workEl) return workEl.dataset.work && workEl.dataset.artist === session.artist ? { kind: 'work', el: workEl, holder, img, id: workEl.dataset.work } : null;
         const entryEl = holder.closest('[data-entry]');
         if (entryEl) return canEdit(entryEl.dataset.artist) ? { kind: 'timeline', el: entryEl, holder, img } : null;
         const coll = holder.closest(COLLECTION);
@@ -3456,6 +3502,7 @@
 
     function openEditMenu(t) {
         if (t.kind === 'profile') { goProfileEdit(); return; }
+        if (t.kind === 'work') { openWorkMenu(t); return; }
         if (t.kind === 'text') { openTextEditor(t); return; }
         if (t.kind === 'ttext') { openTimelineEditor(t); return; }
         const d = describe(t);
@@ -3480,6 +3527,13 @@
                 editButton('In Zyklus umwandeln', 'quiet', () => { const j = editJob; closeEdit(); openCycleConvert(j); }),
                 editButton('Eintrag löschen', '', () => confirmStep('timeline')),
                 cancel);
+        } else if (window.matchMedia('(max-width: 900px)').matches) {
+            // Handy: nur zwei Wege - alles Weitere (Bilder, Texte, Lines, Ersetzen, Loeschen) in der Bearbeiten-Ansicht
+            $('editSub').textContent = d.sub.replace(/^Hauptbild · /, '');
+            setActions(
+                editButton('Kollektion bearbeiten', 'quiet', () => { const j = editJob; closeEdit(); openTextEditor(j); }),
+                editButton('Kollektion löschen', '', () => confirmStep('collection')),
+                cancel);
         } else {
             const single = d.count < 2;
             setActions(replace,
@@ -3491,8 +3545,125 @@
         $('editModal').hidden = false;
     }
 
-    // ---------- Texte einer Kollektion bearbeiten (im Seitenfenster) ----------
+    // ---------- Werk in Arbeit / Zyklus aus der Vorschau: Bearbeiten (alle Staende, Texte) oder Loeschen ----------
+    let workJob = null;
+    function openWorkMenu(t) {
+        if (pending.has(`work:${t.id}`)) { toast('Bitte warten, bis die letzte Änderung online ist – danach lädt die Vorschau neu.', 'bad'); return; }
+        const cycle = t.el.dataset.cycle === '1';
+        editJob = { ...t, artist: t.el.dataset.artist, title: t.el.dataset.title || '' };
+        $('editHeading').textContent = cycle ? 'Zyklus' : 'Werk in Arbeit';
+        $('editWhat').textContent = t.el.dataset.title || 'Ohne Titel';
+        $('editSub').textContent = [cycle ? 'Zyklus' : 'In Arbeit', t.el.dataset.date].filter(Boolean).join(' · ');
+        $('editThumb').src = t.img.currentSrc || t.img.src || '';
+        $('editText').textContent = '';
+        $('editError').textContent = '';
+        $('editProgress').textContent = '';
+        setActions(
+            editButton(cycle ? 'Zyklus bearbeiten' : 'Werk bearbeiten', 'quiet', () => { const j = editJob; closeEdit(); openWorkEditor(j); }),
+            editButton(cycle ? 'Zyklus löschen' : 'Werk löschen', '', () => confirmWorkDelete()),
+            editButton('Abbrechen', 'link', closeEdit));
+        $('editModal').hidden = false;
+    }
+    function confirmWorkDelete() {
+        const j = editJob;
+        if (!j) return;
+        const cycle = j.el.dataset.cycle === '1';
+        $('editHeading').textContent = cycle ? 'Zyklus löschen?' : 'Werk löschen?';
+        $('editText').textContent = `Willst du „${j.title || 'Ohne Titel'}“ wirklich löschen – mit allen Ständen, der B-Roll und den Texten?`;
+        setActions(
+            editButton('Löschen', '', () => deleteWork(j)),
+            editButton('Zurück', 'quiet', () => openWorkMenu(j)));
+    }
+    async function saveWorks(works, progressEl) {
+        const payload = await worksPayload(works, progressEl);
+        const res = await api('/api/upload-profile', { method: 'POST', body: JSON.stringify({ partial: true, works: payload }) });
+        lastEntry = res;
+        profileLoadedFor = null; // beim naechsten Oeffnen frisch laden
+        return res.profile ? { path: `profiles/${session.artist}.json`, content: JSON.stringify(res.profile, null, 2) } : { wait: 90 };
+    }
+    async function deleteWork(j) {
+        if (busy) return;
+        busy = true;
+        $('editError').textContent = '';
+        $('editProgress').textContent = 'Wird gelöscht …';
+        try {
+            await loadProfile(true);
+            if (!profile || !profile.works.some((w) => w.id === j.id)) throw new Error('Das Werk gibt es nicht (mehr) – bitte neu laden.');
+            const check = await saveWorks(profile.works.filter((w) => w.id !== j.id), $('editProgress'));
+            closeEdit();
+            markPending(j, 'delete');
+            toast('Gelöscht. Die Seite wird aktualisiert … (meist 1–2 Minuten)');
+            waitOnline(check, 0, j, 'delete');
+        } catch (e) {
+            if (e.status === 401 || e.code === 'agreement') { await refresh(); return; }
+            $('editError').textContent = e.message;
+        } finally {
+            busy = false;
+            $('editProgress').textContent = '';
+        }
+    }
+    async function openWorkEditor(t) {
+        $('workError').textContent = '';
+        $('workProgress').textContent = 'Wird geladen …';
+        $('workEditBox').innerHTML = '';
+        $('workButton').disabled = true;
+        $('workHeading').textContent = t.el.dataset.cycle === '1' ? 'Zyklus bearbeiten' : 'Werk bearbeiten';
+        $('workWhere').textContent = [t.el.dataset.title, t.el.dataset.date].filter(Boolean).join(' · ');
+        openSheet('workView');
+        try {
+            await loadProfile(true);
+        } catch (e) { /* Fehler zeigt unten */ }
+        const w = profile && profile.works.find((x) => x.id === t.id);
+        $('workProgress').textContent = '';
+        if (!w) { $('workError').textContent = 'Das Werk gibt es nicht (mehr) – bitte neu laden.'; return; }
+        workJob = { t, backup: JSON.stringify(profile.works) };
+        worksView = { box: 'workEditBox', only: t.id, progress: 'workProgress', error: 'workError' };
+        renderWorks();
+        $('workButton').disabled = false;
+    }
+    function endWorkEditor(discard) {
+        if (workJob && discard && profile) {
+            profile.works.forEach((w) => w.versions.forEach((v) => { if (v.item) URL.revokeObjectURL(v.item.url); }));
+            profile.works = JSON.parse(workJob.backup);
+            profile.worksChanged = false;
+        }
+        workJob = null;
+        worksView = { box: 'worksBox', only: null, progress: 'profileProgress', error: 'profileError' };
+        if (profile) renderWorks();
+    }
+    async function submitWork(ev) {
+        ev.preventDefault();
+        const j = workJob;
+        if (!j || busy) return;
+        busy = true;
+        $('workButton').disabled = true;
+        $('workError').textContent = '';
+        $('workProgress').textContent = 'Wird gespeichert …';
+        try {
+            const check = await saveWorks(profile.works, $('workProgress'));
+            closeSheet();
+            endWorkEditor(false);
+            const job = { kind: 'work', id: j.t.id, el: j.t.el, holder: j.t.el };
+            pending.add(`work:${j.t.id}`);
+            toast('Gespeichert. Die Seite wird aktualisiert … (meist 1–2 Minuten)');
+            waitOnline(check, 0, job, 'text');
+        } catch (e) {
+            if (e.status === 401 || e.code === 'agreement') { await refresh(); return; }
+            $('workError').textContent = e.message;
+        } finally {
+            busy = false;
+            $('workButton').disabled = false;
+            if ($('workProgress').textContent === 'Wird gespeichert …') $('workProgress').textContent = '';
+        }
+    }
+
+    // ---------- Kollektion bearbeiten (im Seitenfenster): Titel, Texte, Bilder und Lines ----------
+    // Oben die Liste aller Eintraege: Bilder (Spalte) und Lines (horizontale Bildreihen mit eigenen Bildern).
+    // Das oberste Bild ist das Hauptbild. Loeschen und Ersetzen werden erst beim Speichern ausgefuehrt.
     let textJob = null;
+    const TXT_MAX = 31;
+    const imgCount = (j) => j.entries.reduce((n, e) => n + (e.kind === 'line' ? e.items.length : 1), 0);
+    const allImages = (j) => j.entries.flatMap((e) => (e.kind === 'line' ? e.items : [e]));
     function openTextEditor(t) {
         if (!t) return;
         if (pending.has(`coll:${t.key}`) || pending.has(`artist:${t.el.dataset.artist}`)) {
@@ -3506,17 +3677,34 @@
             const file = String(im.src || '').split('/').pop() || '';
             const key = /^main\./i.test(file) ? 'main' : String(parseInt(file, 10));
             const cap = (info.captions || {})[key];
-            return { key, src: im.src, caption: cap ? (cap.raw || '') : '' };
+            return { kind: 'img', key, src: im.src, caption: cap ? (cap.raw || '') : '' };
         }).filter((im) => im.key === 'main' || /^\d+$/.test(im.key));
+        // Lines aus der Vorschau: Bilder einer Line kommen in ihren Block (dort, wo ihr erstes Bild stand)
+        const lineOf = info.lineOf || {};
+        const infoLines = Array.isArray(info.lines) ? info.lines : [];
+        const entries = [];
+        const blocks = new Map();
+        images.forEach((im) => {
+            const n = im.key === 'main' ? undefined : lineOf[im.key];
+            if (n === undefined || !infoLines[n]) { entries.push(im); return; }
+            let ln = blocks.get(n);
+            if (!ln) {
+                ln = { kind: 'line', subtitle: infoLines[n].subtitle || '', text: infoLines[n].text || '', items: [] };
+                ln.orig = { subtitle: ln.subtitle, text: ln.text };
+                blocks.set(n, ln);
+                entries.push(ln);
+            }
+            ln.items.push(im);
+        });
         const artist = t.el.dataset.artist;
-        if (textJob) textJob.images.forEach((im) => { if (im.item) URL.revokeObjectURL(im.item.url); });
-        textJob = { key: t.key, artist, el: t.el, oldTitle: info.title || '', images, original: {} };
+        if (textJob) allImages(textJob).forEach((im) => { if (im.item) URL.revokeObjectURL(im.item.url); if (im.repl) URL.revokeObjectURL(im.repl.url); });
+        textJob = { key: t.key, artist, el: t.el, oldTitle: info.title || '', entries, original: {}, added: 0 };
         $('textWhere').textContent = `${info.title || t.key}${artist !== session.artist ? ` · ${nameOf(artist)}` : ''}`;
         $('txtTitle').value = info.title || '';
         $('txtSubtitle').value = info.subtitle || '';
         $('txtDesc').value = info.description || '';
         $('txtCaptions').innerHTML = '';
-        images.forEach(textRow);
+        entries.forEach((e) => { if (e.kind === 'line') { lineBlock(e); e.items.forEach(textRow); } else textRow(e); });
         renderTextImages();
         ['txtTitle', 'txtSubtitle', 'txtDesc'].forEach((id) => { textJob.original[id] = $(id).value; });
         $('txtError').textContent = '';
@@ -3525,18 +3713,42 @@
         openSheet('textView');
     }
 
-    // Eine Zeile der Bilderliste: Vorschau, Bildtext, "Hauptbild" (ein Tipp nach ganz oben), ↑ und bei neuen Bildern ×
+    // wo steht ein Bild: { list (entries oder items einer Line), i, line }
+    function whereIs(im) {
+        const j = textJob;
+        const top = j.entries.indexOf(im);
+        if (top >= 0) return { list: j.entries, i: top, line: null };
+        for (const e of j.entries) {
+            if (e.kind !== 'line') continue;
+            const i = e.items.indexOf(im);
+            if (i >= 0) return { list: e.items, i, line: e };
+        }
+        return null;
+    }
+    function smallButton(label, aria, onClick) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'quiet';
+        b.textContent = label;
+        if (aria) b.setAttribute('aria-label', aria);
+        b.addEventListener('click', onClick);
+        return b;
+    }
+    function rowThumb(img, im) {
+        if (im.repl) { img.src = im.repl.url; return; }
+        if (im.item) { img.src = im.item.url; return; }
+        img.dataset.fallback = '';
+        img.src = `/_vercel/image?url=${encodeURIComponent(im.src)}&w=640&q=60`;
+    }
+
+    // Eine Bild-Zeile: Vorschau, Bildtext und Knoepfe (Hauptbild, ↑, aus der Line, Ersetzen, Loeschen)
     function textRow(im) {
         const li = document.createElement('li');
         const img = document.createElement('img');
         img.alt = '';
         img.loading = 'lazy';
-        if (im.item) {
-            img.src = im.item.url; // neues Bild: lokale Vorschau
-        } else {
-            img.src = `/_vercel/image?url=${encodeURIComponent(im.src)}&w=640&q=60`;
-            img.addEventListener('error', () => { if (!img.dataset.fallback) { img.dataset.fallback = '1'; img.src = im.src; } });
-        }
+        img.addEventListener('error', () => { if (!img.dataset.fallback && im.src && !im.item && !im.repl) { img.dataset.fallback = '1'; img.src = im.src; } });
+        rowThumb(img, im);
         const mid = document.createElement('div');
         const meta = document.createElement('div');
         meta.className = 'meta';
@@ -3547,68 +3759,198 @@
         input.placeholder = 'Bildtext (optional)';
         const buttons = document.createElement('div');
         buttons.className = 'row-buttons';
-        const top = document.createElement('button');
-        top.type = 'button';
-        top.className = 'quiet';
-        top.textContent = 'Hauptbild';
-        top.setAttribute('aria-label', 'Zum Hauptbild machen');
-        top.addEventListener('click', () => {
-            const i = textJob.images.indexOf(im);
-            if (i < 1) return;
-            textJob.images.splice(i, 1);
-            textJob.images.unshift(im);
+        const top = smallButton('Hauptbild', 'Zum Hauptbild machen', () => {
+            const at = whereIs(im);
+            if (!at || (at.list === textJob.entries && at.i === 0)) return;
+            at.list.splice(at.i, 1);
+            textJob.entries.unshift(im);
             renderTextImages();
             li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-            input.focus({ preventScroll: true });
         });
-        const up = document.createElement('button');
-        up.type = 'button';
-        up.className = 'quiet';
-        up.textContent = '↑';
-        up.setAttribute('aria-label', 'Nach oben');
-        up.addEventListener('click', () => {
-            const i = textJob.images.indexOf(im);
-            if (i < 1) return;
-            [textJob.images[i - 1], textJob.images[i]] = [textJob.images[i], textJob.images[i - 1]];
+        const up = smallButton('↑', 'Nach oben', () => {
+            const at = whereIs(im);
+            if (!at || at.i < 1) return;
+            [at.list[at.i - 1], at.list[at.i]] = [at.list[at.i], at.list[at.i - 1]];
             renderTextImages();
-            (up.hidden ? top : up).focus();
+            if (!up.hidden) up.focus();
         });
-        buttons.append(top, up);
-        if (im.item) {
-            const del = document.createElement('button');
-            del.type = 'button';
-            del.className = 'quiet';
-            del.textContent = '×';
-            del.setAttribute('aria-label', 'Neues Bild wieder entfernen');
-            del.addEventListener('click', () => {
-                const i = textJob.images.indexOf(im);
-                if (i < 0) return;
-                textJob.images.splice(i, 1);
+        // Bild einer Line: zurueck in die Spalte, gleich unter die Line
+        const out = smallButton('Aus der Line', 'Aus der Line nehmen', () => {
+            const at = whereIs(im);
+            if (!at || !at.line) return;
+            at.list.splice(at.i, 1);
+            textJob.entries.splice(textJob.entries.indexOf(at.line) + 1, 0, im);
+            renderTextImages();
+        });
+        const file = document.createElement('input');
+        file.type = 'file';
+        file.accept = 'image/*';
+        file.hidden = true;
+        const repl = smallButton('Ersetzen', 'Bild ersetzen', () => {
+            if (im.repl) { URL.revokeObjectURL(im.repl.url); im.repl = null; rowThumb(img, im); renderTextImages(); return; }
+            file.click();
+        });
+        file.addEventListener('change', async () => {
+            const f = file.files && file.files[0];
+            file.value = '';
+            if (!f) return;
+            $('txtProgress').textContent = 'Bild wird vorbereitet …';
+            try {
+                const item = await processImage(f);
+                if (im.repl) URL.revokeObjectURL(im.repl.url);
+                im.repl = item;
+                rowThumb(img, im);
+                renderTextImages();
+            } catch (e) {
+                $('txtError').textContent = e.message;
+            } finally {
+                $('txtProgress').textContent = '';
+            }
+        });
+        const del = smallButton(im.item ? '×' : 'Löschen', im.item ? 'Neues Bild wieder entfernen' : 'Bild löschen', () => {
+            if (im.item) {
+                const at = whereIs(im);
+                if (at) at.list.splice(at.i, 1);
                 URL.revokeObjectURL(im.item.url);
                 li.remove();
-                renderTextImages();
-            });
-            buttons.appendChild(del);
-        }
-        Object.assign(im, { input, li, meta, up, top });
+            } else {
+                im.removed = !im.removed;
+            }
+            renderTextImages();
+        });
+        buttons.append(top, up, out, repl, del, file);
+        Object.assign(im, { input, li, meta, up, top, out, replBtn: repl, del });
         mid.append(meta, input);
         li.append(img, mid, buttons);
     }
 
-    // Neue Bilder fuer die Kollektion: erst vorbereiten (wie beim Hochladen), hochgeladen wird beim Speichern
-    async function addTextImages(files) {
+    // Line-Block: Untertitel, Text, ihre Bilder und Knoepfe
+    function lineBlock(ln) {
+        const li = document.createElement('li');
+        li.className = 'line-block';
+        const head = document.createElement('div');
+        head.className = 'line-head';
+        const label = document.createElement('span');
+        label.className = 'line-label';
+        label.textContent = 'Line';
+        const hb = document.createElement('div');
+        hb.className = 'row-buttons';
+        const up = smallButton('↑', 'Line nach oben', () => {
+            const i = textJob.entries.indexOf(ln);
+            if (i < 2) return; // nie ueber das Hauptbild
+            [textJob.entries[i - 1], textJob.entries[i]] = [textJob.entries[i], textJob.entries[i - 1]];
+            renderTextImages();
+        });
+        const dissolve = smallButton('Line auflösen', 'Line auflösen, Bilder bleiben', () => {
+            const i = textJob.entries.indexOf(ln);
+            if (i < 0) return;
+            textJob.entries.splice(i, 1, ...ln.items);
+            ln.items = [];
+            li.remove();
+            renderTextImages();
+        });
+        hb.append(up, dissolve);
+        head.append(label, hb);
+        const sub = document.createElement('input');
+        sub.type = 'text';
+        sub.maxLength = 60;
+        sub.value = ln.subtitle;
+        sub.placeholder = 'Untertitel der Line (optional)';
+        sub.setAttribute('aria-label', 'Untertitel der Line');
+        const text = document.createElement('textarea');
+        text.maxLength = 1500;
+        text.value = ln.text;
+        text.placeholder = 'Text zur Line (optional)';
+        text.setAttribute('aria-label', 'Text zur Line');
+        const ul = document.createElement('ul');
+        ul.className = 'broll-list text-captions line-items';
+        const empty = document.createElement('p');
+        empty.className = 'hint line-empty';
+        empty.textContent = 'Noch keine Bilder – lade welche hoch oder wähle Bilder aus der Kollektion.';
+        const add = document.createElement('div');
+        add.className = 'actions line-actions';
+        const files = document.createElement('label');
+        files.className = 'button quiet';
+        files.textContent = 'Bilder hochladen';
+        const fi = document.createElement('input');
+        fi.type = 'file';
+        fi.accept = 'image/*';
+        fi.multiple = true;
+        fi.hidden = true;
+        files.appendChild(fi);
+        fi.addEventListener('change', () => { const list = Array.from(fi.files || []); fi.value = ''; addTextImages(list, ln); });
+        const pick = smallButton('Aus der Kollektion wählen', '', () => togglePicker(ln));
+        add.append(files, pick);
+        const picker = document.createElement('div');
+        picker.className = 'line-picker';
+        picker.hidden = true;
+        li.append(head, sub, text, ul, empty, add, picker);
+        Object.assign(ln, { li, ul, up, sub, textEl: text, empty, picker, pickBtn: pick });
+    }
+
+    // vorhandene Bilder der Kollektion (Spalte, nicht das Hauptbild) in die Line holen
+    function togglePicker(ln) {
+        const j = textJob;
+        const box = ln.picker;
+        if (!box.hidden) { box.hidden = true; return; }
+        box.innerHTML = '';
+        const firstImg = j.entries.find((e) => e.kind !== 'line' && !e.removed);
+        const free = j.entries.filter((e) => e.kind !== 'line' && e !== firstImg && !e.removed);
+        if (!free.length) {
+            const p = document.createElement('p');
+            p.className = 'hint';
+            p.textContent = 'Keine weiteren Bilder in der Kollektion (das Hauptbild bleibt in der Spalte).';
+            box.appendChild(p);
+        } else {
+            const hint = document.createElement('p');
+            hint.className = 'hint';
+            hint.textContent = 'Antippen, was in die Line soll – die Bilder wandern dann aus der Spalte in die Line.';
+            const grid = document.createElement('div');
+            grid.className = 'pic-grid';
+            free.forEach((im) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.setAttribute('aria-pressed', 'false');
+                b.setAttribute('aria-label', im.input.value || 'Bild');
+                const img = document.createElement('img');
+                img.alt = '';
+                rowThumb(img, im);
+                b.appendChild(img);
+                b.addEventListener('click', () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'));
+                b._im = im;
+                grid.appendChild(b);
+            });
+            const acts = document.createElement('div');
+            acts.className = 'actions';
+            const take = document.createElement('button');
+            take.type = 'button';
+            take.textContent = 'In die Line';
+            take.addEventListener('click', () => {
+                const chosen = Array.from(grid.children).filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b._im);
+                chosen.forEach((im) => { j.entries.splice(j.entries.indexOf(im), 1); ln.items.push(im); });
+                box.hidden = true;
+                renderTextImages();
+            });
+            acts.append(take, smallButton('Abbrechen', '', () => { box.hidden = true; }));
+            box.append(hint, grid, acts);
+        }
+        box.hidden = false;
+    }
+
+    // Neue Bilder: vorbereiten (wie beim Hochladen), hochgeladen wird beim Speichern. line = in diese Line
+    async function addTextImages(files, line) {
         const j = textJob;
         if (!j || !files.length) return;
         $('txtError').textContent = '';
         for (const file of files) {
-            if (j.images.length >= 31) { $('txtError').textContent = 'Höchstens 31 Bilder pro Kollektion.'; break; }
+            if (imgCount(j) >= TXT_MAX) { $('txtError').textContent = `Höchstens ${TXT_MAX} Bilder pro Kollektion.`; break; }
             $('txtProgress').textContent = 'Bild wird vorbereitet …';
             try {
                 const item = await processImage(file);
                 if (textJob !== j) { URL.revokeObjectURL(item.url); return; }
-                const im = { key: `added${(j.added = (j.added || 0) + 1)}`, src: '', caption: '', item };
+                const im = { kind: 'img', key: `added${(j.added += 1)}`, src: '', caption: '', item };
                 textRow(im);
-                j.images.push(im);
+                (line ? line.items : j.entries).push(im);
                 renderTextImages();
             } catch (e) {
                 $('txtError').textContent = e.message;
@@ -3617,16 +3959,59 @@
         $('txtProgress').textContent = '';
     }
 
-    // Reihenfolge anzeigen: oberstes = Hauptbild (ohne ↑ und ohne "Hauptbild"-Knopf), neue Bilder mit "Neu"
+    function addLine() {
+        const j = textJob;
+        if (!j) return;
+        if (j.entries.filter((e) => e.kind === 'line').length >= 12) { $('txtError').textContent = 'Höchstens 12 Lines pro Kollektion.'; return; }
+        const ln = { kind: 'line', subtitle: '', text: '', items: [], orig: { subtitle: '', text: '' } };
+        lineBlock(ln);
+        j.entries.push(ln);
+        renderTextImages();
+        ln.li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        ln.sub.focus({ preventScroll: true });
+    }
+
+    // Liste neu ordnen und Knoepfe/Hinweise setzen. Hauptbild = erstes Bild oben, das nicht geloescht wird.
     function renderTextImages() {
+        const j = textJob;
         const list = $('txtCaptions');
-        textJob.images.forEach((im, i) => {
-            im.meta.textContent = i === 0 ? (im.item ? 'Hauptbild · neu' : 'Hauptbild') : (im.item ? 'Neu' : '');
-            im.meta.hidden = i !== 0 && !im.item;
-            im.up.hidden = i === 0;
-            im.top.hidden = i === 0;
-            im.input.setAttribute('aria-label', i === 0 ? 'Bildtext Hauptbild' : 'Bildtext');
-            list.appendChild(im.li); // in neuer Reihenfolge anhaengen
+        const main = j.entries.find((e) => e.kind !== 'line' && !e.removed);
+        // eine Line ganz oben geht nicht (dort steht das Hauptbild): unter das erste Bild
+        if (j.entries[0] && j.entries[0].kind === 'line' && main) {
+            j.entries.splice(j.entries.indexOf(main), 1);
+            j.entries.unshift(main);
+        }
+        const setImg = (im, i, line) => {
+            const isMain = im === main;
+            const tags = [];
+            if (isMain) tags.push('Hauptbild');
+            if (im.item) tags.push('neu');
+            if (im.repl) tags.push('wird ersetzt');
+            if (im.removed) tags.push('wird gelöscht');
+            im.meta.textContent = tags.join(' · ');
+            im.meta.hidden = !tags.length;
+            im.li.classList.toggle('is-removed', !!im.removed);
+            im.input.disabled = !!im.removed;
+            im.top.hidden = isMain || !!im.removed;
+            // ↑: nicht das oberste; eine Line rutscht nie ueber das Hauptbild (das macht renderTextImages wieder gut)
+            im.up.hidden = i === 0 || !!im.removed;
+            im.out.hidden = !line || !!im.removed;
+            im.replBtn.hidden = !!im.item || !!im.removed;
+            im.replBtn.textContent = im.repl ? 'Original' : 'Ersetzen'; // gewaehlten Ersatz wieder verwerfen
+            im.del.textContent = im.item ? '×' : (im.removed ? 'Behalten' : 'Löschen');
+            im.input.setAttribute('aria-label', isMain ? 'Bildtext Hauptbild' : 'Bildtext');
+        };
+        j.entries.forEach((e, i) => {
+            if (e.kind === 'line') {
+                e.up.hidden = i < 2;
+                e.items.forEach((im, k) => { setImg(im, k, e); e.ul.appendChild(im.li); });
+                e.empty.hidden = e.items.length > 0;
+                e.pickBtn.disabled = !j.entries.some((x) => x.kind !== 'line' && x !== main && !x.removed);
+                list.appendChild(e.li);
+            } else {
+                setImg(e, i, null);
+                list.appendChild(e.li);
+            }
         });
     }
 
@@ -3636,11 +4021,17 @@
         if (!j || busy) return;
         $('txtError').textContent = '';
         if (!$('txtTitle').value.trim()) { $('txtError').textContent = 'Bitte einen Titel eingeben.'; return; }
+        const kept = allImages(j).filter((im) => !im.removed);
+        if (!kept.length) { $('txtError').textContent = 'Mindestens ein Bild muss bleiben – sonst lösche die ganze Kollektion.'; return; }
+        const firstTop = j.entries.find((e) => (e.kind === 'line' ? e.items.some((im) => !im.removed) : !e.removed));
+        if (!firstTop || firstTop.kind === 'line') { $('txtError').textContent = 'Ganz oben muss ein Bild stehen (das Hauptbild), keine Line.'; return; }
         // nur geaenderte Texte pruefen (alte Texte bleiben, wie sie sind)
+        const lines = j.entries.filter((e) => e.kind === 'line');
         const fields = [{ key: 'description', label: 'Beschreibung', el: $('txtDesc') }]
             .filter((f) => f.el.value !== j.original.txtDesc)
-            .concat(j.images.filter((im) => im.input.value !== im.caption)
-                .map((im) => ({ key: `caption_${im.key}`, label: `Bildtext${im.caption ? ` «${im.caption.slice(0, 24)}${im.caption.length > 24 ? '…' : ''}»` : ''}`, el: im.input })));
+            .concat(kept.filter((im) => im.input.value !== im.caption)
+                .map((im) => ({ key: `caption_${im.key}`, label: `Bildtext${im.caption ? ` «${im.caption.slice(0, 24)}${im.caption.length > 24 ? '…' : ''}»` : ''}`, el: im.input })))
+            .concat(lines.filter((ln) => ln.textEl.value !== ln.orig.text).map((ln, n) => ({ key: `linetext_${n}`, label: 'Text der Line', el: ln.textEl })));
         try {
             if (fields.length && !(await checkTexts($('textForm'), fields))) return;
         } catch (e) {
@@ -3651,19 +4042,25 @@
         $('txtButton').disabled = true;
         $('txtProgress').textContent = 'Wird gespeichert …';
         try {
-            // neue Bilder zuerst hochladen; beim Server heissen sie dann "new0", "new1", ...
-            const fresh = j.images.filter((im) => im.item);
+            // neue Bilder und Ersatzbilder zuerst hochladen; neue heissen beim Server "new0", "new1", ...
+            const fresh = kept.filter((im) => im.item);
+            const swaps = kept.filter((im) => im.repl && !im.item);
+            const total = fresh.length + swaps.length;
             const added = [];
+            const replaced = {};
             const sendKey = new Map();
-            for (let n = 0; n < fresh.length; n += 1) {
-                const im = fresh[n];
-                const label = fresh.length > 1 ? `Neues Bild ${n + 1} von ${fresh.length} wird hochgeladen` : 'Neues Bild wird hochgeladen';
-                const r = await sendImage(im.item, progressFor($('txtProgress'), label, im.item));
-                added.push({ sha: r.sha, receipt: r.receipt });
-                sendKey.set(im, `new${n}`);
+            let n = 0;
+            for (const im of fresh.concat(swaps)) {
+                n += 1;
+                const label = total > 1 ? `Bild ${n} von ${total} wird hochgeladen` : 'Bild wird hochgeladen';
+                const r = await sendImage(im.item || im.repl, progressFor($('txtProgress'), label, im.item || im.repl));
+                if (im.item) { sendKey.set(im, `new${added.length}`); added.push({ sha: r.sha, receipt: r.receipt }); }
+                else replaced[im.key] = { sha: r.sha, receipt: r.receipt };
             }
-            if (fresh.length) $('txtProgress').textContent = 'Wird gespeichert …';
+            if (total) $('txtProgress').textContent = 'Wird gespeichert …';
             const keyOf = (im) => sendKey.get(im) || im.key;
+            const order = [];
+            j.entries.forEach((e) => (e.kind === 'line' ? e.items : [e]).forEach((im) => { if (!im.removed) order.push(keyOf(im)); }));
             const result = await api('/api/upload-edit', {
                 method: 'POST',
                 body: JSON.stringify({
@@ -3674,9 +4071,12 @@
                     title: $('txtTitle').value,
                     subtitle: $('txtSubtitle').value,
                     description: $('txtDesc').value,
-                    captions: Object.fromEntries(j.images.map((im) => [keyOf(im), im.input.value])),
-                    order: j.images.map(keyOf),
-                    added
+                    captions: Object.fromEntries(kept.map((im) => [keyOf(im), im.input.value])),
+                    order,
+                    added,
+                    removed: allImages(j).filter((im) => im.removed && !im.item).map((im) => im.key),
+                    replaced,
+                    lines: lines.map((ln) => ({ subtitle: ln.sub.value, text: ln.textEl.value, items: ln.items.filter((im) => !im.removed).map(keyOf) }))
                 })
             });
             closeSheet();
@@ -3968,6 +4368,7 @@
     }
 
     function lockKeys(j, what) {
+        if (j.kind === 'work') return [`work:${j.id}`];
         if (j.kind === 'timeline') return [`entry:${j.el.dataset.entry}`];
         if (what === 'text') return j.kind === 'timeline' ? [`entry:${j.el.dataset.entry}`] : [`coll:${j.key}`];
         return what === 'collection' ? [`artist:${j.artist}`, `coll:${j.key}`] : [`coll:${j.key}`];
@@ -4360,11 +4761,18 @@
     $('editModal').addEventListener('click', (e) => { if (e.target === $('editModal')) closeEdit(); });
     $('textForm').addEventListener('submit', submitTexts);
     $('txtFiles').addEventListener('change', (e) => { const files = Array.from(e.target.files || []); e.target.value = ''; addTextImages(files); });
+    $('txtAddLine').addEventListener('click', addLine);
+    $('workForm').addEventListener('submit', submitWork);
+    $('workCancel').addEventListener('click', () => { endWorkEditor(true); closeSheet(); });
     $('tlForm').addEventListener('submit', submitTimelineText);
     $('cvForm').addEventListener('submit', submitCycleConvert);
     $('cvCancel').addEventListener('click', () => { cvJob = null; closeSheet(); });
     $('tlCancel').addEventListener('click', () => { tlJob = null; closeSheet(); });
-    $('txtCancel').addEventListener('click', () => { textJob = null; closeSheet(); });
+    $('txtCancel').addEventListener('click', () => {
+        if (textJob) allImages(textJob).forEach((im) => { if (im.item) URL.revokeObjectURL(im.item.url); if (im.repl) URL.revokeObjectURL(im.repl.url); });
+        textJob = null;
+        closeSheet();
+    });
     $('replaceFile').addEventListener('change', (e) => pickReplacement(e.target.files[0]));
     $('showAgreement').addEventListener('click', () => openAgreement('view'));
     $('sheetBackdrop').addEventListener('click', closeSheet);

@@ -3531,6 +3531,99 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
        seinen Platz), dann der Name Buchstabe fuer Buchstabe (gleich in Schriftfarbe, ohne Farbwechsel). Zu: erst der Name hinein,
        dann das Bild zurueck in den Punkt. Kein weisser Rand. */
     /* roter Pfeil zurueck: links oben, gleich gross und gleich weit vom Rand wie der rote Punkt rechts */
+    /* ===== LINE (horizontale Bildreihe in einer Kollektion) ===== */
+    .coll-line {
+        grid-column: 1 / -1;
+        min-width: 0;
+        margin: 1rem 0;            /* etwas mehr Abstand als zwischen den anderen Bildern */
+        --line-h: 300px;
+        --line-gap: 0.6rem;
+    }
+    #eventWrapper .coll-line { --line-h: 320px; }
+    .coll-line-head { margin: 0 0 0.9rem; }
+    .coll-line-title {
+        margin: 0;
+        width: max-content;
+        font-family: "Anton", Impact, "Arial Narrow", sans-serif;
+        font-weight: 400;
+        letter-spacing: 0;
+        line-height: 1;
+        white-space: nowrap;
+        color: var(--accent-red);
+        opacity: 0.85;
+        transform-origin: left top;
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+    }
+    .coll-line-title .cover-title-line { display: block; width: max-content; white-space: nowrap; transform-origin: left top; }
+    .coll-line-text {
+        margin: 0 0 1rem;
+        max-width: 42rem;
+        color: var(--subtext-color);
+        font-size: 0.9rem;
+        line-height: 1.6;
+        white-space: pre-line;
+    }
+    .coll-line-text p { margin: 0 0 0.5em; }
+    .coll-line-text p:last-child { margin-bottom: 0; }
+    .coll-line-track {
+        display: flex;
+        gap: var(--line-gap);
+        overflow-x: auto;
+        overflow-y: hidden;
+        overscroll-behavior-x: contain;
+        scroll-snap-type: x proximity;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+    }
+    .coll-line-track::-webkit-scrollbar { display: none; }
+    /* mehr Bilder als Platz: das letzte sichtbare laeuft rechts durchsichtig aus */
+    .coll-line.has-more:not(.at-end) .coll-line-track {
+        -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22%), transparent);
+        mask-image: linear-gradient(to right, #000 calc(100% - 22%), transparent);
+    }
+    .coll-line-item {
+        flex: 0 0 auto;
+        height: var(--line-h);
+        width: calc(var(--line-h) * var(--r, 0.8));
+        scroll-snap-align: start;
+    }
+    .coll-line-item .image-wrapper { position: relative; height: 100%; aspect-ratio: auto !important; cursor: pointer; }
+    .coll-line-item img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    /* Schieber: duenner Strich, der rote Teil zeigt, was gerade zu sehen ist */
+    .coll-line-bar {
+        position: relative;
+        display: none;
+        height: 22px;
+        margin-top: 0.4rem;
+        cursor: pointer;
+        touch-action: none;
+    }
+    .coll-line.has-more .coll-line-bar { display: block; }
+    .coll-line-bar::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 50%;
+        height: 1px;
+        background: var(--divider-color);
+    }
+    .coll-line-thumb {
+        position: absolute;
+        left: 0;
+        top: 50%;
+        height: 3px;
+        margin-top: -1.5px;
+        background: var(--accent-red);
+        will-change: transform;
+    }
+    @media (max-width: 900px) {
+        .coll-line { --line-h: min(64vw, 300px); margin: 1.2rem 0; }
+        #eventWrapper .coll-line { --line-h: min(64vw, 300px); }
+        .coll-line-text { font-size: 0.85rem; }
+    }
+
     /* Winkel in Textlinks (statt Pfeil-Zeichen mit Mittelstrich) */
     .txt-chev { display: inline-block; width: 0.72em; height: 0.72em; vertical-align: -0.02em; }
     .txt-chev svg { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2px; stroke-linecap: butt; stroke-linejoin: miter; }
@@ -6599,6 +6692,10 @@ overlayImage.addEventListener('touchend', (e) => {
         const dx = e.changedTouches[0].clientX - swipeStartX;
         if (Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx) * 1.5 && currentZoomScale <= 1) {
             stepLightbox(dy < 0 ? 1 : -1);
+        } else if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && currentZoomScale <= 1
+            && lightboxList[lightboxIndex] && lightboxList[lightboxIndex].line !== undefined) {
+            // Bild einer Line: auch seitlich wischen (nach links = naechstes, wie die Reihe)
+            stepLightbox(dx < 0 ? 1 : -1);
         }
     }
     swipeTracking = false;
@@ -6948,7 +7045,9 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       subtitle: '',
       description: '',
       artist: '',
-      captions: {}
+      captions: {},
+      lines: [],   // Lines (horizontale Bildreihen): [{ subtitle, text, keys: ["4", "5", ...] }]
+      lineOf: {}   // Bild -> Nummer seiner Line
     };
 
     try {
@@ -6963,12 +7062,17 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         // bis zur naechsten Schluessel-Zeile (title:, main:, 1:, ...). Leerzeilen = Absatz.
         let inDescription = false;
         let pendingBlank = false;
-        const KEY_LINE = /^(title|subtitle|date|artist|desc|description\s*[12]?|main|\d+)\s*:/i;
+        // Line-Block:  line: UNTERTITEL / line text: ... (mehrzeilig) / 4: ... / 5: / line end
+        let curLine = null;
+        let inLineText = false;
+        let lineBlank = false;
+        const KEY_LINE = /^(title|subtitle|date|artist|desc|description\s*[12]?|main|\d+|line|line\s+text)\s*:|^line\s*end\b/i;
 
         lines.forEach(line => {
           const trimmed = line.trim();
           if (!trimmed) {
             if (inDescription) pendingBlank = true;
+            if (inLineText) lineBlank = true;
             return;
           }
 
@@ -6977,8 +7081,33 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
             pendingBlank = false;
             return;
           }
+          if (inLineText && curLine && !KEY_LINE.test(trimmed)) {
+            curLine.text += (curLine.text ? (lineBlank ? '\n\n' : '\n') : '') + trimmed;
+            lineBlank = false;
+            return;
+          }
           inDescription = false;
           pendingBlank = false;
+          inLineText = false;
+          lineBlank = false;
+
+          let lm;
+          if ((lm = trimmed.match(/^line\s*:\s*(.*)$/i))) {
+            curLine = { subtitle: lm[1].trim(), text: '', keys: [] };
+            info.lines.push(curLine);
+            return;
+          }
+          if ((lm = trimmed.match(/^line\s+text\s*:\s*(.*)$/i))) {
+            if (curLine) { curLine.text = lm[1].trim(); inLineText = true; }
+            return;
+          }
+          if (/^line\s*end\b/i.test(trimmed)) { curLine = null; return; }
+          // Bild-Zeile in einem Line-Block (auch ohne Bildtext, z.B. "5:"): gehoert zu dieser Line
+          if (curLine && (lm = trimmed.match(/^(\d+)\s*:/))) {
+            const key = String(parseInt(lm[1], 10));
+            curLine.keys.push(key);
+            info.lineOf[key] = info.lines.length - 1;
+          }
 
           if (trimmed.toLowerCase().startsWith('title:')) {
             info.title = trimmed.replace(/title:/i, '').trim();
@@ -7044,6 +7173,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     } catch (e) {
       // Keine info.txt vorhanden - Standardwerte greifen
     }
+    info.lines = info.lines.filter((l) => l.keys.length); // leere Lines zeigen nichts
 
     return info;
   }
@@ -7084,6 +7214,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         layout: key === 'main' ? 'hero' : (numeric % 3 === 0 ? 'wide' : 'square'),
         wide: !!meta.wide
       };
+      const lineNo = key === 'main' ? undefined : info.lineOf[String(numeric)];
+      if (lineNo !== undefined && info.lines[lineNo]) entry.line = lineNo;
       const index = images.length;
       images.push(entry);
 
@@ -7123,7 +7255,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         // Titelbild: mit weiteren Bildern oeffnet ein Klick die ganze Kollektion, sonst das Bild
         heroFrame.addEventListener('click', () => {
           if (coverWrapper && images.length > 1) openCollectionView(wrapper);
-          else openLightbox(entry.src, entry.title, entry.description, images, 0);
+          else openLightbox(entry.src, entry.title, entry.description, columnImages(images), 0);
         });
         const heroStack = document.createElement('div');
         heroStack.className = 'hero-stack';
@@ -7300,6 +7432,19 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         coverWrapper.classList.add('has-more');
         fitCover(coverWrapper);
         scheduleArtistRender();
+      } else if (entry.line !== undefined) {
+        // Bild einer Line: in ihren Block (der Block steht ueber beide Spalten, wo ihr erstes Bild steht)
+        const wrapper = grid.closest('.collection-wrapper');
+        wrapper._lineBlocks = wrapper._lineBlocks || new Map();
+        let block = wrapper._lineBlocks.get(entry.line);
+        if (!block) {
+          block = buildCollectionLine((await infoPromise).lines[entry.line], () => scheduleGridLayout(grid));
+          block.classList.add('gallery-item', 'wide-span');
+          wrapper._lineBlocks.set(entry.line, block);
+          addGridItem(grid, block);
+        }
+        block._addImage(entry);
+        scheduleArtistRender();
       } else {
         const card = document.createElement('div');
         card.className = 'gallery-item pending';
@@ -7312,7 +7457,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         img.addEventListener('error', () => { card.classList.remove('pending'); scheduleGridLayout(grid); });
         img.alt = entry.title;
         frame.appendChild(img);
-        frame.addEventListener('click', () => openLightbox(entry.src, entry.title, entry.description, images, index));
+        frame.addEventListener('click', () => { const list = columnImages(images); openLightbox(entry.src, entry.title, entry.description, list, list.indexOf(entry)); });
         card.appendChild(frame);
         addGridItem(grid, card);
 
@@ -7327,6 +7472,115 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     // Weniger Bilder als in info.txt angegeben: Textkachel ans Ende
     if (descTile && grid) addGridItem(grid, descTile);
     placeWorksInCollections(); // Werke in Arbeit, die in diese Collection gehoeren, kommen ans Ende
+  }
+
+  // ==========================================
+  // LINE: horizontale Bildreihe in einer Kollektion
+  // ==========================================
+  // Untertitel (gestreckt wie der Kollektionstitel, kleiner), Text, dann die Bilder nebeneinander (gleich hoch).
+  // Mehr als in die Breite passt: das letzte sichtbare wird abgeschnitten und laeuft durchsichtig aus; darunter
+  // ein Schieber (Strich mit rotem Teil). Antippen: Vollbild, die Pfeile blaettern durch die Bilder dieser Line.
+  function columnImages(images) { return images.filter((e) => e && e.line === undefined); }
+
+  function buildCollectionLine(line, onChange) {
+    const block = document.createElement('section');
+    block.className = 'coll-line';
+    const title = document.createElement('h3');
+    title.className = 'coll-line-title';
+    title.textContent = line.subtitle || '';
+    if (line.subtitle) {
+      const head = document.createElement('div'); // Abstand aussen: fitStretchedTitle setzt die Raender des Titels selbst
+      head.className = 'coll-line-head';
+      head.appendChild(title);
+      block.appendChild(head);
+    }
+    if (line.text) {
+      const text = document.createElement('div');
+      text.className = 'coll-line-text';
+      line.text.split(/\n{2,}/).forEach((para) => {
+        const p = document.createElement('p');
+        p.textContent = para;
+        text.appendChild(p);
+      });
+      block.appendChild(text);
+    }
+    const track = document.createElement('div');
+    track.className = 'coll-line-track';
+    const bar = document.createElement('div');
+    bar.className = 'coll-line-bar';
+    bar.setAttribute('aria-hidden', 'true');
+    const thumb = document.createElement('span');
+    thumb.className = 'coll-line-thumb';
+    bar.appendChild(thumb);
+    block.append(track, bar);
+    const entries = [];
+
+    // Schieber und Ausblenden rechts nach der Scrollstellung
+    const sync = () => {
+      const max = track.scrollWidth - track.clientWidth;
+      const more = max > 2;
+      block.classList.toggle('has-more', more);
+      block.classList.toggle('at-end', !more || track.scrollLeft >= max - 2);
+      if (!more) return;
+      const w = bar.clientWidth;
+      const tw = Math.max(24, w * track.clientWidth / track.scrollWidth);
+      thumb.style.width = `${tw}px`;
+      thumb.style.transform = `translateX(${(w - tw) * Math.min(1, track.scrollLeft / max)}px)`;
+    };
+    track.addEventListener('scroll', sync, { passive: true });
+    // Schieber ziehen / antippen
+    const seek = (x) => {
+      const r = bar.getBoundingClientRect();
+      const tw = thumb.offsetWidth;
+      const f = Math.max(0, Math.min(1, (x - r.left - tw / 2) / Math.max(1, r.width - tw)));
+      track.scrollLeft = f * (track.scrollWidth - track.clientWidth);
+    };
+    bar.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      bar.setPointerCapture(e.pointerId);
+      track.style.scrollSnapType = 'none';
+      seek(e.clientX);
+      const move = (ev) => seek(ev.clientX);
+      const up = () => { bar.removeEventListener('pointermove', move); track.style.scrollSnapType = ''; };
+      bar.addEventListener('pointermove', move);
+      bar.addEventListener('pointerup', up, { once: true });
+      bar.addEventListener('pointercancel', up, { once: true });
+    });
+
+    const fitTitle = () => {
+      if (!line.subtitle || !block.clientWidth) return;
+      const w = block.clientWidth;
+      fitStretchedTitle(title, w, 0, Math.max(26, w * (desktopGridQuery.matches ? 0.06 : 0.085)));
+    };
+    new ResizeObserver(() => { fitTitle(); sync(); }).observe(block);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTitle);
+
+    block._addImage = (entry) => {
+      const item = document.createElement('div');
+      item.className = 'coll-line-item';
+      const frame = document.createElement('div');
+      frame.className = 'image-wrapper';
+      const img = document.createElement('img');
+      img.alt = entry.title || '';
+      const ratio = knownRatios[entry.src];
+      if (ratio) item.style.setProperty('--r', String(ratio));
+      img.addEventListener('load', () => {
+        if (img.naturalWidth && img.naturalHeight) item.style.setProperty('--r', String(img.naturalWidth / img.naturalHeight));
+        img.classList.add('is-loaded');
+        sync();
+        if (onChange) onChange();
+      });
+      frame.appendChild(img);
+      if (entry.work) frame.appendChild(workBadge(entry.work));
+      const index = entries.length;
+      entries.push(entry);
+      frame.addEventListener('click', () => openLightbox(entry.src, entry.title, entry.description, entries.slice(), index));
+      item.appendChild(frame);
+      track.appendChild(item);
+      ImageLoader.add(img, entry.src, () => viewportDistance(frame));
+      sync();
+    };
+    return block;
   }
 
   // ==========================================
@@ -7573,7 +7827,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     return res;
   }
 
-  function fitStretchedTitle(el, width, imgHeight) {
+  // maxOverride (optional): groesste Schrift in px (z.B. kleinere Untertitel einer Line)
+  function fitStretchedTitle(el, width, imgHeight, maxOverride) {
     if (el.dataset.title === undefined) el.dataset.title = (el.textContent || '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
     const text = el.dataset.title;
     if (!text || !(width > 0)) return;
@@ -7585,7 +7840,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const inkOf = (line) => ctx.measureText(line).width - letterInk(line.charAt(0)).left - letterInk(line.charAt(line.length - 1)).right;
     const pieces = titlePieces(text);
     const lineText = (a, b) => pieces.slice(a, b).map((p, i, arr) => p.t + (p.sp && i < arr.length - 1 ? ' ' : '')).join('');
-    const maxSize = imgHeight ? imgHeight * (desktopGridQuery.matches ? 0.45 : 0.95) : Infinity; // kurze Namen nicht riesig
+    const maxSize = maxOverride || (imgHeight ? imgHeight * (desktopGridQuery.matches ? 0.45 : 0.95) : Infinity); // kurze Namen nicht riesig
     const readable = Math.max(28, width * 0.075); // so gross soll der Name mindestens sein, sonst umbrechen
     // Schriftgroesse fuer Zeilen mit dieser Tintenbreite (bei 100px): die breiteste Zeile bekommt TITLE_STRETCH;
     // waere sie dann zu klein (langes Wort), gibt die Dehnung bis TITLE_STRETCH_MIN nach. Dann: breiter als hoch.
@@ -7675,7 +7930,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     // setzt der Browser die Schrift breiter als berechnet (z.B. Schriftvergroesserung am Handy): einmal verkleinern
     if (worst > 1.003 && !el._refit) {
       el._refit = true;
-      fitStretchedTitle(el, (width + 2) / worst, imgHeight);
+      fitStretchedTitle(el, (width + 2) / worst, imgHeight, maxOverride);
       el._refit = false;
     }
   }
@@ -8038,6 +8293,15 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
 
   // Kennung, Kuenstler, Titel und Datum am Element (der Login-Bereich zeigt damit "Loeschen" an)
   function markEntry(el, item) {
+    if (item && item.isWork && item.work) {
+      // Werk in Arbeit / Zyklus (aus dem Profil): der Login-Bereich bietet damit Bearbeiten und Loeschen an
+      el.dataset.work = item.work.id || '';
+      el.dataset.cycle = item.work.cycle ? '1' : '';
+      el.dataset.artist = item.artistCode || '';
+      el.dataset.title = item.title || '';
+      el.dataset.date = item.dateText || '';
+      return;
+    }
     if (!item || !item.entry) return;
     el.dataset.entry = item.entry;
     el.dataset.artist = item.artistCode || '';
@@ -9579,6 +9843,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     if (!images.length) return;
     openEventOverlay({
       images: images.slice(),
+      lines: info.lines || [],
       eventTitle: info.title || '',
       dateText: info.subtitle || info.date || '',
       artistCode: w.dataset.artist || info.artist || '',
@@ -9620,7 +9885,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     heroImg.alt = heroData.title;
     heroFrame.appendChild(heroImg);
     if (heroData.work) heroFrame.appendChild(workBadge(heroData.work));
-    heroFrame.addEventListener('click', () => openLightbox(heroData.src, heroData.title, heroData.description, item.images, 0));
+    const columnList = columnImages(item.images); // Bilder ausserhalb der Lines (die blaettern in ihrer Line)
+    heroFrame.addEventListener('click', () => openLightbox(heroData.src, heroData.title, heroData.description, columnList, 0));
     hero.appendChild(heroFrame);
 
     const label = document.createElement('div');
@@ -9667,7 +9933,19 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       grid.appendChild(block);
     }
 
-    others.forEach((imgData, imgIdx) => {
+    const lineBlocks = new Map();
+    others.forEach((imgData) => {
+      // Bild einer Line: in ihren Block (der steht dort, wo ihr erstes Bild steht, ueber die ganze Breite)
+      if (imgData.line !== undefined && item.lines && item.lines[imgData.line]) {
+        let block = lineBlocks.get(imgData.line);
+        if (!block) {
+          block = buildCollectionLine(item.lines[imgData.line]);
+          lineBlocks.set(imgData.line, block);
+          grid.appendChild(block);
+        }
+        block._addImage(imgData);
+        return;
+      }
       const card = document.createElement('div');
       card.className = 'gallery-item';
       const frame = document.createElement('div');
@@ -9678,7 +9956,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       img.loading = 'lazy';
       frame.appendChild(img);
       if (imgData.work) frame.appendChild(workBadge(imgData.work)); // Werk in Arbeit: roter Punkt oben rechts
-      frame.addEventListener('click', () => openLightbox(imgData.src, imgData.title, imgData.description, item.images, imgIdx + 1));
+      frame.addEventListener('click', () => openLightbox(imgData.src, imgData.title, imgData.description, columnList, columnList.indexOf(imgData)));
       card.appendChild(frame);
       grid.appendChild(card);
     });
