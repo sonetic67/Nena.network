@@ -917,8 +917,10 @@
                     Neue Bilder hinzufügen
                     <input type="file" id="txtFiles" accept="image/*" multiple hidden>
                 </label>
+                <button type="button" class="quiet" id="txtPickOwn">Bilder auswählen</button>
                 <button type="button" class="quiet" id="txtAddLine">Line hinzufügen</button>
             </div>
+            <div class="line-picker" id="txtOwnPicker" hidden></div>
             <p class="hint">Eine Line ist eine Reihe von Bildern nebeneinander (zum Seitwärts-Schieben) mit eigenem Untertitel und Text.
                 Bilder dafür lädst du direkt in die Line hoch oder holst sie aus der Kollektion.</p>
             <label class="check autocorrect-row"><input type="checkbox" class="autocorrect" checked>
@@ -3732,6 +3734,8 @@
         $('txtError').textContent = '';
         $('txtProgress').textContent = '';
         $('txtButton').disabled = false;
+        $('txtOwnPicker').hidden = true;
+        $('txtOwnPicker').innerHTML = '';
         openSheet('textView');
     }
 
@@ -3993,10 +3997,20 @@
 
     // schon hochgeladene eigene Bilder (Zeitstrahl, Werke, andere Kollektionen, B-Roll): werden beim Speichern
     // in die Kollektion kopiert, das Original bleibt, wo es ist
-    async function toggleOwnLinePicker(ln) {
+    function toggleOwnLinePicker(ln) {
+        return toggleOwnPicker(ln.picker, ln);
+    }
+    // Alle Bilder des Kuenstlers (schon hochgeladen) zum Auswaehlen; line = in diese Line, sonst unten in die Kollektion
+    async function toggleOwnPicker(box, ln) {
         const j = textJob;
-        const box = ln.picker;
+        if (!j) return;
         if (!box.hidden && box.dataset.mode === 'own') { box.hidden = true; return; }
+        if (j.artist !== session.artist) {
+            box.dataset.mode = 'own';
+            box.innerHTML = '<p class="hint">Bilder auswählen geht nur in deinen eigenen Kollektionen.</p>';
+            box.hidden = false;
+            return;
+        }
         box.dataset.mode = 'own';
         box.innerHTML = '<p class="hint">Deine Bilder werden geladen …</p>';
         box.hidden = false;
@@ -4004,9 +4018,15 @@
         if (textJob !== j || box.dataset.mode !== 'own') return;
         box.innerHTML = '';
         const groups = profile ? ownGroups(`collection/${j.key}/`) : new Map();
+        // schon ausgewaehlte (noch nicht gespeicherte) Bilder nicht nochmal anbieten
+        const taken = new Set(allImages(j).filter((im) => im.own).map((im) => im.own));
+        groups.forEach((items, heading) => {
+            const left = items.filter((it) => !taken.has(it.path.replace(/^\/+/, '')));
+            if (left.length) groups.set(heading, left); else groups.delete(heading);
+        });
         const hint = document.createElement('p');
         hint.className = 'hint';
-        hint.textContent = groups.size ? 'Schon hochgeladen – antippen, was in die Line soll. Das Bild wird kopiert, das Original bleibt, wo es ist.'
+        hint.textContent = groups.size ? `Schon hochgeladen – antippen, was ${ln ? 'in die Line' : 'in die Kollektion'} soll. Das Bild wird kopiert, das Original bleibt, wo es ist.`
             : 'Noch keine anderen Bilder hochgeladen.';
         box.appendChild(hint);
         const chosen = new Map();
@@ -4038,17 +4058,20 @@
         acts.className = 'actions';
         const take = document.createElement('button');
         take.type = 'button';
-        take.textContent = 'In die Line';
+        take.textContent = ln ? 'In die Line' : 'Hinzufügen';
         take.addEventListener('click', () => {
+            let last = null;
             for (const it of chosen.values()) {
                 if (imgCount(j) >= TXT_MAX) { $('txtError').textContent = `Höchstens ${TXT_MAX} Bilder pro Kollektion.`; break; }
                 const path = it.path.replace(/^\/+/, '');
                 const im = { kind: 'img', key: `added${(j.added += 1)}`, src: `/${path}`, own: path, caption: it.caption || '' };
                 textRow(im);
-                ln.items.push(im);
+                (ln ? ln.items : j.entries).push(im);
+                last = im;
             }
             box.hidden = true;
             renderTextImages();
+            if (last && !ln) last.li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         });
         acts.append(take, smallButton('Abbrechen', '', () => { box.hidden = true; }));
         if (groups.size) box.appendChild(acts);
@@ -4948,6 +4971,7 @@
     $('textForm').addEventListener('submit', submitTexts);
     $('txtFiles').addEventListener('change', (e) => { const files = Array.from(e.target.files || []); e.target.value = ''; addTextImages(files); });
     $('txtAddLine').addEventListener('click', addLine);
+    $('txtPickOwn').addEventListener('click', () => toggleOwnPicker($('txtOwnPicker'), null));
     blockEntry.up = $('txtBlockUp');
     blockEntry.down = $('txtBlockDown');
     blockEntry.up.addEventListener('click', () => moveEntry(blockEntry, -1));

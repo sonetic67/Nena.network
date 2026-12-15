@@ -3601,8 +3601,8 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         --line-gap: 0.6rem;
     }
     #eventWrapper .coll-line { --line-h: 320px; }
-    .coll-line-head { margin: 0; }                               /* direkt am Schieber */
-    .coll-line:not(.has-more) .coll-line-head { margin-top: 0.6rem; } /* ohne Schieber: knapp unter den Bildern */
+    .coll-line-head { margin: 1.1rem 0 0; }                      /* Luft zum Schieber (nicht mehr daran klebend) */
+    .coll-line:not(.has-more) .coll-line-head { margin-top: 0.9rem; } /* ohne Schieber: etwas unter den Bildern */
     .coll-line-title {
         margin: 0;
         width: max-content;
@@ -3656,7 +3656,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     .coll-line-bar {
         position: relative;
         display: none;
-        height: 14px;              /* Strich unten: der Titel darunter klebt daran */
+        height: 14px;              /* Strich unten, Tippflaeche darueber */
         margin-top: 0.3rem;
         cursor: pointer;
         touch-action: none;
@@ -3683,6 +3683,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         .coll-line { --line-h: min(64vw, 300px); margin: 1.2rem 0; }
         #eventWrapper .coll-line { --line-h: min(64vw, 300px); }
         .coll-line-text { font-size: 0.85rem; }
+        .coll-line-head { margin-top: 0.9rem; }
     }
 
     /* Winkel in Textlinks (statt Pfeil-Zeichen mit Mittelstrich) */
