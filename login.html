@@ -128,6 +128,10 @@
         color: var(--text);
         border-color: var(--line);
     }
+    /* Winkel statt Pfeil-Zeichen (kein Mittelstrich), Strich etwa so duenn wie das Schliessen-Kreuz */
+    .chev { display: inline-block; width: 0.8em; height: 0.8em; vertical-align: -0.06em; }
+    .chev svg { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.6px; stroke-linecap: butt; stroke-linejoin: miter; }
+    .chev polyline { vector-effect: non-scaling-stroke; }
     button.link {
         background: none;
         border: none;
@@ -4286,6 +4290,44 @@
         btn.textContent = 'Kopiert';
         setTimeout(() => { btn.textContent = old; }, 1400);
     });
+
+    // ---------- Pfeile -> Winkel ----------
+    // Jedes Pfeil-Zeichen (← → ↑ ↓) im Text wird ein Winkel ohne Mittelstrich - auch in Texten, die spaeter
+    // gesetzt werden (Knoepfe, Hinweise, Menue). Felder, Auswahllisten und Skripte bleiben unberuehrt.
+    const CHEV_POINTS = { '←': '12.2,1.5 5.8,9 12.2,16.5', '→': '5.8,1.5 12.2,9 5.8,16.5', '↑': '1.5,12.2 9,5.8 16.5,12.2', '↓': '1.5,5.8 9,12.2 16.5,5.8' };
+    const ARROW_RE = /[←→↑↓]/;
+    function chevronize(root) {
+        if (!root) return;
+        const nodes = [];
+        if (root.nodeType === 3) nodes.push(root);
+        else if (root.nodeType === 1) {
+            const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+            for (let n = w.nextNode(); n; n = w.nextNode()) nodes.push(n);
+        }
+        nodes.forEach((n) => {
+            if (!ARROW_RE.test(n.nodeValue) || !n.parentNode) return;
+            if (n.parentElement && n.parentElement.closest('script, style, textarea, select, option, title, input')) return;
+            const frag = document.createDocumentFragment();
+            n.nodeValue.split(/([←→↑↓])/).forEach((part) => {
+                if (!part) return;
+                if (CHEV_POINTS[part]) {
+                    const sp = document.createElement('span');
+                    sp.className = 'chev';
+                    sp.setAttribute('aria-hidden', 'true');
+                    sp.innerHTML = `<svg viewBox="0 0 18 18"><polyline points="${CHEV_POINTS[part]}"></polyline></svg>`;
+                    frag.appendChild(sp);
+                } else frag.appendChild(document.createTextNode(part));
+            });
+            n.parentNode.replaceChild(frag, n);
+        });
+    }
+    chevronize(document.body);
+    new MutationObserver((list) => {
+        list.forEach((m) => {
+            if (m.type === 'characterData') chevronize(m.target);
+            else m.addedNodes.forEach((n) => chevronize(n));
+        });
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
 
     // ---------- Start ----------
     tlBroll = makeBroll($('brollSection'), $('uploadError'), $('progress'));

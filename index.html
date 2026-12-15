@@ -1373,7 +1373,7 @@
         overflow: visible;
         fill: none;
         stroke: var(--accent-red);
-        stroke-width: 3;
+        stroke-width: 4; /* so dick wie das Kreuz */
         stroke-linecap: butt;
         stroke-linejoin: miter;
         stroke-miterlimit: 10;
@@ -2708,7 +2708,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
             overflow: visible;
             fill: none;
             stroke: var(--accent-red);
-            stroke-width: 3;
+            stroke-width: 4; /* so dick wie das Kreuz */
             stroke-linecap: butt;
             stroke-linejoin: miter;
             stroke-miterlimit: 10;
@@ -3489,6 +3489,10 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
        seinen Platz), dann der Name Buchstabe fuer Buchstabe (gleich in Schriftfarbe, ohne Farbwechsel). Zu: erst der Name hinein,
        dann das Bild zurueck in den Punkt. Kein weisser Rand. */
     /* roter Pfeil zurueck: links oben, gleich gross und gleich weit vom Rand wie der rote Punkt rechts */
+    /* Winkel in Textlinks (statt Pfeil-Zeichen mit Mittelstrich) */
+    .txt-chev { display: inline-block; width: 0.72em; height: 0.72em; vertical-align: -0.02em; }
+    .txt-chev svg { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2px; stroke-linecap: butt; stroke-linejoin: miter; }
+    .txt-chev polyline { vector-effect: non-scaling-stroke; }
     .artist-back-arrow { display: none; }
     @media (max-width: 900px) {
         .artist-back-arrow {
@@ -3511,12 +3515,14 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
 
         .prof-dot.is-on { display: block; position: fixed; inset: 0; z-index: 1001; pointer-events: none; }
         /* Name wie die Navigation: Grossbuchstaben, fett, gesperrt */
+        /* Grossbuchstaben genau so hoch wie der Kreis (Groesse und Lage setzt placeProfDot nach den Schriftmassen) */
         .pd-name {
             position: absolute;
             right: calc(100% - var(--pd-left) + 0.8rem);
-            top: calc(var(--pd-top) + var(--pd-size) / 2);
-            transform: translateY(-50%);
-            font-size: 0.95rem;
+            margin-right: -0.15em; /* der Sperrabstand nach dem letzten Buchstaben zaehlt nicht zum Abstand */
+            top: var(--pd-top);
+            transform-origin: right center;
+            font-size: var(--pd-size);
             font-weight: 700;
             letter-spacing: 0.15em;
             text-transform: uppercase;
@@ -4710,7 +4716,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         overflow: visible;
         fill: none;
         stroke: var(--accent-red);
-        stroke-width: 3;
+        stroke-width: 4; /* so dick wie das Kreuz */
         stroke-linecap: butt;
         stroke-linejoin: miter;
         opacity: 0.65;
@@ -5110,7 +5116,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     </div>
     <!-- Handy: roter Pfeil zurueck links oben (Spiegelbild des roten Punkts) -->
     <a class="artist-back-arrow event-back-arrow" id="eventBackArrow" href="#" onclick="event.preventDefault(); closeEventOverlay();" aria-label="Zurück" data-i18n-title="close">
-        <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M17 9H2M8.5 2.5 2 9l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg>
+        <svg viewBox="0 0 18 18" aria-hidden="true"><polyline points="12.2,1.5 5.8,9 12.2,16.5" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="butt" stroke-linejoin="miter"/></svg>
     </a>
     <div class="event-scroll" id="eventScroll">
         <section class="collection-wrapper" id="eventWrapper"></section>
@@ -5209,11 +5215,11 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
             imprintLink: 'Impressum', privacyLink: 'Datenschutz',
             broll: 'Skizzen & B-Roll ansehen', brollBack: 'Zurück zum Bild',
             artistTimeline: 'Zeitstrahl', artistCollections: 'Alle Werke in der Galerie', backToArtists: 'Alle Künstler',
-            pickKicker: 'Zufallsbild', pickOpen: 'Ansehen →', pickMore: 'Zur Galerie ↓', pickTimeline: 'Zeitstrahl',
+            pickKicker: 'Zufallsbild', pickOpen: 'Ansehen', pickMore: 'Zur Galerie', pickTimeline: 'Zeitstrahl',
             pickCollection: 'Kollektion', spotlight: 'Spotlight',
             openCollection: 'Kollektion öffnen', collOne: 'Kollektion', collMany: 'Kollektionen',
             inTimeline: 'im Zeitstrahl', toProfile: 'Zum Profil',
-            inProgress: 'In Arbeit', cycle: 'Zyklus', play: 'Abspielen', stop: 'Anhalten', textMore: 'Text', versionsN: 'Stände', oneVersion: '1 Stand', allVersions: 'Alle Stände →',
+            inProgress: 'In Arbeit', cycle: 'Zyklus', play: 'Abspielen', stop: 'Anhalten', textMore: 'Text', versionsN: 'Stände', oneVersion: '1 Stand', allVersions: 'Alle Stände',
             newest: 'Neueste', untitled: 'Ohne Titel', close: 'Schliessen'
         },
         en: {
@@ -5228,11 +5234,11 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
             imprintLink: 'Imprint', privacyLink: 'Privacy',
             broll: 'View sketches & b-roll', brollBack: 'Back to picture',
             artistTimeline: 'Timeline', artistCollections: 'All works in the gallery', backToArtists: 'All artists',
-            pickKicker: 'Random pick', pickOpen: 'View →', pickMore: 'To the gallery ↓', pickTimeline: 'Timeline',
+            pickKicker: 'Random pick', pickOpen: 'View', pickMore: 'To the gallery', pickTimeline: 'Timeline',
             pickCollection: 'Collection', spotlight: 'Spotlight',
             openCollection: 'Open collection', collOne: 'collection', collMany: 'collections',
             inTimeline: 'in the timeline', toProfile: 'View profile',
-            inProgress: 'In progress', cycle: 'Cycle', play: 'Play', stop: 'Stop', textMore: 'Text', versionsN: 'versions', oneVersion: '1 version', allVersions: 'All versions →',
+            inProgress: 'In progress', cycle: 'Cycle', play: 'Play', stop: 'Stop', textMore: 'Text', versionsN: 'versions', oneVersion: '1 version', allVersions: 'All versions',
             newest: 'Newest', untitled: 'Untitled', close: 'Close'
         }
     };
@@ -8636,7 +8642,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       const back = document.createElement('a');
       back.className = 'artist-back';
       back.href = VIEW_PATHS.artists;
-      back.textContent = '← ' + t('backToArtists');
+      back.appendChild(textChevron('left'));
+      back.appendChild(document.createTextNode(' ' + t('backToArtists')));
       back.addEventListener('click', (e) => { e.preventDefault(); switchView('artists'); });
       main.appendChild(back);
 
@@ -10148,12 +10155,22 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     return box;
   }
 
-  function pickLink(cls, label, onClick) {
+  // Winkel statt Pfeil (kein Mittelstrich), in Textfarbe, fuer Links im Text
+  function textChevron(dir) {
+    const pts = { right: '5.8,1.5 12.2,9 5.8,16.5', left: '12.2,1.5 5.8,9 12.2,16.5', down: '1.5,5.8 9,12.2 16.5,5.8', up: '1.5,12.2 9,5.8 16.5,12.2' }[dir] || '';
+    const span = document.createElement('span');
+    span.className = 'txt-chev';
+    span.setAttribute('aria-hidden', 'true');
+    span.innerHTML = `<svg viewBox="0 0 18 18"><polyline points="${pts}"></polyline></svg>`;
+    return span;
+  }
+  function pickLink(cls, label, onClick, dir = 'right') {
     const a = document.createElement('a');
     a.className = cls;
     a.setAttribute('role', 'button');
     a.tabIndex = 0;
-    a.textContent = label;
+    a.textContent = label + ' ';
+    a.appendChild(textChevron(dir));
     a.addEventListener('click', (e) => { e.preventDefault(); onClick(); });
     a.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } });
     return a;
@@ -10220,7 +10237,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     text.appendChild(pickLink('pick-more', t('pickMore'), () => {
       const gallery = document.getElementById('dynamicGallery');
       window.scrollTo({ top: gallery.getBoundingClientRect().top + window.scrollY, behavior: 'smooth' });
-    }));
+    }, 'down'));
 
     section.append(frame, text);
     dailyPickPending = true;
@@ -10383,12 +10400,29 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     dot.style.setProperty('--pd-dy', '0px');
     dot.style.setProperty('--pd-scale', String(d / size));
     dot.style.setProperty('--pd-dot-left', (cx - d / 2) + 'px');
-    // Name links vom Kreis: so gross wie moeglich, aber nie ueber den linken Rand
+    // Name links vom Kreis: Grossbuchstaben genau so hoch wie der Kreis (Oberkante bis Grundlinie = Kreis oben bis
+    // unten). Ein langer Name wird schmaler gezogen statt kleiner, nie ueber den linken Rand.
     const name = dot.querySelector('.pd-name');
-    name.style.fontSize = '';
-    const avail = cx - 2 * d - size / 2 - 0.7 * 16 - 2 * 16;
-    const w = name.scrollWidth;
-    if (w > avail && avail > 0) name.style.fontSize = (parseFloat(getComputedStyle(name).fontSize) * avail / w) + 'px';
+    const m = capMetrics(getComputedStyle(name));
+    const fs = size / m.cap;
+    name.style.fontSize = fs + 'px';
+    // Zeilenhoehe = Schriftgroesse: Grundlinie liegt bei (fs - (asc + desc) * fs) / 2 + asc * fs
+    const baseline = (fs - (m.asc + m.desc) * fs) / 2 + m.asc * fs;
+    name.style.top = (cy + 2 * d - size / 2 + size - baseline) + 'px';
+    name.style.transform = '';
+    const avail = cx - 2 * d - size / 2 - 0.8 * 16 - 16;
+    const w = name.getBoundingClientRect().width;
+    if (w > avail && avail > 0) name.style.transform = `scaleX(${(avail / w).toFixed(4)})`;
+  }
+  // Masse der Schrift je 1px Groesse: Hoehe der Grossbuchstaben, Ober- und Unterlaenge der Zeile
+  function capMetrics(cs) {
+    const ctx = capMetrics.ctx || (capMetrics.ctx = document.createElement('canvas').getContext('2d'));
+    ctx.font = `${cs.fontStyle} ${cs.fontWeight} 100px ${cs.fontFamily}`;
+    const mt = ctx.measureText('HDLNE');
+    const cap = mt.actualBoundingBoxAscent > 0 ? mt.actualBoundingBoxAscent / 100 : 0.72;
+    const asc = mt.fontBoundingBoxAscent > 0 ? mt.fontBoundingBoxAscent / 100 : 0.92;
+    const desc = mt.fontBoundingBoxDescent > 0 ? mt.fontBoundingBoxDescent / 100 : 0.24;
+    return { cap, asc, desc };
   }
   // Takt der Schrift-Animation (wie --name-phase / --name-step in :root): rot halten, dann je Buchstabe weiter
   function nameTiming() {
@@ -10401,7 +10435,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   function buildProfName(dot, text) {
     const name = dot.querySelector('.pd-name');
     name.textContent = '';
-    const chars = Array.from(text);
+    const chars = Array.from(String(text || '').toLocaleUpperCase('de')); // immer Grossbuchstaben
     const n = chars.filter((ch) => !/\s/.test(ch)).length;
     let k = 0;
     chars.forEach((ch) => {
@@ -10479,7 +10513,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     a.className = 'artist-back-arrow';
     a.href = VIEW_PATHS.artists;
     a.setAttribute('aria-label', t('backToArtists'));
-    a.innerHTML = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M17 9H2M8.5 2.5 2 9l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg>';
+    a.innerHTML = '<svg viewBox="0 0 18 18" aria-hidden="true"><polyline points="12.2,1.5 5.8,9 12.2,16.5" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="butt" stroke-linejoin="miter"/></svg>';
     a.addEventListener('click', (e) => { e.preventDefault(); OverlayHistory.backOr(() => switchView('artists')); });
     document.getElementById('artistView').appendChild(a);
   }
