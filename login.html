@@ -3686,9 +3686,11 @@
         const info = w._info || {};
         const images = (w._images || []).map((im) => {
             const file = String(im.src || '').split('/').pop() || '';
-            const key = /^main\./i.test(file) ? 'main' : String(parseInt(file, 10));
+            // verknuepfte Eintraege (info.txt: "3: =work:abc") haben ihren Schluessel schon; ihr "Bildtext" ist die Verknuepfung
+            const key = im.key !== undefined ? String(im.key) : (/^main\./i.test(file) ? 'main' : String(parseInt(file, 10)));
             const cap = (info.captions || {})[key];
-            return { kind: 'img', key, src: im.src, caption: cap ? (cap.raw || '') : '', wide: !!(cap && cap.wide) };
+            const link = im.link ? `=${im.link}` : '';
+            return { kind: 'img', key, src: im.src, link, caption: link || (cap ? (cap.raw || '') : ''), wide: !!(cap && cap.wide) };
         }).filter((im) => im.key === 'main' || /^\d+$/.test(im.key));
         // Lines aus der Vorschau: Bilder einer Line kommen in ihren Block (dort, wo ihr erstes Bild stand)
         const lineOf = info.lineOf || {};
@@ -3778,6 +3780,7 @@
         input.maxLength = 200;
         input.value = im.caption;
         input.placeholder = 'Bildtext (optional)';
+        if (im.link) { input.readOnly = true; input.title = 'Verknüpfter Eintrag (Titel und Text kommen aus dem Zeitstrahl bzw. dem Werk)'; }
         const buttons = document.createElement('div');
         buttons.className = 'row-buttons';
         const top = smallButton('Hauptbild', 'Zum Hauptbild machen', () => {
