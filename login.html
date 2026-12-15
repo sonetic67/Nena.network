@@ -2924,17 +2924,12 @@
     let menuStack = [];
     function uploadMenu() {
         const works = profile && profile.works ? profile.works.filter((w) => w.versions.length && !w.cycle) : [];
-        const wipItems = [{ label: 'Neues Werk starten', hint: 'Ein oder mehrere Stände, jeder mit Datum', go: () => openWipForm('new') }];
+        // Es gibt nur noch Zyklen; aeltere "In Arbeit"-Werke bekommen hier weiter neue Staende
+        const wipItems = [];
         works.forEach((w) => wipItems.push({
             label: `Neuer Stand: ${w.title || 'Ohne Titel'}`,
             hint: `bisher ${w.versions.length} ${w.versions.length === 1 ? 'Stand' : 'Stände'}, zuletzt ${fmtIsoShort(w.versions[0].date)}`,
             go: () => openWipForm('version', w.id)
-        }));
-        // fertig: wird zum Zyklus (alles bleibt, nur "In Arbeit" faellt weg)
-        works.forEach((w) => wipItems.push({
-            label: `Abschliessen: ${w.title || 'Ohne Titel'}`,
-            hint: 'Wird zum Zyklus – Stände, Texte und B-Roll bleiben, „In Arbeit“ fällt weg',
-            go: () => finishWork(w.id)
         }));
         return {
             title: 'Was möchtest du hochladen?',
@@ -2942,11 +2937,10 @@
                 { label: 'Zeitstrahl', hint: 'Einzelbild oder Zyklus', needsProfile: true, items: [
                     { label: 'Einzelbild', hint: 'Ein Bild mit Datum, B-Roll optional', go: openTimelineForm },
                     { label: 'Zyklus', hint: 'Mehrere Stände oder Studien – mit Strahl und Play', go: () => openWipForm('cycle') }
-                ] },
+                ].concat(wipItems) },
                 { label: 'Galerie', hint: 'Mehrere Bilder als Kollektion', items: [
                     { label: 'Neue Kollektion', hint: 'Bis 31 Bilder – neue oder schon hochgeladene', go: openGalleryForm }
                 ] },
-                { label: 'Werk in Arbeit', hint: 'Versionen eines Bildes, die neueste zuerst', items: wipItems, needsProfile: true }
             ]
         };
     }

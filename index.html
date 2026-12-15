@@ -4874,32 +4874,45 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         pointer-events: none;
     }
     .vflow-canvas[hidden] { display: none; }
-    /* Strahl und rechts daneben Play */
-    .vflow-controls { display: flex; align-items: flex-start; gap: 1rem; }
-    .vflow-controls .vflow-rail { flex: 1; min-width: 0; }
+    /* Unter dem Bild: Pfeil (Umriss) ueber dem roten Balken. Antippen: der Pfeil morpht in den Balken,
+       daneben kommt eine Linie heraus und wandert unter das Bild (Schieber). Stopp bringt sie zurueck. */
+    .vflow-controls { position: relative; }
+    .vflow-controls .vflow-rail { width: 100%; }
     .vflow-rail[hidden] { display: none; }
+    .vflow-now, .vflow-controls { opacity: 0; pointer-events: none; transition: opacity .35s ease; }
+    .vflow-fader.is-open .vflow-now, .vflow-fader.is-open .vflow-controls { opacity: 1; pointer-events: auto; }
+    .vflow-fader.is-open.is-idle .vflow-now, .vflow-fader.is-open.is-idle .vflow-controls { opacity: .45; }
+    .vflow-ray {
+        position: absolute; left: 0; top: 0; width: 0; height: 1px;
+        background: var(--vf-line); opacity: 0; pointer-events: none; z-index: 3;
+    }
+    .vflow-dock { position: relative; width: 34px; height: 46px; margin-top: .4rem; }
+    .vflow-dock svg { position: absolute; inset: 0; width: 34px; height: 46px; overflow: visible; pointer-events: none; }
+    .vflow-dock polygon { fill: var(--accent-red); fill-opacity: 0; stroke: var(--accent-red); stroke-width: 1.5; stroke-linejoin: round; }
     .vflow-play {
-        flex: none;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 32px;
-        height: 24px;
-        margin-right: -7px;
-        padding: 0;
-        border: 0;
-        background: none;
-        color: var(--accent-red);
-        cursor: pointer;
+        position: absolute; left: 0; top: 0; width: 34px; height: 30px; padding: 0; border: 0; background: none;
+        cursor: pointer; -webkit-tap-highlight-color: transparent;
+    }
+    .vflow-play:focus-visible, .vflow-stop:focus-visible { outline: 2px solid var(--accent-red); outline-offset: 2px; border-radius: 4px; }
+    .vflow-bar {
+        position: absolute; left: 0; bottom: 0; width: 34px; height: 4px; padding: 0; border: 0; border-radius: 1px;
+        background: var(--accent-red); cursor: pointer; -webkit-tap-highlight-color: transparent;
+    }
+    .vflow-bar::before { content: ""; position: absolute; inset: -12px -4px; }
+    .vflow-bar.pulse { animation: vfPulse .35s ease; }
+    @keyframes vfPulse { 0% { transform: scaleY(1); } 40% { transform: scaleY(1.8); } 100% { transform: scaleY(1); } }
+    .vflow-dock.is-hidden-play .vflow-play { visibility: hidden; }
+    .vflow-stop {
+        position: absolute; left: calc(100% + 10px); top: -1px; width: 26px; height: 26px; padding: 0; border: 0; background: none;
+        display: flex; align-items: center; justify-content: center; color: var(--accent-red); cursor: pointer;
         -webkit-tap-highlight-color: transparent;
     }
-    .vflow-play[hidden] { display: none; }
-    .vflow-play svg { width: 18px; height: 18px; fill: currentColor; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
-    .vflow-play .i-stop { display: none; stroke: none; }
-    .vflow-play.is-playing .i-play { display: none; }
-    .vflow-play.is-playing .i-stop { display: inline; }
-    .vflow-play:focus-visible { outline: 2px solid var(--accent-red); outline-offset: 2px; border-radius: 4px; }
-    /* Text und B-Roll: unter dem Strahl, zum Scrollen */
+    .vflow-stop svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+    .vflow-fill {
+        position: absolute; top: 11.5px; height: 2px; right: 0; background: var(--accent-red); pointer-events: none;
+        left: calc(var(--vf-pad) + var(--vf-p, 0) * (100% - 2 * var(--vf-pad)));
+    }
+    .vflow-fader { --vf-pad: 9px; --vf-line: color-mix(in srgb, var(--text-color) 62%, transparent); }
     .vflow-more {
         width: min(760px, calc(100% - 4rem));
         margin: 0 auto;
@@ -4928,7 +4941,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         flex: none;
         width: min(720px, calc(100% - 4rem));
         margin: 0 auto;
-        padding: 1rem 0 1.6rem;
+        padding: 1rem 0 1.2rem;
     }
     .vflow-now {
         display: flex;
@@ -4966,20 +4979,33 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         background: transparent;
         cursor: pointer;
     }
-    .vflow-range::-webkit-slider-runnable-track { height: 1px; background: var(--text-color); }
-    .vflow-range::-moz-range-track { height: 1px; background: var(--text-color); }
+    .vflow-range::-webkit-slider-runnable-track { height: 1px; background: var(--vf-line); }
+    .vflow-range::-moz-range-track { height: 1px; background: var(--vf-line); }
+    /* roter Strich statt Punkt; beim Beruehren/Ziehen wird er zur Linse und hebt sich ein Stueck, danach wieder runter */
     .vflow-range::-webkit-slider-thumb {
         -webkit-appearance: none;
         width: 18px;
-        height: 18px;
-        margin-top: -9px;
+        height: 30px;
+        margin-top: -15px;
         border: 0;
-        border-radius: 50%;
-        background: var(--accent-red);
+        border-radius: 0;
+        background: linear-gradient(var(--accent-red), var(--accent-red)) center / 2px 16px no-repeat;
+        transition: transform .28s cubic-bezier(.3,1.4,.5,1);
     }
-    .vflow-range::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--accent-red); }
+    .vflow-range::-moz-range-thumb {
+        width: 18px; height: 30px; border: 0; border-radius: 0;
+        background: linear-gradient(var(--accent-red), var(--accent-red)) center / 2px 16px no-repeat;
+        transition: transform .28s cubic-bezier(.3,1.4,.5,1);
+    }
+    .vflow-range:hover::-webkit-slider-thumb, .vflow-range:active::-webkit-slider-thumb {
+        background: radial-gradient(ellipse 4px 11px at 50% 50%, var(--accent-red) 96%, transparent 100%);
+        transform: translateY(-4px);
+    }
+    .vflow-range:hover::-moz-range-thumb, .vflow-range:active::-moz-range-thumb {
+        background: radial-gradient(ellipse 4px 11px at 50% 50%, var(--accent-red) 96%, transparent 100%);
+        transform: translateY(-4px);
+    }
     .vflow-range:focus-visible { outline: none; }
-    .vflow-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(153, 15, 2, 0.25); }
     /* Daten unter dem Fader, je an der Stelle ihres Stands */
     .vflow-ticks { position: absolute; left: 9px; right: 9px; top: 18px; height: 1.6rem; }
     .vflow-tick {
@@ -5076,13 +5102,13 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         .vflow-head { padding-left: 1.4rem; }
         .vflow-artist { display: none; }
         .vflow-stage { margin: 0; }
-        .vflow-fader { width: calc(100% - 3rem); padding-bottom: 1.2rem; }
+        .vflow-fader { width: calc(100% - 3rem); padding-bottom: 1.2rem; --vf-pad: 13px; }
         .vflow-range { height: 36px; }
-        .vflow-range::-webkit-slider-thumb { width: 26px; height: 26px; margin-top: -13px; }
-        .vflow-range::-moz-range-thumb { width: 26px; height: 26px; }
+        .vflow-range::-webkit-slider-thumb { width: 26px; height: 36px; margin-top: -18px; }
+        .vflow-range::-moz-range-thumb { width: 26px; height: 36px; }
         .vflow-ticks { left: 13px; right: 13px; top: 26px; }
-        .vflow-play { height: 36px; width: 40px; margin-right: -9px; }
-        .vflow-play svg { width: 22px; height: 22px; }
+        .vflow-fill { top: 17.5px; }
+        .vflow-stop { left: calc(100% + 4px); top: 5px; }
         .vflow-more { width: calc(100% - 3rem); }
     }
 
@@ -11588,14 +11614,16 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     return list.map((w) => {
       if (!w || typeof w !== 'object' || !Array.isArray(w.versions) || !/^[a-z0-9]{1,12}$/.test(String(w.id || ''))) return null;
       // Zyklus (abgeschlossen): eigene Reihenfolge, Datum/Name je Stand optional; Werk in Arbeit: nach Datum
-      const cycle = w.cycle === true;
+      // Es gibt nur noch eine Art: alle Werke verhalten sich wie ein Zyklus (frueher "In Arbeit" wird wie ein Zyklus gezeigt)
+      const wasCycle = w.cycle === true;
+      const cycle = true;
       const day = /^\d{4}-\d{2}-\d{2}$/;
       const versions = w.versions
         .filter((v) => v && typeof v.src === 'string' && /^\/profiles\/\d+-v-[0-9a-f]{8}\.jpg$/.test(v.src) && (day.test(v.date) || (cycle && !v.date)))
         .map((v) => ({ src: v.src, date: v.date || '', label: typeof v.label === 'string' ? v.label.trim() : '' }));
-      if (!cycle) versions.sort((a, b) => b.date.localeCompare(a.date));
+      if (!wasCycle) versions.sort((a, b) => b.date.localeCompare(a.date));
       if (!versions.length) return null;
-      const date = cycle && day.test(String(w.date || '')) ? String(w.date) : ((versions.find((v) => v.date) || {}).date || '');
+      const date = day.test(String(w.date || '')) ? String(w.date) : ((versions.find((v) => v.date) || {}).date || '');
       if (!date) return null;
       return {
         id: String(w.id), title: typeof w.title === 'string' ? w.title : '', text: typeof w.text === 'string' ? w.text : '', versions,
@@ -11828,10 +11856,11 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       + '<div class="vflow-stage"></div>'
       + '<div class="vflow-fader"><button type="button" class="vflow-nav-btn vflow-next"><svg viewBox="0 0 18 18" aria-hidden="true"><polyline points="1.5,5.8 9,12.2 16.5,5.8"></polyline></svg></button><div class="vflow-now"><span class="vflow-date"></span><span class="vflow-tag"></span>'
       + '<span class="vflow-count"></span></div><div class="vflow-controls"><div class="vflow-rail">'
-      + '<input type="range" class="vflow-range" min="0" max="1" step="0.001" value="0"><div class="vflow-ticks"></div></div>'
-      + '<button type="button" class="vflow-play"><svg viewBox="0 0 18 18" aria-hidden="true"><path class="i-play" d="M4.5 2.8 L15 9 L4.5 15.2 Z"></path>'
-      + '<g class="i-stop"><rect x="3.5" y="3" width="3.6" height="12" rx="1.2"></rect><rect x="10.9" y="3" width="3.6" height="12" rx="1.2"></rect></g>'
-      + '</svg></button></div></div></div>'
+      + '<input type="range" class="vflow-range" min="0" max="1" step="0.001" value="0"><div class="vflow-fill"></div><div class="vflow-ticks"></div></div>'
+      + '<button type="button" class="vflow-stop"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="3.5" y="3.5" width="11" height="11" rx="1"></rect></svg></button></div>'
+      + '<div class="vflow-dock"><svg viewBox="0 0 34 46" aria-hidden="true"><polygon points="11,6 25,14 11,22 11,22"></polygon></svg>'
+      + '<button type="button" class="vflow-play"></button><button type="button" class="vflow-bar"></button></div>'
+      + '<i class="vflow-ray"></i></div></div>'
       + '<div class="vflow-more" hidden></div>'
       + '<button type="button" class="event-close-btn vflow-close"><span class="red-dot-btn"></span></button>';
     document.body.appendChild(el);
@@ -11843,7 +11872,17 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     if (typeof pullToReload === 'function') pullToReload(el); // ganz oben ziehen = neu laden
     el.querySelector('.vflow-prev').addEventListener('click', () => versionFlowNavStep(-1));
     el.querySelector('.vflow-next').addEventListener('click', () => versionFlowNavStep(1));
-    el.querySelector('.vflow-play').addEventListener('click', () => { if (vf && vf.playing) versionFlowStop(); else versionFlowPlay(); });
+    el.querySelector('.vflow-play').addEventListener('click', () => vfSliderOpen(true));
+    el.querySelector('.vflow-stop').addEventListener('click', () => vfSliderClose());
+    el.querySelector('.vflow-bar').addEventListener('click', () => {
+      const more = el.querySelector('.vflow-more');
+      if (!more.hidden) el.scrollTo({ top: more.offsetTop, behavior: 'smooth' });
+    });
+    ['pointermove', 'pointerdown', 'keydown', 'input', 'touchstart'].forEach((ev) => {
+      el.querySelector('.vflow-fader').addEventListener(ev, vfWake, { passive: true });
+      el.querySelector('.vflow-stage').addEventListener(ev, vfWake, { passive: true });
+    });
+    window.addEventListener('resize', () => { if (versionFlowEl && versionFlowEl.classList.contains('active')) vfFit(); });
     // "B-Roll · 2" / "Text": nach unten zu Text und B-Roll
     el.querySelector('.vflow-broll').addEventListener('click', () => {
       const more = el.querySelector('.vflow-more');
@@ -11922,6 +11961,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     });
     const i = Math.max(0, Math.min(n - 1, Math.round(v)));
     el.querySelector('.vflow-range').value = String(v);
+    el.querySelector('.vflow-fader').style.setProperty('--vf-p', String(n > 1 ? Math.max(0, Math.min(1, v / (n - 1))) : 0));
     el.querySelector('.vflow-date').textContent = versionLabel(vf.versions[i]);
     el.querySelector('.vflow-tag').textContent = !vf.work.cycle && i === n - 1 && n > 1 ? t('newest') : '';
     el.querySelector('.vflow-count').textContent = n > 1 ? `${i + 1} / ${n}` : '';
@@ -11947,10 +11987,9 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
 
   // Play: einmal durch alle Staende (jeder Stand steht kurz, dann der Uebergang zum naechsten), am letzten bleibt es stehen
   function versionFlowPlayButton(playing) {
-    const b = versionFlow().querySelector('.vflow-play');
-    b.classList.toggle('is-playing', playing);
-    b.setAttribute('aria-label', t(playing ? 'stop' : 'play'));
-    b.title = t(playing ? 'stop' : 'play');
+    const b = versionFlow().querySelector('.vflow-stop');
+    b.setAttribute('aria-label', t('stop'));
+    b.title = t('stop');
   }
   function versionFlowPlay() {
     if (!vf) return;
@@ -11995,6 +12034,128 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     if (!vf) return;
     cancelAnimationFrame(vf.raf);
     if (vf.playing) { vf.playing = false; versionFlowPlayButton(false); }
+  }
+
+  // ----- Schieber ein-/ausklappen: Pfeil -> roter Balken -> Linie unter dem Bild -----
+  const vfUi = { open: false, busy: false, timers: [], idle: 0, raf: 0 };
+  const vfLater = (f, ms) => { vfUi.timers.push(setTimeout(f, ms)); };
+  const vfEase = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
+  const VF_TRI = [[11, 6], [25, 14], [11, 22], [11, 22]];
+  const VF_BAR = [[0, 42], [34, 42], [34, 46], [0, 46]];
+  function vfDraw(a, b, k, fill) {
+    const pg = versionFlow().querySelector('.vflow-dock polygon');
+    pg.setAttribute('points', a.map((p, i) => `${(p[0] + (b[i][0] - p[0]) * k).toFixed(1)},${(p[1] + (b[i][1] - p[1]) * k).toFixed(1)}`).join(' '));
+    pg.style.fillOpacity = String(fill);
+    pg.style.display = '';
+  }
+  function vfAnim(ms, fn, done) {
+    const t0 = performance.now();
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / ms);
+      fn(vfEase(k));
+      if (k < 1) vfUi.raf = requestAnimationFrame(step); else if (done) done();
+    };
+    vfUi.raf = requestAnimationFrame(step);
+  }
+  function vfGeo() {
+    const el = versionFlow();
+    const f = el.querySelector('.vflow-fader').getBoundingClientRect();
+    const r = el.querySelector('.vflow-range').getBoundingClientRect();
+    const b = el.querySelector('.vflow-bar').getBoundingClientRect();
+    return { sx: b.right - f.left + 6, sy: b.top - f.top + b.height / 2 - 0.5, ex: r.left - f.left, ey: r.top - f.top + r.height / 2 - 0.5, w: r.width };
+  }
+  function vfRay(css) { Object.assign(versionFlow().querySelector('.vflow-ray').style, css); }
+  const VF_MOVE = 'left .65s cubic-bezier(.65,0,.25,1), top .65s cubic-bezier(.65,0,.25,1), width .65s cubic-bezier(.65,0,.25,1)';
+  function vfWake() {
+    if (!vfUi.open) return;
+    const fader = versionFlow().querySelector('.vflow-fader');
+    fader.classList.remove('is-idle');
+    clearTimeout(vfUi.idle);
+    vfUi.idle = setTimeout(() => fader.classList.add('is-idle'), 3500);
+  }
+  function vfSliderReset() {
+    if (!versionFlowEl) return;
+    vfUi.timers.forEach(clearTimeout);
+    vfUi.timers = [];
+    cancelAnimationFrame(vfUi.raf);
+    clearTimeout(vfUi.idle);
+    vfUi.open = false;
+    vfUi.busy = false;
+    const el = versionFlowEl;
+    const fader = el.querySelector('.vflow-fader');
+    fader.classList.remove('is-open', 'is-idle');
+    el.querySelector('.vflow-dock').classList.remove('is-hidden-play');
+    el.querySelector('.vflow-bar').classList.remove('pulse');
+    vfRay({ transition: 'none', opacity: '0', width: '0px' });
+    vfDraw(VF_TRI, VF_BAR, 0, 0);
+  }
+  function vfSliderOpen(autoPlay) {
+    if (!vf || vf.versions.length < 2 || vfUi.busy || vfUi.open) return;
+    const el = versionFlow();
+    versionFlowHalt();
+    vfUi.busy = true;
+    const dock = el.querySelector('.vflow-dock');
+    const bar = el.querySelector('.vflow-bar');
+    vfAnim(380, (k) => vfDraw(VF_TRI, VF_BAR, k, k), () => {
+      el.querySelector('.vflow-dock polygon').style.display = 'none';
+      dock.classList.add('is-hidden-play');
+      bar.classList.add('pulse');
+      const g = vfGeo();
+      vfRay({ transition: 'none', left: `${g.sx}px`, top: `${g.sy}px`, width: '0px', opacity: '1' });
+      void el.querySelector('.vflow-ray').offsetWidth;
+      vfLater(() => vfRay({ transition: 'width .28s ease', width: '44px' }), 60);
+      vfLater(() => vfRay({ transition: VF_MOVE, left: `${g.ex}px`, top: `${g.ey}px`, width: `${g.w}px` }), 420);
+      vfLater(() => {
+        bar.classList.remove('pulse');
+        el.querySelector('.vflow-fader').classList.add('is-open');
+        vfLater(() => vfRay({ transition: 'opacity .3s ease', opacity: '0' }), 120);
+        vfUi.open = true;
+        vfUi.busy = false;
+        vfWake();
+        if (autoPlay) versionFlowPlay();
+      }, 1130);
+    });
+  }
+  function vfSliderClose() {
+    if (!vf || !vfUi.open || vfUi.busy) return;
+    const el = versionFlow();
+    if (vf.playing) versionFlowStop(); else versionFlowGo(Math.round(vf.value));
+    vfUi.busy = true;
+    clearTimeout(vfUi.idle);
+    const fader = el.querySelector('.vflow-fader');
+    const bar = el.querySelector('.vflow-bar');
+    const g = vfGeo();
+    fader.classList.remove('is-open', 'is-idle');
+    vfRay({ transition: 'none', left: `${g.ex}px`, top: `${g.ey}px`, width: `${g.w}px`, opacity: '1' });
+    void el.querySelector('.vflow-ray').offsetWidth;
+    vfLater(() => vfRay({ transition: VF_MOVE, left: `${g.sx}px`, top: `${g.sy}px`, width: '44px' }), 200);
+    vfLater(() => vfRay({ transition: 'width .25s ease', width: '0px' }), 860);
+    vfLater(() => {
+      el.querySelector('.vflow-dock').classList.remove('is-hidden-play');
+      bar.classList.add('pulse');
+      vfAnim(380, (k) => vfDraw(VF_BAR, VF_TRI, k, 1 - k), () => {
+        bar.classList.remove('pulse');
+        vfRay({ transition: 'none', opacity: '0' });
+        vfDraw(VF_TRI, VF_BAR, 0, 0);
+        vfUi.open = false;
+        vfUi.busy = false;
+      });
+    }, 1120);
+  }
+  // Schieber nie breiter als das Bild
+  function vfFit() {
+    if (!vf || !versionFlowEl) return;
+    const el = versionFlowEl;
+    const stage = el.querySelector('.vflow-stage');
+    const fader = el.querySelector('.vflow-fader');
+    const img = vf.imgs.find((im) => im.complete && im.naturalWidth);
+    const cw = stage.clientWidth;
+    const ch = stage.clientHeight;
+    if (!img || !cw || !ch) { fader.style.width = ''; return; }
+    const r = img.naturalWidth / img.naturalHeight;
+    const imgW = r > cw / ch ? cw : ch * r;
+    const side = window.matchMedia('(max-width: 900px)').matches ? 36 : 44; // Platz fuer das Stopp-Symbol rechts
+    fader.style.width = `${Math.max(160, Math.round(Math.min(imgW, cw - 2 * side, 720 * 2)))}px`;
   }
 
   // Text und B-Roll unter dem Strahl (zum Scrollen); leer = kein Scrollen
@@ -12079,7 +12240,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     range.disabled = n < 2;
     range.setAttribute('aria-label', workKind(wip));
     el.querySelector('.vflow-rail').hidden = n < 2;
-    el.querySelector('.vflow-play').hidden = n < 2;
+    el.querySelector('.vflow-dock').hidden = n < 2;
+    el.querySelector('.vflow-controls').hidden = n < 2;
     // Beschriftung unter dem Fader: alle, wenn es wenige sind; sonst erste, letzte und jede k-te
     const ticks = el.querySelector('.vflow-ticks');
     ticks.innerHTML = '';
@@ -12111,9 +12273,12 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       mode: wip.transition === 'morph' ? 'morph' : 'fade', bg: bgm.slice(0, 3).map((x) => Number(x) / 255)
     };
     versionFlowPlayButton(false);
+    vfSliderReset();
     versionFlowPaint(Math.max(0, n - 1 - (start || 0)));
     el.scrollTop = 0;
     el.classList.add('active');
+    vfFit();
+    imgs.forEach((im) => { if (!im.complete) im.addEventListener('load', vfFit, { once: true }); });
     document.documentElement.classList.add('vflow-open');
     OverlayHistory.opened('versions', closeVersionFlow);
   }
@@ -12138,6 +12303,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     OverlayHistory.closed('versions');
     if (vf && vf.nav && vf.nav.follow && versionFlowEl.classList.contains('active')) vf.nav.follow(vf.nav.index); // Zeitstrahl steht danach hier
     if (vf) { cancelAnimationFrame(vf.raf); vf.playing = false; }
+    vfSliderReset();
     VMorph.hide();
     versionFlowEl.classList.remove('active');
     document.documentElement.classList.remove('vflow-open');
