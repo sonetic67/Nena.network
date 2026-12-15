@@ -4909,7 +4909,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     .vflow-dock { position: fixed; right: 2.5rem; bottom: 2.5rem; width: 32px; height: 46px; z-index: 2005; }
     .vflow-dock[hidden] { display: none; }
     .vflow-dock svg { position: absolute; inset: 0; width: 32px; height: 46px; overflow: visible; pointer-events: none; }
-    .vflow-dock polygon { fill: var(--accent-red); fill-opacity: 0; stroke: var(--accent-red); stroke-width: 1.5; stroke-linejoin: round; }
+    .vflow-dock polygon { fill: var(--accent-red); fill-opacity: 0; stroke: var(--accent-red); stroke-width: 4; stroke-linejoin: round; }
     .vflow-play {
         position: absolute; left: 0; top: 0; width: 32px; height: 30px; padding: 0; border: 0; background: none;
         cursor: pointer; -webkit-tap-highlight-color: transparent;
@@ -4936,7 +4936,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     .vflow-drawer { cursor: pointer; }
     .vflow-bar:hover ~ .vflow-drawer, .vflow-drawer:hover { opacity: 1; visibility: visible; transform: translateX(0); }
     .vflow-fill {
-        position: absolute; top: 11.5px; height: 2px; right: 0; background: var(--accent-red); pointer-events: none;
+        position: absolute; top: calc(1.6rem + 11.5px); height: 2px; right: 0; background: var(--accent-red); pointer-events: none;
         left: calc(var(--vf-pad) + var(--vf-p, 0) * (100% - 2 * var(--vf-pad)));
     }
     .vflow-fader { --vf-pad: 9px; --vf-line: color-mix(in srgb, var(--text-color) 62%, transparent); }
@@ -4995,7 +4995,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         font-size: 0.65rem;
         letter-spacing: 0.16em;
     }
-    .vflow-rail { position: relative; padding-bottom: 1.6rem; }
+    .vflow-rail { position: relative; padding-top: 1.6rem; }
     .vflow-range {
         -webkit-appearance: none;
         appearance: none;
@@ -5033,13 +5033,13 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         transform: translateY(-4px);
     }
     .vflow-range:focus-visible { outline: none; }
-    /* Daten unter dem Fader, je an der Stelle ihres Stands */
-    .vflow-ticks { position: absolute; left: 9px; right: 9px; top: 18px; height: 1.6rem; }
+    /* Beschriftung ueber der Linie, je an der Stelle ihres Stands */
+    .vflow-ticks { position: absolute; left: 9px; right: 9px; top: 0; height: 1.6rem; }
     .vflow-tick {
         position: absolute;
-        top: 0;
+        bottom: 0;
         transform: translateX(-50%);
-        padding: 8px 4px 0;
+        padding: 0 4px 9px;
         border: 0;
         background: none;
         color: var(--subtext-color);
@@ -5052,7 +5052,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     .vflow-tick::before {
         content: "";
         position: absolute;
-        top: 0;
+        bottom: 0;
         left: 50%;
         width: 1px;
         height: 5px;
@@ -5136,8 +5136,8 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         .vflow-range { height: 36px; }
         .vflow-range::-webkit-slider-thumb { width: 26px; height: 36px; margin-top: -18px; }
         .vflow-range::-moz-range-thumb { width: 26px; height: 36px; }
-        .vflow-ticks { left: 13px; right: 13px; top: 26px; }
-        .vflow-fill { top: 17.5px; }
+        .vflow-ticks { left: 13px; right: 13px; top: 0; }
+        .vflow-fill { top: calc(1.6rem + 17.5px); }
         .vflow-ctl { top: 0; }
         .vflow-dock { right: 2.5rem; }
         .vflow-more { width: calc(100% - 3rem); }
@@ -11892,7 +11892,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       + '<div class="vflow-fader"><button type="button" class="vflow-nav-btn vflow-next"><svg viewBox="0 0 18 18" aria-hidden="true"><polyline points="1.5,5.8 9,12.2 16.5,5.8"></polyline></svg></button><div class="vflow-now"><span class="vflow-date"></span><span class="vflow-tag"></span>'
       + '<span class="vflow-count"></span><span class="vflow-ctl"><button type="button" class="vflow-go"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 3 L15 9 L5 15 Z"></path></svg></button><button type="button" class="vflow-stop"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="3.5" y="3.5" width="11" height="11" rx="1"></rect></svg></button></span></div><div class="vflow-controls"><div class="vflow-rail">'
       + '<input type="range" class="vflow-range" min="0" max="1" step="0.001" value="0"><div class="vflow-fill"></div><div class="vflow-ticks"></div></div></div>'
-      + '<div class="vflow-dock"><svg viewBox="0 0 32 46" aria-hidden="true"><polygon points="10,6 24,14 10,22 10,22"></polygon></svg>'
+      + '<div class="vflow-dock"><svg viewBox="0 0 32 46" aria-hidden="true"><polygon points="2,16 30,4 30,28 30,28"></polygon></svg>'
       + '<button type="button" class="vflow-play"></button><button type="button" class="vflow-bar" title="Details"></button>'
       + '<div class="overlay-expandable-drawer vflow-drawer"><div class="overlay-drawer-title"></div><div class="overlay-drawer-body"><div class="overlay-drawer-desc"></div></div></div></div>'
       + '<i class="vflow-ray"></i></div></div>'
@@ -12082,7 +12082,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   const vfUi = { open: false, busy: false, timers: [], idle: 0, raf: 0 };
   const vfLater = (f, ms) => { vfUi.timers.push(setTimeout(f, ms)); };
   const vfEase = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
-  const VF_TRI = [[10, 6], [24, 14], [10, 22], [10, 22]];
+  const VF_TRI = [[2, 16], [30, 4], [30, 28], [30, 28]];
   const VF_BAR = [[0, 42], [32, 42], [32, 46], [0, 46]];
   function vfDraw(a, b, k, fill) {
     const pg = versionFlow().querySelector('.vflow-dock polygon');
