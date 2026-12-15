@@ -3595,6 +3595,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
        Buchstabe fuer Buchstabe zur Schriftfarbe (hell: schwarz, dunkel: weiss) */
     @media (min-width: 901px) {
         .intro-play .coll-desc-title.ct-host .ct-l,
+        .intro-play .coll-line-title.ct-host .ct-l,
         .event-head.intro-play .event-big-title.event-stretched .ct-l {
             animation: titleLetterRed 0.45s ease-out forwards, titleLetterBack 1ms linear forwards;
             animation-delay: calc(0s - var(--el, 0s)), calc(0.45s + var(--i) * var(--name-step) - var(--el, 0s));
@@ -4224,10 +4225,12 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     }
     .coll-desc-title + .gallery-desc-inner { margin-top: 0.9rem; } /* der Titel setzt seinen eigenen Rand auf 0 */
     .coll-desc-title.coll-link:hover { color: var(--accent-red) !important; opacity: 1; }
-    /* Desktop: Kollektionstitel in der Schriftfarbe, etwas durchsichtiger (rot nur beim Aufleuchten) */
+    /* Desktop: Titel in den Kollektionen (Kollektion + Lines) in der Schriftfarbe, etwas durchsichtiger
+       (rot nur beim Aufleuchten) */
     @media (min-width: 901px) {
         #eventWrapper .event-big-title.event-stretched,
-        .coll-desc-title { color: var(--text-color); opacity: 0.7; }
+        .coll-desc-title,
+        .coll-line-title { color: var(--text-color); opacity: 0.7; }
     }
 
     .event-artist {
@@ -7750,14 +7753,14 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       bar.addEventListener('pointercancel', up, { once: true });
     });
 
-    // Titel: gestreckt ueber die ganze Breite, aber flacher als der Kollektionstitel
+    // Titel: gestreckt ueber 80 % der Breite (gleich hoch wie vorher, Buchstaben schmaler), flacher als der Kollektionstitel
     let titleWidth = 0;
     const fitTitle = (force) => {
       if (!line.subtitle || !block.clientWidth) return;
       const w = block.clientWidth;
       if (w === titleWidth && force !== true) return; // nur bei anderer Breite neu (nicht bei jedem geladenen Bild)
       titleWidth = w;
-      fitStretchedTitle(title, w, 0, Math.max(20, w * (desktopGridQuery.matches ? 0.04 : 0.06)));
+      fitStretchedTitle(title, Math.round(w * 0.8), 0, Math.max(20, w * (desktopGridQuery.matches ? 0.04 : 0.06)));
     };
     // Bilder fuellen immer die ganze Breite: passen alle hinein, werden sie gemeinsam hoeher (bis 1.8-fach),
     // bis die Reihe genau so breit ist wie die Spalte; sonst wie gehabt zum Schieben
