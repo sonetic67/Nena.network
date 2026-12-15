@@ -2637,7 +2637,8 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         width: max-content;
         -webkit-text-size-adjust: 100%; /* keine automatische Schriftvergroesserung (wuerde ueber den Rand schieben) */
         text-size-adjust: 100%;
-        color: var(--accent-red);
+        color: var(--text-color);
+        opacity: 0.7;
         font-family: "Anton", Impact, "Arial Narrow", sans-serif;
         font-size: 2rem;
         font-weight: 400;
@@ -2700,7 +2701,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
            der Name steht ganz rechts */
         #dynamicGallery .cover-mode .cover-meta, #dynamicGallery .cover-mode .cover-text { padding: 0 var(--nav-dot-right); }
         #dynamicGallery .cover-mode .cover-meta { margin-top: 1.1rem; }
-        #dynamicGallery .cover-mode .single-line-label strong.cover-title { opacity: 0.85; }
+        #dynamicGallery .cover-mode .single-line-label strong.cover-title { opacity: 0.7; }
         #dynamicGallery .cover-mode .cover-meta::before { content: ""; order: 0; flex: 1 1 0; } /* Abstand zwischen Untertitel und Rest */
         #dynamicGallery .cover-mode .cover-meta .label-subtitle { order: -1; } /* Datum wie der Name: Grossbuchstaben */
         #dynamicGallery .cover-mode .single-line-label .cover-meta .label-subtitle {
@@ -3585,11 +3586,20 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
        seinen Platz), dann der Name Buchstabe fuer Buchstabe (gleich in Schriftfarbe, ohne Farbwechsel). Zu: erst der Name hinein,
        dann das Bild zurueck in den Punkt. Kein weisser Rand. */
     /* roter Pfeil zurueck: links oben, gleich gross und gleich weit vom Rand wie der rote Punkt rechts */
-    /* Gestreckte Titel (Kollektion am Handy, geoeffnete Kollektion, Lines) beim Erscheinen: leuchten in der Schriftfarbe
-       auf und werden Buchstabe fuer Buchstabe rot. --el = schon vergangene Zeit, wenn der Titel neu eingepasst wurde */
+    /* Gestreckte Titel (Kollektionen, geoeffnete Kollektion, Lines) beim Erscheinen: umgekehrt zum Kuenstlernamen -
+       leuchten rot auf und werden Buchstabe fuer Buchstabe zur Schriftfarbe (hell: schwarz, dunkel: weiss).
+       --el = schon vergangene Zeit, wenn der Titel neu eingepasst wurde */
     .intro-play .ct-host .ct-l {
-        animation: labelLetterLight 0.45s ease-out forwards, labelLetterRed 1ms linear forwards;
+        animation: titleLetterRed 0.45s ease-out forwards, titleLetterBack 1ms linear forwards;
         animation-delay: calc(0s - var(--el, 0s)), calc(0.45s + var(--i) * var(--name-step) - var(--el, 0s));
+    }
+    @keyframes titleLetterRed {
+        from { color: var(--text-color); }
+        to   { color: var(--accent-red); }
+    }
+    @keyframes titleLetterBack {
+        from { color: var(--accent-red); }
+        to   { color: var(--text-color); }
     }
 
     /* ===== LINE (horizontale Bildreihe in einer Kollektion) ===== */
@@ -3611,8 +3621,8 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         letter-spacing: 0;
         line-height: 1;
         white-space: nowrap;
-        color: var(--accent-red);
-        opacity: 0.85;
+        color: var(--text-color);
+        opacity: 0.7;
         transform-origin: left top;
         -webkit-text-size-adjust: 100%;
         text-size-adjust: 100%;
@@ -4185,8 +4195,8 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         width: max-content;
         -webkit-text-size-adjust: 100%;
         text-size-adjust: 100%;
-        color: var(--accent-red);
-        opacity: 0.85;
+        color: var(--text-color);
+        opacity: 0.7;
         font-family: "Anton", Impact, "Arial Narrow", sans-serif;
         font-size: inherit;
         font-weight: 400;
@@ -7160,7 +7170,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   // Titel einer Kollektion am Desktop: kurzer Titel ueber eine Spalte, langer ueber beide
   function titleSpan(title) { return String(title || '').replace(/\s+/g, '').length <= 10 ? 1 : 2; }
   const DESK_TITLE_MAX = 0.09; // gestreckter Titel hoechstens so hoch: Anteil der Breite beider Spalten
-  // Titel in der Beschreibungskachel: auf die Breite der Kachel strecken (neu bei jeder Breitenaenderung)
+  // Titel in der Beschreibungskachel: eine Zeile, gestreckt; in der breiten Kachel ein kurzer Titel nur ueber
+  // die halbe Breite (eine Spalte), ein langer ueber die ganze (neu bei jeder Breitenaenderung)
   function watchDescTitle(tile, title, span) {
     let lastW = 0;
     const fit = () => {
@@ -7169,8 +7180,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       const w = Math.floor(tile.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0));
       if (w <= 0 || w === lastW) return;
       lastW = w;
-      const both = span === 1 ? w * 2 + 20 : w;
-      fitStretchedTitle(title, w, 0, Math.max(20, both * DESK_TITLE_MAX));
+      const gap = parseFloat(getComputedStyle(tile.closest('.grid-right') || tile).columnGap) || 20;
+      fitStretchedTitle(title, span === 1 ? (w - gap) / 2 : w, 0, Math.max(20, w * DESK_TITLE_MAX), true);
     };
     if ('ResizeObserver' in window) new ResizeObserver(fit).observe(tile);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { lastW = 0; fit(); });
@@ -7572,11 +7583,11 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         // Titel darin gestreckt (wie die Lines), ueber eine Spalte (kurzer Titel) oder beide (langer Titel)
         const placed = info.descriptionAfter !== undefined;
         if (info.description && !coverWrapper) {
-          const span = titleSpan(info.title);
+          const wideTile = placed && info.descriptionWidth !== 1;
           descTile = document.createElement('div');
           descTile.className = 'gallery-desc-tile'
-            + (span === 2 ? ' wide-span' : '')
-            + (placed || span === 2 ? '' : ' gap-only');
+            + (wideTile ? ' wide-span' : '')
+            + (placed ? '' : ' gap-only');
           const descHead = document.createElement('h3');
           descHead.className = 'coll-desc-title';
           descHead.textContent = String(info.title || '').replace(/:\s*$/, '');
@@ -7585,7 +7596,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
           descInner.className = 'gallery-desc-inner';
           descInner.textContent = info.description;
           descTile.append(descHead, descInner);
-          watchDescTitle(descTile, descHead, span);
+          watchDescTitle(descTile, descHead, wideTile ? titleSpan(info.title) : 2);
           descTileAfter = placed ? info.descriptionAfter : 0;
           if (descTileAfter === 0) { addGridItem(grid, descTile); descTile = null; }
         }
@@ -8033,7 +8044,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   }
 
   // maxOverride (optional): groesste Schrift in px (z.B. kleinere Untertitel einer Line)
-  function fitStretchedTitle(el, width, imgHeight, maxOverride) {
+  function fitStretchedTitle(el, width, imgHeight, maxOverride, oneLine) {
     if (el.dataset.title === undefined) el.dataset.title = (el.textContent || '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
     const text = el.dataset.title;
     if (!text || !(width > 0)) return;
@@ -8067,7 +8078,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       return { lines, size, stretch, ok: size >= TITLE_MIN && Math.max(...stretch) <= TITLE_STRETCH_MAX && Math.min(...stretch) >= 1 };
     };
     let best = plan([pieces.length]);
-    if (!(best && best.ok && best.size >= readable) && pieces.length > 1) {
+    if (!oneLine && !(best && best.ok && best.size >= readable) && pieces.length > 1) {
       // lange Namen: wenigste Zeilen, die gross genug werden; bei gleich vielen die gleichmaessigste
       let pick = null;
       for (let n = 2; n <= Math.min(4, pieces.length) && !(pick && pick.size >= readable); n += 1) {
@@ -8135,7 +8146,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     // setzt der Browser die Schrift breiter als berechnet (z.B. Schriftvergroesserung am Handy): einmal verkleinern
     if (worst > 1.003 && !el._refit) {
       el._refit = true;
-      fitStretchedTitle(el, (width + 2) / worst, imgHeight, maxOverride);
+      fitStretchedTitle(el, (width + 2) / worst, imgHeight, maxOverride, oneLine);
       el._refit = false;
     }
     // Kollektionsname am Handy, Titel der geoeffneten Kollektion und der Lines: einzelne Buchstaben
@@ -10274,7 +10285,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         // Desktop: ueber eine Spalte (kurzer Titel) oder beide (langer Titel) der Bilder rechts
         const full = grid.clientWidth || head.clientWidth;
         const gap = parseFloat(getComputedStyle(grid).columnGap) || 0;
-        if (full > 0) fitStretchedTitle(bigTitle, titleSpan(item.eventTitle) === 1 ? (full - gap) / 2 : full, 0, full * DESK_TITLE_MAX);
+        if (full > 0) fitStretchedTitle(bigTitle, titleSpan(item.eventTitle) === 1 ? (full - gap) / 2 : full, 0, full * DESK_TITLE_MAX, true);
         return;
       }
       fitStretchedTitle(bigTitle, document.documentElement.clientWidth, heroImg.offsetHeight || 0);
