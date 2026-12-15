@@ -3999,8 +3999,8 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         font-size: 0.7em;
         font-weight: 700;
         letter-spacing: 0.08em;
-        color: #fff;
-        background: var(--accent-red);
+        color: var(--accent-red);
+        background: rgba(153, 15, 2, 0.14); /* dasselbe Rot, nur durchsichtig */
         border-radius: 10px;
         vertical-align: middle;
     }
@@ -4178,6 +4178,34 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         transition: color 0.2s ease;
     }
     .event-big-title:hover { color: var(--accent-red); }
+    /* gestreckter Titel (Handy: volle Breite, Desktop: eine oder beide Spalten): rot, wie die Kollektionen */
+    #eventWrapper .event-big-title.event-stretched,
+    .coll-desc-title {
+        width: max-content;
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+        color: var(--accent-red);
+        opacity: 0.85;
+        font-family: "Anton", Impact, "Arial Narrow", sans-serif;
+        font-size: inherit;
+        font-weight: 400;
+        letter-spacing: 0;
+        line-height: 1;
+        white-space: nowrap;
+        overflow-wrap: normal;
+        text-box: normal;
+        text-transform: uppercase;
+        transform-origin: left top;
+    }
+    #eventWrapper .event-big-title.event-stretched .cover-title-line,
+    .coll-desc-title .cover-title-line {
+        display: block;
+        width: max-content;
+        white-space: nowrap;
+        transform-origin: left top;
+    }
+    .coll-desc-title + .gallery-desc-inner { margin-top: 0.9rem; } /* der Titel setzt seinen eigenen Rand auf 0 */
+    .coll-desc-title.coll-link:hover { color: var(--accent-red) !important; opacity: 1; }
 
     .event-artist {
         display: flex;
@@ -4271,28 +4299,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         #eventWrapper .event-head .event-desc-date { padding-left: var(--nav-dot-right); }
         /* gestreckter Titel (wie die Kollektionen auf der Startseite): rot, volle Breite, Abstand zum Bild wie dort */
         #eventWrapper > .event-head:has(.event-stretched) { margin-top: calc(2rem - 1.6rem); }
-        #eventWrapper .event-big-title.event-stretched {
-            width: max-content;
-            margin-left: 0;
-            -webkit-text-size-adjust: 100%;
-            text-size-adjust: 100%;
-            color: var(--accent-red);
-            opacity: 0.85;
-            font-family: "Anton", Impact, "Arial Narrow", sans-serif;
-            font-weight: 400;
-            letter-spacing: 0;
-            line-height: 1;
-            white-space: nowrap;
-            overflow-wrap: normal;
-            text-box: normal;
-            transform-origin: left top;
-        }
-        #eventWrapper .event-big-title.event-stretched .cover-title-line {
-            display: block;
-            width: max-content;
-            white-space: nowrap;
-            transform-origin: left top;
-        }
+        #eventWrapper .event-big-title.event-stretched { margin-left: 0; }
         .event-back-arrow { z-index: 1510; }
         #eventProfDot.is-on { z-index: 1511; }
         /* Zeile unter dem Bild wiederholt nur den grossen Titel direkt darunter */
@@ -4511,7 +4518,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         border: 0;
         border-radius: 999px;
         background: var(--accent-red);
-        color: #fff;
+        color: rgba(255, 255, 255, 0.8); /* weniger grell */
         font: inherit;
         font-size: 0.6rem;
         font-weight: 700;
@@ -7149,6 +7156,25 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     return t;
   }
 
+  // Titel einer Kollektion am Desktop: kurzer Titel ueber eine Spalte, langer ueber beide
+  function titleSpan(title) { return String(title || '').replace(/\s+/g, '').length <= 10 ? 1 : 2; }
+  const DESK_TITLE_MAX = 0.09; // gestreckter Titel hoechstens so hoch: Anteil der Breite beider Spalten
+  // Titel in der Beschreibungskachel: auf die Breite der Kachel strecken (neu bei jeder Breitenaenderung)
+  function watchDescTitle(tile, title, span) {
+    let lastW = 0;
+    const fit = () => {
+      if (!title.isConnected) return;
+      const cs = getComputedStyle(tile);
+      const w = Math.floor(tile.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0));
+      if (w <= 0 || w === lastW) return;
+      lastW = w;
+      const both = span === 1 ? w * 2 + 20 : w;
+      fitStretchedTitle(title, w, 0, Math.max(20, both * DESK_TITLE_MAX));
+    };
+    if ('ResizeObserver' in window) new ResizeObserver(fit).observe(tile);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { lastW = 0; fit(); });
+  }
+
   // info.txt nur einmal laden (die Vorhersage der Reihenfolge und die Kollektion selbst brauchen es)
   const folderInfoCache = new Map();
   function loadFolderInfoCached(folderName, basePath) {
@@ -7542,16 +7568,23 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         // Beschreibung als Textkachel zwischen den Nebenbildern (Desktop):
         // - mit "desc: 1" / "desc: 2": immer, an dieser Stelle (oder in einer passenden Luecke)
         // - ohne "desc:": automatisch in eine passende Luecke, sonst ans Ende ueber beide Spalten
+        // Titel darin gestreckt (wie die Lines), ueber eine Spalte (kurzer Titel) oder beide (langer Titel)
         const placed = info.descriptionAfter !== undefined;
         if (info.description && !coverWrapper) {
+          const span = titleSpan(info.title);
           descTile = document.createElement('div');
           descTile.className = 'gallery-desc-tile'
-            + (placed && info.descriptionWidth === 2 ? ' wide-span' : '')
-            + (placed ? '' : ' gap-only');
+            + (span === 2 ? ' wide-span' : '')
+            + (placed || span === 2 ? '' : ' gap-only');
+          const descHead = document.createElement('h3');
+          descHead.className = 'coll-desc-title';
+          descHead.textContent = String(info.title || '').replace(/:\s*$/, '');
+          makeCollectionLink(descHead, wrapper);
           const descInner = document.createElement('div');
           descInner.className = 'gallery-desc-inner';
-          descInner.append(makeCollectionLink(descTitle(info.title), wrapper), document.createTextNode(info.description));
-          descTile.appendChild(descInner);
+          descInner.textContent = info.description;
+          descTile.append(descHead, descInner);
+          watchDescTitle(descTile, descHead, span);
           descTileAfter = placed ? info.descriptionAfter : 0;
           if (descTileAfter === 0) { addGridItem(grid, descTile); descTile = null; }
         }
@@ -8106,7 +8139,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     }
     // Kollektionsname am Handy, Titel der geoeffneten Kollektion und der Lines: einzelne Buchstaben
     // (leuchten beim Erscheinen auf und werden nacheinander rot)
-    if (!el._refit && (el.classList.contains('cover-title') || el.classList.contains('coll-line-title') || el.classList.contains('event-stretched'))) {
+    if (!el._refit && (el.classList.contains('cover-title') || el.classList.contains('coll-line-title') || el.classList.contains('coll-desc-title') || el.classList.contains('event-stretched'))) {
       splitTitleLetters(el);
     }
   }
@@ -8354,6 +8387,9 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   function introStarted(frame) {
     const w = frame.closest('.collection-wrapper');
     if (w && !w.classList.contains('repeat-artist')) markIntroSeen(w.dataset.artist);
+    // Titel in der Beschreibungskachel leuchtet im selben Moment auf
+    const tile = w && w.querySelector('.gallery-desc-tile');
+    if (tile && !tile._introPlayed) playIntro(tile);
   }
 
   const heroArtistObserver = new IntersectionObserver((entries) => {
@@ -10232,15 +10268,14 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     // Handy: der grosse Titel wie auf der Startseite in die volle Breite gezogen (Zeilen beruehren sich)
     eventTitleFit = () => {
       if (!bigTitle.isConnected || !overlay.classList.contains('active')) return;
+      bigTitle.classList.add('event-stretched');
       if (desktopGridQuery.matches) {
-        if (bigTitle.classList.contains('event-stretched')) {
-          bigTitle.classList.remove('event-stretched');
-          bigTitle.removeAttribute('style');
-          bigTitle.textContent = bigTitle.dataset.title || item.eventTitle;
-        }
+        // Desktop: ueber eine Spalte (kurzer Titel) oder beide (langer Titel) der Bilder rechts
+        const full = grid.clientWidth || head.clientWidth;
+        const gap = parseFloat(getComputedStyle(grid).columnGap) || 0;
+        if (full > 0) fitStretchedTitle(bigTitle, titleSpan(item.eventTitle) === 1 ? (full - gap) / 2 : full, 0, full * DESK_TITLE_MAX);
         return;
       }
-      bigTitle.classList.add('event-stretched');
       fitStretchedTitle(bigTitle, document.documentElement.clientWidth, heroImg.offsetHeight || 0);
     };
     eventTitleFit();
