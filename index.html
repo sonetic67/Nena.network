@@ -3603,10 +3603,10 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
             animation: titleLetterBack 1ms linear both;
             animation-delay: calc(var(--name-phase) + var(--name-red) + var(--r, 0) * var(--name-step) - var(--el, 0s));
         }
-        .coll-line-thumb { background: var(--text-color); opacity: 0.7; }
-        .coll-line.intro-play .coll-line-thumb {
+        .coll-line .coll-line-bar .coll-line-thumb { background: var(--text-color); opacity: 0.7; }
+        .coll-line.intro-play .coll-line-bar .coll-line-thumb {
             animation: thumbBack 1ms linear both;
-            animation-delay: calc(var(--name-phase) + var(--name-red) + (var(--n, 1) - 1) * var(--name-step));
+            animation-delay: calc(var(--name-phase) + var(--name-red) + (var(--n, 1) - 1) * var(--name-step) - var(--el, 0s));
         }
     }
     @keyframes thumbBack {
@@ -7621,6 +7621,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
           descInner.className = 'gallery-desc-inner';
           descInner.textContent = info.description;
           descTile.append(descHead, descInner);
+          wrapper._descTile = descTile;
           watchDescTitle(descTile, descHead, wideTile ? titleSpan(info.title) : 2);
           descTileAfter = placed ? info.descriptionAfter : 0;
           if (descTileAfter === 0) { addGridItem(grid, descTile); descTile = null; }
@@ -7653,6 +7654,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
           block.classList.add('gallery-item', 'wide-span');
           wrapper._lineBlocks.set(entry.line, block);
           addGridItem(grid, block);
+          if (wrapper._introAt && desktopGridQuery.matches) playIntro(block, wrapper._introAt); // Name lief schon: im selben Takt
         }
         block._addImage(entry);
         if (descTile && numeric >= descTileAfter) { addGridItem(grid, descTile); descTile = null; } // Beschreibung nach der Line
@@ -7866,6 +7868,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     root.querySelectorAll('.intro-play').forEach((host) => {
       if (!host._introStart) return;
       const el = `${((performance.now() - host._introStart) / 1000).toFixed(3)}s`;
+      host.style.setProperty('--el', el); // Schieber einer Line
       host.querySelectorAll('.ct-host').forEach((t) => t.style.setProperty('--el', el));
     });
   }
@@ -8219,17 +8222,20 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   //   Hauptseite: das erste Titelbild nach dem Laden, danach (Scrollen, zurueck aus einer Kollektion) nicht mehr;
   //   geoeffnete Kollektion: bei jedem Oeffnen der Titel, Lines einmal, sobald sie zum ersten Mal zu sehen sind.
   let galleryIntroDone = false;
-  function playIntro(w) {
+  // t0 = gemeinsame Startzeit (spaeter dazukommende Lines laufen im selben Takt mit)
+  function playIntro(w, t0) {
     w._introPlayed = true;
     if (introObserver) introObserver.unobserve(w);
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    w._introStart = performance.now();
-    w.querySelectorAll('.ct-host').forEach((t) => t.style.setProperty('--el', '0s'));
+    w._introStart = t0 || performance.now();
+    const el = `${Math.max(0, (performance.now() - w._introStart) / 1000).toFixed(3)}s`;
+    w.style.setProperty('--el', el);
+    w.querySelectorAll('.ct-host').forEach((t) => t.style.setProperty('--el', el));
     void w.offsetWidth;
     w.classList.add('intro-play');
     // Desktop, geoeffnete Kollektion: die Lines starten im selben Moment wie der Titel (nicht erst beim Hinscrollen)
     if (w.classList.contains('event-head') && desktopGridQuery.matches) {
-      document.querySelectorAll('#eventWrapper .coll-line').forEach((b) => { if (!b._introPlayed) playIntro(b); });
+      document.querySelectorAll('#eventWrapper .coll-line').forEach((b) => { if (!b._introPlayed) playIntro(b, w._introStart); });
     }
   }
   // Hauptseite: das Titelbild, das nach dem Einsortieren und Laden als erstes zu sehen ist (sonst keins mehr)
@@ -8443,9 +8449,12 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   function introStarted(frame) {
     const w = frame.closest('.collection-wrapper');
     if (w && !w.classList.contains('repeat-artist')) markIntroSeen(w.dataset.artist);
-    // Titel in der Beschreibungskachel leuchtet im selben Moment auf
-    const tile = w && w.querySelector('.gallery-desc-tile');
-    if (tile && !tile._introPlayed) playIntro(tile);
+    // Desktop: Titel in der Beschreibungskachel und die Line-Titel leuchten im selben Moment auf
+    if (!w || w._introAt) return;
+    w._introAt = performance.now();
+    const tile = w._descTile || w.querySelector('.gallery-desc-tile');
+    if (tile && !tile._introPlayed) playIntro(tile, w._introAt);
+    if (w._lineBlocks) w._lineBlocks.forEach((b) => { if (!b._introPlayed) playIntro(b, w._introAt); });
   }
 
   const heroArtistObserver = new IntersectionObserver((entries) => {
