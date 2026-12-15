@@ -2700,7 +2700,6 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         }
         #dynamicGallery .cover-mode .cover-meta .broll-badge,
         #dynamicGallery .cover-mode .cover-meta .like-btn { order: 1; margin-left: 0; }
-        #dynamicGallery .cover-mode .cover-meta .label-upload { order: 2; margin-left: 0; white-space: nowrap; font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--subtext-color); }
         #dynamicGallery .cover-mode .cover-meta .label-artist { order: 3; margin-left: 0; }
         /* Erscheinen (intro-play): Kollektionsname und Kuenstlername leuchten in der Schriftfarbe auf (hell: schwarz,
            dunkel: weiss) und werden dann Buchstabe fuer Buchstabe rot, von links nach rechts - wie am Desktop */
@@ -2723,8 +2722,28 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
             overflow: hidden;
             white-space: normal;
         }
-        .cover-stack { display: none; flex-direction: column; max-width: 100%; position: relative; }
-        .cover-mode.has-more .cover-stack { display: flex; }
+        /* Stapel-Kante unter dem Bild; ohne weitere Bilder ohne Kante und Pfeil, aber mit dem Datum */
+        .cover-stack { display: flex; flex-direction: column; max-width: 100%; position: relative; }
+        .cover-mode:not(.has-more) .cover-stack > span:not(.cover-date) { display: none; }
+        /* Upload-Datum unten links am Bild, auf der Hoehe des Pfeils rechts */
+        .cover-stack .cover-date {
+            position: absolute;
+            left: var(--nav-dot-right);
+            top: 100%;
+            display: flex !important;
+            align-items: center;
+            height: var(--nav-dot) !important;
+            margin: 8px 0 0 !important;
+            border: 0 !important;
+            background: none !important;
+            opacity: 1 !important;
+            border-radius: 0 !important;
+            white-space: nowrap;
+            font-size: 0.7rem;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: var(--subtext-color);
+        }
         /* rote Stapel-Kante: hier liegen noch mehr Bilder; der Pfeil darunter zeigt, dass man sie aufklappen kann */
         .cover-stack span {
             display: block;
@@ -7320,15 +7339,15 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
           meta.appendChild(sub);
         }
         if (coverWrapper) {
-          // Handy: Upload-Datum der Kollektion links vom Kuenstlernamen (ohne Eintrag in uploads.json: ihr Datum)
+          // Handy: Upload-Datum der Kollektion unten links am Bild, gegenueber dem Pfeil (ohne Eintrag in uploads.json: ihr Datum)
           const up = Date.parse(uploadDates[wrapper.dataset.key] || '');
           const when = isNaN(up) ? collectionWhen(info) : up;
           if (when !== null && when !== undefined && !isNaN(when)) {
             const d = new Date(when);
             const day = document.createElement('span');
-            day.className = 'label-upload';
+            day.className = 'cover-date';
             day.textContent = formatIsoDay(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
-            meta.appendChild(day);
+            edges.appendChild(day);
           }
         }
         if (wrapper.dataset.artist) {
