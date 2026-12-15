@@ -4,16 +4,17 @@ description: die erste und grösste hürde dieser serie ist grundsätzlich das w
 main: wiese an der sonne — 13.12.2026
 desc: 2
 
-1: haus an gleisen — 14.12.2026
-2: brücke im nebel — 5.12.2026
+1: dc wanderweg im herbstwald — 28.10.2026
+2: haus an gleisen — 14.12.2026
+3: brücke im nebel — 5.12.2026
 
 line: PORTRAIT SERIE
 line text: Aquarellstudien und die darauffolgende öl interpretation
-3: mann im spiegel — 28.11.2026
-4: rotstich im frechen blick — 18.11.2026
-5: selbst portierung in gras — 18.11.2026
-6: mann im fenster koloriert — 19.11.2026
+4: mann im spiegel — 28.11.2026
+5: rotstich im frechen blick — 18.11.2026
+6: selbst portierung in gras — 18.11.2026
+7: mann im fenster koloriert — 19.11.2026
 line end
 
-7: grossstudie brücke beim gymnasium — 8.11.2026
-8: klippe am herbstwald — 18.10.2026
+8: grossstudie brücke beim gymnasium — 8.11.2026
+9: klippe am herbstwald — 18.10.2026
