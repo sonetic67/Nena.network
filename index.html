@@ -5776,13 +5776,21 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         try { d = decodeURI(src); } catch (e) { /* bleibt */ }
         return mediaVersions[d] || mediaVersions[d.normalize('NFC')] || mediaVersions[d.normalize('NFD')] || '';
     }
+    let versionErrors = 0;
     document.addEventListener('error', (e) => {
         const t = e.target;
-        if (t && t.tagName === 'IMG' && /^\/_vercel\/image\?.*&v=/.test(t.getAttribute('src') || '')) IMG_VERSION_OK = false;
+        // erst bei mehreren Fehlern abschalten: ein einzelnes Bild, das nicht laedt, ist kein Zeichen, dass Vercel den Zusatz ablehnt
+        if (t && t.tagName === 'IMG' && /^\/_vercel\/image\?.*&v=/.test(t.getAttribute('src') || '') && ++versionErrors >= 4) IMG_VERSION_OK = false;
     }, true);
     function versionParam(src) {
         const v = IMG_VERSION_OK ? mediaVersion(src) : '';
         return v ? `&v=${encodeURIComponent(v)}` : '';
+    }
+    // Original in voller Groesse: ebenfalls mit Inhalts-Stand (statische Datei ignoriert den Zusatz), damit nach einem
+    // Austausch/Umsortieren nie eine alte Kopie aus dem Speicher des Browsers kommt
+    function origUrl(src) {
+        const v = mediaVersion(src);
+        return v && /^\/(collection|timeline|profiles)\//.test(src) ? `${src}?v=${encodeURIComponent(v)}` : src;
     }
 
     function sizedSrc(src, kind) {
@@ -5804,16 +5812,16 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
                 if (img.getAttribute('src') !== small) return;          // inzwischen ein anderes Bild
                 const hi = new Image();
                 hi.decoding = 'async';
-                hi.src = src;
+                hi.src = origUrl(src);
                 (hi.decode ? hi.decode() : Promise.resolve()).then(() => {
-                    if (img.getAttribute('src') === small) img.src = src; // immer noch dasselbe Bild: Original zeigen
+                    if (img.getAttribute('src') === small) img.src = origUrl(src); // immer noch dasselbe Bild: Original zeigen
                 }).catch(() => { /* Original nicht ladbar: Kopie bleibt */ });
             }, { once: true });
         }
         if (small !== src) {
             const fallback = () => {
                 img.removeEventListener('load', clear);
-                if (img.getAttribute('src') === small) img.src = src;
+                if (img.getAttribute('src') === small) img.src = origUrl(src);
             };
             const clear = () => img.removeEventListener('error', fallback);
             img.addEventListener('error', fallback, { once: true });
@@ -6362,7 +6370,7 @@ function setLightboxImage(src) {
         lightboxShow(known.url, token);
         preloadImage(full).then((ok) => {
             if (ok) lightboxShow(full, token);
-            else if (full !== src) return preloadImage(src).then((ok2) => { if (ok2) lightboxShow(src, token); });
+            else if (full !== src) return preloadImage(origUrl(src)).then((ok2) => { if (ok2) lightboxShow(origUrl(src), token); });
         }).then(() => preloadLightboxNeighbours(token));
         return;
     }
@@ -6373,7 +6381,7 @@ function setLightboxImage(src) {
         overlayImage.removeEventListener('load', onLoad);
         if (token === lightboxImageToken && full !== src && overlayImage.getAttribute('src') === full) {
             overlayImage.addEventListener('load', () => preloadLightboxNeighbours(token), { once: true });
-            overlayImage.src = src;
+            overlayImage.src = origUrl(src);
         }
     };
     overlayImage.addEventListener('load', onLoad, { once: true });
@@ -7267,7 +7275,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
           // verkleinerte Kopie nicht verfuegbar: einmal das Original versuchen, Platz in der Warteschlange behalten
           if (small !== task.src && task.img.getAttribute('src') === small) {
             task.img.addEventListener('error', done, { once: true });
-            task.img.src = task.src;
+            task.img.src = origUrl(task.src);
             return;
           }
           done(ev);
