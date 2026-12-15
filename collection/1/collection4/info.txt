@@ -2,6 +2,8 @@ title: HERBST / WINTER 2026
 description: die erste und grösste hürde dieser serie ist grundsätzlich das wetter. neue methodiken müssen erarbeitet werden, um dem wetter und dem limitiertem setup standhaft zu bleiben.
 
 main: wiese an der sonne — 13.12.2026
+desc: 2
+
 1: haus an gleisen — 14.12.2026
 2: brücke im nebel — 5.12.2026
 
