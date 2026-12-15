@@ -2701,6 +2701,13 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         #dynamicGallery .cover-mode .cover-meta .like-btn { order: 1; margin-left: 0; }
         #dynamicGallery .cover-mode .cover-meta .label-upload { order: 2; margin-left: 0; white-space: nowrap; font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--subtext-color); }
         #dynamicGallery .cover-mode .cover-meta .label-artist { order: 3; margin-left: 0; }
+        /* Erscheinen (intro-play): Kollektionsname und Kuenstlername leuchten in der Schriftfarbe auf (hell: schwarz,
+           dunkel: weiss) und werden dann Buchstabe fuer Buchstabe rot, von links nach rechts - wie am Desktop */
+        #dynamicGallery .cover-mode.intro-play .cover-title .ct-l,
+        #dynamicGallery .cover-mode.intro-play .cover-meta .label-artist span {
+            animation: labelLetterLight 0.45s ease-out forwards, labelLetterRed 1ms linear forwards;
+            animation-delay: 0s, calc(0.45s + var(--i) * var(--name-step));
+        }
         #dynamicGallery .cover-mode .cover-text {
             display: -webkit-box;
             margin: 1.4rem 0 0;
@@ -7242,6 +7249,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         const uploaded = Date.parse(uploadDates[wrapper.dataset.key] || '');
         wrapper._uploaded = isNaN(uploaded) ? (when ?? 0) : uploaded;
         wrapper._images = images;   // fuer die Kuenstler-Seite
+        if (coverWrapper && coverIntroObserver) coverIntroObserver.observe(wrapper);
         wrapper._info = info;
         applyGalleryFilterTo(wrapper);
 
@@ -7953,7 +7961,40 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       fitStretchedTitle(el, (width + 2) / worst, imgHeight, maxOverride);
       el._refit = false;
     }
+    // Kollektionsname am Handy: einzelne Buchstaben (leuchten beim Erscheinen auf und werden nacheinander rot)
+    if (el.classList.contains('cover-title') && !el._refit) splitTitleLetters(el);
   }
+  function splitTitleLetters(el) {
+    let i = 0;
+    el.querySelectorAll('.cover-title-line').forEach((line) => {
+      const text = line.textContent;
+      line.textContent = '';
+      Array.from(text).forEach((ch) => {
+        if (/\s/.test(ch)) { line.appendChild(document.createTextNode(ch)); return; }
+        const sp = document.createElement('span');
+        sp.className = 'ct-l';
+        sp.textContent = ch;
+        sp.style.setProperty('--i', String(i++));
+        line.appendChild(sp);
+      });
+    });
+  }
+
+  // Handy (Reels): erscheint ein Titelbild (mindestens halb), leuchten Kollektionsname und Kuenstlername auf und
+  // werden Buchstabe fuer Buchstabe rot - wie der Name unter den Kollektionen am Desktop. Wieder weg: von vorn.
+  const coverIntroObserver = ('IntersectionObserver' in window) ? new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      const w = e.target;
+      if (e.isIntersecting && e.intersectionRatio >= 0.5) {
+        if (w.classList.contains('intro-play')) return;
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        void w.offsetWidth;
+        w.classList.add('intro-play');
+      } else if (!e.isIntersecting || e.intersectionRatio < 0.1) {
+        w.classList.remove('intro-play');
+      }
+    });
+  }, { threshold: [0, 0.1, 0.5] }) : null;
 
   // Seitenverhaeltnis der Bilder merken: beim naechsten Besuch hat der Platzhalter gleich die richtige Hoehe
   // (sonst springt die Seite, wenn Bilder ueber der aktuellen Stelle fertig laden)

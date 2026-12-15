@@ -205,13 +205,12 @@
         background: var(--red); color: #fff; font-size: 0.65rem; line-height: 18px; text-align: center;
     }
     .broll-list li .own-tag { color: var(--red); }
-    .text-captions li { grid-template-columns: 64px 1fr auto; }
+    /* Bildtext oben, Knoepfe darunter (auch am Desktop: sonst druecken die Knoepfe das Textfeld zusammen) */
+    .text-captions li { grid-template-columns: 64px 1fr; align-items: start; }
+    .text-captions li > img { grid-row: span 2; }
+    .text-captions .row-buttons { grid-column: 2; }
     .text-captions .row-buttons button { padding: 0.45rem 0.7rem; }
     .text-captions .row-buttons button[hidden] { display: none; }
-    @media (max-width: 480px) {
-        .text-captions li { grid-template-columns: 64px 1fr; }
-        .text-captions .row-buttons { grid-column: 2; }
-    }
     .text-captions .meta { margin: 0 0 0.3rem; }
     .text-captions .row-buttons { flex-wrap: wrap; }
     .text-captions li.is-removed img, .text-captions li.is-removed input { opacity: 0.35; }
@@ -3355,7 +3354,7 @@
     const canEdit = (artist) => Boolean(artist) && (artist === session.artist || (master && isAdminUser()));
     const pending = new Set(); // "coll:1/collection2", "artist:1", "entry:..." - bis die Aenderung online ist
     // Texte einer Kollektion: Beschreibung (Kachel/Kopf) und die Zeile mit Titel + Datum unter dem Hauptbild
-    const TEXT_HOLDER = '.gallery-desc-tile, .artist-coll-text, .artist-coll-head, .single-line-label';
+    const TEXT_HOLDER = '.gallery-desc-tile, .artist-coll-text, .artist-coll-head, .single-line-label, .coll-line-head, .coll-line-text';
 
     function textTarget(node) {
         // Zeitstrahl: Titelzeile unter dem Bild
@@ -3538,8 +3537,9 @@
                 cancel);
         } else {
             const single = d.count < 2;
-            setActions(replace,
-                editButton('Texte & Reihenfolge', 'quiet', () => { const j = editJob; closeEdit(); openTextEditor(j); }),
+            setActions(
+                editButton('Kollektion bearbeiten (Texte, Reihenfolge, Lines)', 'quiet', () => { const j = editJob; closeEdit(); openTextEditor(j); }),
+                replace,
                 editButton(single ? 'Einziges Bild – lösche die Kollektion' : 'Dieses Bild löschen', 'danger-quiet', () => confirmStep('image'), single),
                 editButton('Ganze Kollektion löschen', '', () => confirmStep('collection')),
                 cancel);
