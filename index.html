@@ -4111,8 +4111,27 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         1%   { opacity: 1; }
         100% { transform: none; opacity: 1; }
     }
-    /* Kuenstlerkarte mit Profilbild entfaellt: der weisse Punkt ersetzt sie */
-    #eventWrapper > .event-artist { display: none !important; }
+    /* Kuenstlerkarte (Profilbild, Name, Collections, Zeitstrahl): erst nach Klick auf den weissen Punkt */
+    @media (min-width: 901px) {
+        #eventWrapper > .event-artist:not(.is-open) { display: none; }
+        #eventWrapper.has-artist > .event-artist.is-open {
+            display: flex;
+            position: fixed;
+            top: 10px;                                              /* links neben den Punkten, im freien Streifen ueber dem Titel */
+            right: calc(var(--nav-dot-right) + var(--nav-dot) + 1.4rem);
+            grid-row: auto;
+            z-index: 1508;
+            padding: 0.7rem 0.9rem;
+            background: var(--bg-color);
+            border: 1px solid var(--divider-color);
+            border-radius: 12px;
+            animation: evCardIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+    }
+    @keyframes evCardIn {
+        from { opacity: 0; transform: translateX(14px) scale(0.96); }
+        to   { opacity: 1; transform: none; }
+    }
 
     /* Schliessen-Punkt: exakt dieselbe Box wie der Menue-Punkt (gleiche Position/Groesse) */
     .event-close-btn {
@@ -4662,6 +4681,19 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     .artist-spot-name { display: none; }
     @media (min-width: 901px) {
         .artist-layout.spot-hero .artist-timeline { padding-top: var(--artist-top); }
+        .artist-layout { position: relative; }
+        /* Name: rechtsbuendig am Ende der Bildflaeche (links der Linie), oben auf Hoehe des Hauptbilds */
+        .artist-layout.spot-hero:not(.no-timeline) .artist-aside-name {
+            position: absolute;
+            top: 37px;
+            right: calc(280px + 1px + 5rem);
+            margin: 0;
+            text-align: right;
+            white-space: nowrap;
+            z-index: 2;
+            font-size: clamp(2.8rem, 4.9vw, 6rem);
+            line-height: 0.92;
+        }
         .artist-layout.spot-hero .artist-aside-name,
         .artist-layout.spot-hero.no-timeline .artist-spot-name {
             display: block;
@@ -4675,6 +4707,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
             text-transform: uppercase;
             overflow-wrap: anywhere;
         }
+        .artist-layout.spot-hero.no-timeline .artist-aside-name { display: none; } /* ohne Zeitstrahl steht der Name als .artist-spot-name im Inhalt */
         .artist-layout.spot-hero.no-timeline .artist-spot-name { align-self: flex-end; text-align: right; margin: -0.5rem 0 1rem; }
         #artistMain .artist-spotlight.is-hero {
             min-height: calc(100vh - var(--artist-top) - 3.5rem);
@@ -5331,10 +5364,11 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
 <!-- MAIN VIEW: EINZELNER KUENSTLER (/kuenstler/<name>) -->
 <main id="artistView" class="view-section artist-view">
     <div class="artist-layout">
+        <!-- Desktop (Spotlight): Name oben rechts im freien Platz, links neben der Linie des Zeitstrahls -->
+        <p class="artist-aside-name" id="artistAsideName" aria-hidden="true"></p>
         <section class="artist-main" id="artistMain"></section>
         <div class="artist-divider" aria-hidden="true"></div>
         <aside class="artist-timeline">
-            <p class="artist-aside-name" id="artistAsideName" aria-hidden="true"></p>
             <p class="artist-timeline-title" data-i18n="artistTimeline">Zeitstrahl</p>
             <div class="artist-timeline-list" id="artistTimelineList"></div>
         </aside>
@@ -9160,12 +9194,13 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       toggleLike(wrapper.dataset.key, btn);
     });
     scheduleLikeFetch();
+    setTimeout(renderLikes, 0); // auch ausserhalb der Galerie (Kuenstlerseite, geoeffnete Collection) sofort Stand zeigen
     return btn;
   }
 
   function renderLikes() {
     // Herz unter dem Hauptbild der geoeffneten Kollektion
-    document.querySelectorAll('#eventWrapper .like-btn').forEach((btn) => {
+    document.querySelectorAll('.like-btn[data-key]').forEach((btn) => {
       const st = likeState[btn.dataset.key];
       btn.hidden = !likesAvailable;
       btn.classList.toggle('liked', !!(st && st.liked));
@@ -9640,6 +9675,9 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
           sub.textContent = info.subtitle;
           label.appendChild(sub);
         }
+        const artistLike = createLikeButton(w); // Herz wie in der Galerie
+        artistLike.style.marginLeft = 'auto';
+        label.appendChild(artistLike);
         stack.appendChild(label);
         heroCol.appendChild(stack);
 
@@ -10245,7 +10283,11 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   // Profil ist (spaeter) geladen: Karte in der offenen Ansicht neu bauen
   function updateEventArtist(code) {
     const old = document.querySelector('#eventWrapper > .event-artist');
-    if (old && old.dataset.artist === code) old.replaceWith(buildEventArtist(code));
+    if (old && old.dataset.artist === code) {
+      const fresh = buildEventArtist(code);
+      if (old.classList.contains('is-open')) fresh.classList.add('is-open');
+      old.replaceWith(fresh);
+    }
     const ov = document.getElementById('eventOverlay');
     if (ov && ov.classList.contains('active') && ov.dataset.artist === code) syncEventProfDot(code);
   }
@@ -10260,7 +10302,15 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       if (code) { ad.dataset.artist = code; ad.title = artistName(code); ad.href = artistPagePath(artistSlug(code)); }
       if (!ad._bound) {
         ad._bound = true;
-        ad.addEventListener('click', (e) => { e.preventDefault(); if (ad.dataset.artist) switchView('artist', true, artistSlug(ad.dataset.artist)); });
+        ad.addEventListener('click', (e) => { // Punkt klappt die Kuenstlerkarte (Profilbild, Collections, Zeitstrahl) auf / zu
+          e.preventDefault();
+          const card = document.querySelector('#eventWrapper > .event-artist');
+          if (card) card.classList.toggle('is-open');
+        });
+        document.addEventListener('click', (e) => { // Klick daneben schliesst sie wieder
+          const card = document.querySelector('#eventWrapper > .event-artist.is-open');
+          if (card && !card.contains(e.target) && !ad.contains(e.target)) card.classList.remove('is-open');
+        });
       }
     }
     if (!code) { syncProfDot(null, 'event'); return; }
