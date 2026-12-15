@@ -1,19 +1,20 @@
 title: HERBST / WINTER 2026
+date: 14.12.2026
 description: die erste und grösste hürde dieser serie ist grundsätzlich das wetter. neue methodiken müssen erarbeitet werden, um dem wetter und dem limitiertem setup standhaft zu bleiben.
 
-main: wiese an der sonne — 13.12.2026
+main: =work:wip
 desc: 2
 
-1: haus an gleisen — 14.12.2026
-2: brücke im nebel — 5.12.2026
+1: =work:9999f0
+2: =timeline:05122026_brücke im nebel_1.jpg
 
 line: PORTRAIT SERIE
 line text: Aquarellstudien und die darauffolgende öl interpretation
-3: mann im spiegel — 28.11.2026
-4: rotstich im frechen blick — 18.11.2026
-5: selbst portierung in gras — 18.11.2026
-6: mann im fenster koloriert — 19.11.2026
+3: =work:d7bef6
+4: =timeline:18112026_1_rotstich im frechen blick_1.jpg
+5: =timeline:18112026_3_selbst portierung in gras_1.jpg
+6: =timeline:19112026_mann im fenster koloriert_1.jpg
 line end
 
-7: grossstudie brücke beim gymnasium — 8.11.2026
-8: klippe am herbstwald — 18.10.2026
+7: =timeline:08112026_grossstudie brücke beim gymnasium_1.jpg
+8: =timeline:18102026_klippe am herbstwald_1.jpeg
