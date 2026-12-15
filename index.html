@@ -3485,9 +3485,9 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
        als weisser (hell: schwarzer) Punkt. Antippen klappt Bild und Name wieder auf. Masse: placeProfDot (JS). */
     .prof-dot { display: none; --prof-dot: #000; }
     @media (prefers-color-scheme: dark) { .prof-dot { --prof-dot: #fff; } }
-    /* Name wie die uebrige Schrift der Seite: steht sofort rot da, wird Buchstabe fuer Buchstabe von rechts nach links
-       weiss (im selben Takt wie die Schrift beim ersten Besuch), verschwindet spaeter genauso Buchstabe fuer Buchstabe */
-    @keyframes pdToText { to { color: var(--text-color); } }
+    /* Profil-Punkt: steht am Anfang nur als Punkt da. Antippen: erst kommt das Bild heraus (der Punkt waechst an
+       seinen Platz), dann der Name Buchstabe fuer Buchstabe (gleich in Schriftfarbe, ohne Farbwechsel). Zu: erst der Name hinein,
+       dann das Bild zurueck in den Punkt. Kein weisser Rand. */
     /* roter Pfeil zurueck: links oben, gleich gross und gleich weit vom Rand wie der rote Punkt rechts */
     .artist-back-arrow { display: none; }
     @media (max-width: 900px) {
@@ -3522,18 +3522,20 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
             text-transform: uppercase;
             line-height: 1;
             white-space: nowrap;
-            color: var(--accent-red);
+            color: var(--text-color);
             visibility: hidden;
         }
         .prof-dot.pd-show .pd-name { visibility: visible; }
-        .pd-l { color: var(--accent-red); }
-        .prof-dot.pd-white .pd-l {
-            animation: pdToText 1ms linear forwards;
-            animation-delay: calc(var(--name-phase) + var(--name-red) + var(--r) * var(--name-step));
+        .pd-l { color: var(--text-color); opacity: 0; }
+        /* heraus: vom Kreis aus nach links, ein Buchstabe nach dem anderen */
+        .prof-dot.pd-in .pd-l {
+            animation: heroLetterIn 1ms linear both;
+            animation-delay: calc(var(--r) * var(--name-step));
         }
-        .prof-dot.pd-out .pd-l {
-            animation: pdToText 1ms linear forwards, heroLetterOut 1ms linear forwards;
-            animation-delay: 0s, calc(var(--r) * var(--name-step));
+        /* hinein: von links her zum Kreis zurueck */
+        .prof-dot.pd-in.pd-out .pd-l {
+            animation: heroLetterOut 1ms linear both;
+            animation-delay: calc((var(--n) - 1 - var(--r)) * var(--name-step));
         }
         .pd-circle {
             position: absolute;
@@ -3547,7 +3549,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
             transform: none;
             transform-origin: center;
             -webkit-tap-highlight-color: transparent;
-            transition: opacity 0.5s ease, box-shadow 0.5s ease, transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+            transition: opacity 0.5s ease, transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
         }
         .pd-circle img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; transition: opacity 0.5s ease; }
         .pd-initial { display: none; }
@@ -3562,14 +3564,10 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         }
         .prof-dot.pd-nopic:not(.pd-go) .pd-circle { opacity: 0; pointer-events: none; }
         .prof-dot.pd-nopic.pd-go .pd-circle { opacity: 1; }
-        .prof-dot.pd-nopic.pd-lit .pd-circle { box-shadow: none !important; }
         /* der Kreis ersetzt oben Profilbild und grossen Namen (auch unter Spotlight bzw. erster Kollektion) */
         #artistMain.prof-dot-page .artist-big,
         #artistMain.prof-dot-page .artist-name-plain { display: none; }
         .prof-dot.pd-show .pd-circle { opacity: 1; }
-        /* weisser Rand, ohne Schein; auf hellem Grund eine Haarlinie aussen, damit er sichtbar bleibt */
-        .prof-dot.pd-lit .pd-circle { box-shadow: 0 0 0 2px #fff; }
-        @media (prefers-color-scheme: light) { .prof-dot.pd-lit .pd-circle { box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(0, 0, 0, 0.18); } }
         .prof-dot.pd-go .pd-circle { transform: translate(var(--pd-dx), var(--pd-dy)) scale(var(--pd-scale)); box-shadow: none; }
         .prof-dot.pd-go .pd-circle img { opacity: 0; }
         .prof-dot.is-dot .pd-circle,
@@ -5424,12 +5422,39 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     // nur auf der echten Seite (https); lokal geoeffnet gibt es /_vercel/image nicht
     const IMG_OPTIMIZE = location.protocol === 'https:' && !/^(localhost|127\.|192\.168\.)/.test(location.hostname);
 
+    // ===== INHALTS-STAND DER BILDER =====
+    // media-versions.json (schreibt der GitHub-Workflow): zu jedem Bild ein kurzer Pruefwert seines Inhalts, z.B.
+    // { "/collection/1/collection4/2.jpg": "08c8e2b7" }. Er steht in der Adresse der verkleinerten Kopie (&v=...).
+    // Ohne ihn zeigt der Browser nach dem Umsortieren oder Ersetzen (gleicher Dateiname, anderes Bild) bis zu
+    // 31 Tage lang die alte Kopie aus seinem Speicher - Bilder erscheinen dann doppelt oder veraltet.
+    let mediaVersions = {};
+    let IMG_VERSION_OK = true; // lehnt Vercel den Zusatz je ab: ab dann ohne (wie frueher)
+    const mediaVersionsReady = fetch('/media-versions.json', { cache: 'no-cache' })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null)
+        .then((m) => { if (m && typeof m === 'object' && !Array.isArray(m)) mediaVersions = m; return mediaVersions; });
+    function mediaVersion(src) {
+        if (!src) return '';
+        if (mediaVersions[src]) return mediaVersions[src];
+        let d = src;
+        try { d = decodeURI(src); } catch (e) { /* bleibt */ }
+        return mediaVersions[d] || mediaVersions[d.normalize('NFC')] || mediaVersions[d.normalize('NFD')] || '';
+    }
+    document.addEventListener('error', (e) => {
+        const t = e.target;
+        if (t && t.tagName === 'IMG' && /^\/_vercel\/image\?.*&v=/.test(t.getAttribute('src') || '')) IMG_VERSION_OK = false;
+    }, true);
+    function versionParam(src) {
+        const v = IMG_VERSION_OK ? mediaVersion(src) : '';
+        return v ? `&v=${encodeURIComponent(v)}` : '';
+    }
+
     function sizedSrc(src, kind) {
         if (!IMG_OPTIMIZE || !src || !/^\/(collection|timeline|profiles)\/.+\.(jpe?g|png|webp)$/i.test(src)) return src;
         let w = IMG_WIDTHS[kind] || IMG_WIDTHS.side;
         // Handy: eine Stufe kleiner (Bildschirm ist schmaler, Speicher knapper)
         if (IMG_IS_MOBILE) w = { 640: 640, 1080: 640, 1600: 1080, 2400: 1600 }[w];
-        return `/_vercel/image?url=${encodeURIComponent(src)}&w=${w}&q=75`;
+        return `/_vercel/image?url=${encodeURIComponent(src)}&w=${w}&q=75${versionParam(src)}`;
     }
 
     // Setzt die verkleinerte Kopie; schlaegt sie fehl, einmal das Original.
@@ -6063,7 +6088,7 @@ function setBrollOpen(open) {
    (2400 px, am Handy sonst nur 640), und beim Hineinzoomen (zwei Finger) fuer die gerade sichtbaren Bilder das Original. */
 function brollHiSrc(src) {
     if (!IMG_OPTIMIZE || !/^\/(collection|timeline|profiles)\/.+\.(jpe?g|png|webp)$/i.test(src)) return src;
-    return `/_vercel/image?url=${encodeURIComponent(src)}&w=${IMG_IS_MOBILE ? 2400 : 1600}&q=75`;
+    return `/_vercel/image?url=${encodeURIComponent(src)}&w=${IMG_IS_MOBILE ? 2400 : 1600}&q=75${versionParam(src)}`;
 }
 
 // Neue Fassung erst zeigen, wenn sie fertig geladen ist (kein Flackern); noch nicht geladene Bilder direkt umstellen
@@ -7809,7 +7834,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const [, orderData, uploads] = await Promise.all([
       artistsReady,
       fetchJson('/collection/order.json'),
-      fetchJson('/collection/uploads.json', { cache: 'no-cache' })
+      fetchJson('/collection/uploads.json', { cache: 'no-cache' }),
+      mediaVersionsReady // Inhalts-Stand der Bilder, bevor die erste Adresse gebaut wird
     ]);
     if (uploads && typeof uploads === 'object') uploadDates = uploads;
     const order = Array.isArray(orderData) && orderData.length ? orderData : null;
@@ -9343,9 +9369,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     card.title = t('toProfile');
     card.addEventListener('click', (e) => {
       e.preventDefault();
-      if (document.getElementById('lightboxOverlay').classList.contains('active')) closeLightbox();
-      closeEventOverlay();
-      switchView('artist', true, slug);
+      switchView('artist', true, slug); // schliesst Bildansicht und Kollektion selbst (Adresse wird die Profilseite)
     });
 
     const pic = document.createElement('span');
@@ -9698,6 +9722,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       const candidateFiles = await response.json();
       await artistsReady;
       const brollMap = await brollMapOnce();
+      await mediaVersionsReady; // Inhalts-Stand der Bilder fuer die Adressen
 
       // B-Roll-Dateien ("ORDNER/b1_....jpg") sind nie eigene Timeline-Eintraege. Steht so eine Datei
       // in timeline.json (z.B. vom alten Workflow) und fehlt broll.json, wird sie hier dem Bild
@@ -10293,10 +10318,10 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     return box;
   }
 
-  // ----- Handy, nur ohne Profiltext: Profilbild als Kreis schraeg unter dem roten Punkt -> der Name rollt von links
-  //       nach rechts ein -> der Rand leuchtet weiss -> der Kreis fliegt nach rechts, schrumpft auf die Groesse des
-  //       roten Punkts und steht 2 Punkte darunter als weisser (hell: schwarzer) Punkt. Antippen klappt Bild und Name
-  //       wieder auf (spaeter evtl. mehr: Geburtsjahr, Ort ...), nochmal antippen klappt zu. -----
+  // ----- Handy, nur ohne Profiltext: ein weisser (hell: schwarzer) Punkt 2 Punkte unter dem roten Punkt. Von selbst
+  //       klappt nichts auf. Antippen: erst kommt das Profilbild heraus (der Punkt waechst schraeg nach links unten zum
+  //       Kreis), dann der Name Buchstabe fuer Buchstabe. Zu (Tipp daneben, Scrollen): erst der Name zurueck, dann das
+  //       Bild in den Punkt. Kein Farbwechsel, kein Rand. -----
   const profDotState = new Map(); // "artist:1" / "event:1" -> 'playing' | 'done'
   const PROF_DOT_SIZE = 46; // so gross wie das Profilbild-Icon der Kuenstlerkarte (.event-artist-pic)
   // zwei Kreise: auf der Kuenstlerseite (kind "artist") und in der geoeffneten Kollektion (kind "event",
@@ -10328,8 +10353,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       else if (dot.classList.contains('pd-open')) {
         if (kind === 'event' && dot.dataset.artist) { // in der Kollektion: zum Profil
           const slug = artistSlug(dot.dataset.artist);
-          closeEventOverlay();
-          switchView('artist', true, slug);
+          switchView('artist', true, slug); // schliesst die Kollektion selbst (ohne Zurueck-Schritt, sonst bliebe die Adresse /gallery)
         } else closeProfDot(dot);
       }
     });
@@ -10388,41 +10412,35 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       sp.style.setProperty('--r', String(n - 1 - k++));
       name.appendChild(sp);
     });
+    name.style.setProperty('--n', String(n));
     return n;
   }
   function clearProfDotTimers(dot) { (dot._timers || []).forEach(clearTimeout); dot._timers = []; }
-  // rot -> weiss (Buchstabe fuer Buchstabe), danach leuchtet der Rand; gibt die Zeit bis dahin zurueck
-  function profNameToWhite(dot, n) {
-    const T = nameTiming();
-    void dot.offsetWidth;
-    dot.classList.add('pd-white');
-    const whiteDone = T.phase + T.red + Math.max(0, n - 1) * T.step;
-    dot._timers.push(setTimeout(() => dot.classList.add('pd-lit'), whiteDone + 250));
-    return whiteDone;
-  }
-  // Name verschwindet Buchstabe fuer Buchstabe, dann fliegt der Kreis zum Punkt
-  function profDotCollapse(dot, n, done) {
-    const T = nameTiming();
-    dot.classList.remove('pd-open');
-    void dot.offsetWidth;
-    dot.classList.add('pd-out');
-    const outDone = n * T.step + 120;
-    dot._timers.push(setTimeout(() => dot.classList.add('pd-go'), outDone));
-    dot._timers.push(setTimeout(() => { dot.classList.add('is-dot'); if (done) done(); }, outDone + 900));
-  }
+  // auf: erst das Bild heraus, dann der Name
   function openProfDot(dot) {
     clearProfDotTimers(dot);
-    const n = buildProfName(dot, dot.dataset.name || '');
+    buildProfName(dot, dot.dataset.name || '');
     placeProfDot(dot);
-    dot.classList.remove('is-dot', 'pd-go', 'pd-instant', 'pd-lit', 'pd-white', 'pd-out');
+    const nopic = dot.classList.contains('pd-nopic'); // ohne Bild bleibt der Punkt, nur der Name kommt
+    dot.classList.remove('is-dot', 'pd-instant', 'pd-in', 'pd-out');
     dot.classList.add('pd-show', 'pd-open');
-    profNameToWhite(dot, n);
+    void dot.offsetWidth; // Uebergang ab der Punkt-Stellung
+    if (!nopic) dot.classList.remove('pd-go');
+    dot._timers.push(setTimeout(() => dot.classList.add('pd-in'), nopic ? 0 : 450));
   }
+  // zu: erst der Name hinein, dann das Bild in den Punkt
   function closeProfDot(dot) {
     clearProfDotTimers(dot);
     const n = dot.querySelectorAll('.pd-l').length;
-    dot.classList.add('pd-lit');
-    profDotCollapse(dot, n);
+    dot.classList.remove('pd-open');
+    dot.classList.add('pd-out');
+    const T = nameTiming();
+    const nameDone = dot.classList.contains('pd-in') ? n * T.step + 100 : 0;
+    dot._timers.push(setTimeout(() => dot.classList.add('pd-go'), nameDone));
+    dot._timers.push(setTimeout(() => {
+      dot.classList.add('is-dot');
+      dot.classList.remove('pd-in', 'pd-out');
+    }, nameDone + 650));
   }
   let profDotWaiting = null; // wartet auf die Schrift-Animation der Seite (erster Besuch), um mit ihr zu starten
   function syncProfDot(info, kind = 'artist') {
@@ -10441,28 +10459,16 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     dot.dataset.picture = info.picture;
     dot.dataset.name = info.name;
     dot.className = 'prof-dot is-on';
-    const n = buildProfName(dot, info.name);
+    buildProfName(dot, info.name);
     const img = dot.querySelector('.pd-circle img');
     img.alt = '';
     dot.querySelector('.pd-initial').textContent = (info.name || '?').trim().charAt(0).toUpperCase();
     dot.classList.toggle('pd-nopic', !info.picture);
     if (info.picture) setSizedSrc(img, info.picture, 'thumb'); else img.removeAttribute('src');
     placeProfDot(dot);
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const stateKey = `${kind}:${info.code}`;
-    if (profDotState.get(stateKey) === 'done' || reduce) { dot.classList.add('pd-show', 'pd-go', 'is-dot', 'pd-instant'); profDotState.set(stateKey, 'done'); return; }
-    profDotState.set(stateKey, 'playing');
-    dot.classList.add('pd-show'); // Kreis + Name sofort da, der Name rot
-    const run = () => {
-      if (kind === 'artist') profDotWaiting = null;
-      const T = nameTiming();
-      const whiteDone = profNameToWhite(dot, n);
-      // weiss stehen lassen (eine Phase), dann verschwinden und zum Punkt fliegen
-      dot._timers.push(setTimeout(() => profDotCollapse(dot, n, () => profDotState.set(stateKey, 'done')), whiteDone + T.phase));
-    };
-    // erster Besuch der Seite: zusammen mit der uebrigen Schrift (rot -> weiss im selben Takt)
-    if (kind === 'artist' && TextIntro.isPending('artist')) profDotWaiting = run;
-    else run();
+    // von Anfang an nur der Punkt; aufklappen erst beim Antippen
+    dot.classList.add('pd-show', 'pd-go', 'is-dot', 'pd-instant');
+    profDotState.set(`${kind}:${info.code}`, 'done');
   }
   document.addEventListener('nena:textintro', (e) => { if (e.detail === 'artist' && profDotWaiting) profDotWaiting(); });
   // roter Pfeil zurueck zu den Kuenstlern (links oben, Spiegelbild des roten Punkts)

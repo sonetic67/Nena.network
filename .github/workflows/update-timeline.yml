@@ -21,7 +21,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Generate timeline.json, broll.json, collection/uploads.json and collection/images.json
+      - name: Generate timeline.json, broll.json, collection/uploads.json, collection/images.json and media-versions.json
         run: |
           cd timeline
           python3 - <<'PY'
@@ -147,6 +147,24 @@ jobs:
           with open('../collection/images.json', 'w', encoding='utf-8') as f:
               json.dump(images, f, indent=2, ensure_ascii=False)
               f.write('\n')
+
+          # Inhalts-Stand jedes Bildes (Kollektionen, Zeitstrahl, B-Roll): kurzer Pruefwert des Inhalts.
+          # Die Seite haengt ihn an die Adresse der verkleinerten Kopie - wird ein Bild unter gleichem Namen
+          # ersetzt oder umsortiert, laedt der Browser die neue Kopie statt der alten aus seinem Speicher.
+          import hashlib
+          versions = {}
+          for root, prefix in (('../collection', '/collection'), ('.', '/timeline')):
+              for dirpath, dirnames, filenames in os.walk(root):
+                  dirnames[:] = sorted(d for d in dirnames if not d.startswith('.'))
+                  for n in sorted(filenames):
+                      if n.startswith('.') or not n.lower().endswith(('.jpg', '.jpeg', '.png', '.webp')):
+                          continue
+                      fp = os.path.join(dirpath, n)
+                      with open(fp, 'rb') as fh:
+                          versions[prefix + '/' + os.path.relpath(fp, root).replace(os.sep, '/')] = hashlib.md5(fh.read()).hexdigest()[:8]
+          with open('../media-versions.json', 'w', encoding='utf-8') as f:
+              json.dump(versions, f, ensure_ascii=False, sort_keys=True, indent=0)
+              f.write('\n')
           PY
 
       - name: Commit & Push Changes
@@ -155,6 +173,6 @@ jobs:
           # Repos nur Commits des Kontoinhabers - sonst bliebe die Seite nach jedem Upload veraltet.
           git config --local user.name "${{ github.repository_owner }}"
           git config --local user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
-          git add timeline/timeline.json timeline/broll.json collection/uploads.json collection/images.json
-          git diff-index --quiet HEAD || git commit -m "Auto-update timeline.json, broll.json, uploads.json and images.json"
+          git add timeline/timeline.json timeline/broll.json collection/uploads.json collection/images.json media-versions.json
+          git diff-index --quiet HEAD || git commit -m "Auto-update timeline.json, broll.json, uploads.json, images.json and media-versions.json"
           git push
