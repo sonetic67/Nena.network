@@ -1523,7 +1523,8 @@
     }
     .overlay-backdrop.ui-hidden .broll-btn { opacity: 0; pointer-events: none; }
 
-    /* B-Roll-Symbol in der Timeline und auf der Kuenstler-Seite: wie in der Bildansicht, etwas blasser */
+    /* B-Roll-Symbol in der Timeline, Galerie und auf der Kuenstler-Seite: voll rot, so kraeftig wie die Schilder
+       "In Arbeit" / "Zyklus" (vorher blasser) */
     .broll-badge {
         display: inline-flex;
         align-items: center;
@@ -1538,7 +1539,7 @@
         font-weight: 700;
         letter-spacing: 0.05em;
         cursor: pointer;
-        opacity: 0.55;
+        opacity: 1;
         position: relative;
         flex-shrink: 0;
         transition: opacity 0.2s ease, transform 0.2s ease;
@@ -1550,11 +1551,11 @@
         height: 14px;
         fill: none;
         stroke: currentColor;
-        stroke-width: 2.4;
+        stroke-width: 2.8;
         stroke-linejoin: miter;
     }
     @media (hover: hover) and (pointer: fine) {
-        .broll-badge:hover { opacity: 1; transform: scale(1.12); }
+        .broll-badge:hover { transform: scale(1.12); }
     }
     /* Timeline: zwischen Titel und Kuenstler */
     .timeline-caption .broll-badge { align-self: center; margin-right: -0.5rem; }
