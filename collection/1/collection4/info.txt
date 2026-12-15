@@ -5,16 +5,17 @@ description: die erste und grösste hürde dieser serie ist grundsätzlich das w
 main: =work:wip
 desc: 2
 
-1: =work:9999f0
-2: =timeline:05122026_brücke im nebel_1.jpg
+1: dc wanderweg im herbstwald — 28.10.2026
+2: =work:9999f0
+3: =timeline:05122026_brücke im nebel_1.jpg
 
 line: PORTRAIT SERIE
 line text: Aquarellstudien und die darauffolgende öl interpretation
-3: =work:d7bef6
-4: =timeline:18112026_1_rotstich im frechen blick_1.jpg
-5: =timeline:18112026_3_selbst portierung in gras_1.jpg
-6: =timeline:19112026_mann im fenster koloriert_1.jpg
+4: =work:d7bef6
+5: =timeline:18112026_1_rotstich im frechen blick_1.jpg
+6: =timeline:18112026_3_selbst portierung in gras_1.jpg
+7: =timeline:19112026_mann im fenster koloriert_1.jpg
 line end
 
-7: =timeline:08112026_grossstudie brücke beim gymnasium_1.jpg
-8: =timeline:18102026_klippe am herbstwald_1.jpeg
+8: =timeline:08112026_grossstudie brücke beim gymnasium_1.jpg
+9: =timeline:18102026_klippe am herbstwald_1.jpeg
