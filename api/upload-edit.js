@@ -16,13 +16,15 @@
 //           added (optional) = neue Bilder [{ sha, receipt }] (vorher ueber /api/upload-image); in order und captions
 //           heissen sie "new0", "new1", ... und koennen an jeder Stelle stehen, auch als Hauptbild
 //           Bildtexte (nach bisherigem Namen) und breite Bilder ("dc") wandern mit
+//           added darf auch eigene, schon hochgeladene Bilder enthalten: { path: "timeline/..._1.jpg" } (wird kopiert)
 //           removed (optional) = bisherige Bilder, die wegfallen ["3", ...] (dann nicht in order)
 //           replaced (optional) = { "2": { sha, receipt } } - Bild ersetzen, Name und Bildtext bleiben
 //           lines (optional) = Lines (horizontale Bildreihen): [{ subtitle, text, items: ["2", "new0", ...] }];
 //             die Bilder einer Line stehen in order direkt hintereinander, nie das Hauptbild. Mit lines wird der
 //             Bilder-Teil von info.txt neu geschrieben:  line: UNTERTITEL / line text: ... / 2: ... / 3: / line end
 //   { action: "text", type: "timeline", entry, title, heading, description,
-//     broll: [{ file: "b2_skizze.jpg", title: "skizze", changed: true }, ...] }   (B-Roll in neuer Reihenfolge)
+//     broll: [{ file: "b2_skizze.jpg", title: "skizze", changed: true, remove?: true, replace?: { sha, receipt } }, ...] }
+//     (B-Roll in neuer Reihenfolge; remove = Bild loeschen, replace = Bild ersetzen, vorher ueber /api/upload-image)
 //        -> Titel (benennt Bild und B-Roll-Ordner um), Ueberschrift und Beschreibung der B-Roll (info.txt),
 //           Titel und Reihenfolge der B-Roll-Bilder (b1_..., b2_...)
 // Antwort: { ok, ..., check } - woran der Browser sieht, dass es online ist:
@@ -33,7 +35,7 @@
 // Alles in einem Commit; aeltere Fassungen bleiben in der Git-Geschichte.
 const {
   send, currentArtist, sameOrigin, overLimit, agreementOk, isAdmin, readRepoFile, repoTree, commitFiles, checkReceipt,
-  cleanLine, cleanText, cleanTitle
+  cleanLine, cleanText, cleanTitle, ownImagePath
 } = require('./_upload');
 const { readBody, pipeline } = require('./_redis');
 
@@ -440,6 +442,16 @@ async function editCollectionText(body, artist, tree) {
   // neue Bilder (vorher ueber /api/upload-image hochgeladen): heissen in order/captions "new0", "new1", ...
   const added = Array.isArray(body.added) ? body.added : [];
   for (const a of added) {
+    if (a && typeof a.path === 'string') {
+      // eigenes, schon hochgeladenes Bild (Zeitstrahl, andere Kollektion, ...): der Inhalt wird kopiert
+      const path = a.path.replace(/^\/+/, '');
+      const src = tree.find((e) => e.path === path);
+      if (!ownImagePath(path, owner)) return { status: 400, error: 'Dieses Bild gehört nicht zu den Uploads der Kollektion' };
+      if (!src) return { status: 409, error: 'Ein Bild gibt es nicht (mehr) – bitte neu laden.' };
+      a.sha = src.sha;
+      a.ext = (path.match(/\.(jpe?g|png|webp)$/i) || [, 'jpg'])[1].toLowerCase().replace('jpeg', 'jpg');
+      continue;
+    }
     if (!a || !checkReceipt(a.sha, artist, a.receipt)) return { status: 400, error: 'Ein neues Bild fehlt - bitte nochmal auswählen' };
   }
   const isNew = (key) => /^new\d+$/.test(key);
@@ -507,8 +519,9 @@ async function editCollectionText(body, artist, tree) {
     order.forEach((oldKey, i) => {
       const newKey = i === 0 ? 'main' : String(i);
       if (isNew(oldKey)) {
-        // neues Bild: immer JPEG (so wie beim Hochladen und Ersetzen)
-        wanted.set(`${base}${newKey}.jpg`, added[Number(oldKey.slice(3))].sha);
+        // neues Bild: JPEG (so wie beim Hochladen und Ersetzen); kopiertes eigenes Bild behaelt seine Endung
+        const a = added[Number(oldKey.slice(3))];
+        wanted.set(`${base}${newKey}.${a.ext || 'jpg'}`, a.sha);
       } else {
         const src = current.find((c) => c.key === oldKey).e;
         const name = src.path.slice(base.length);
@@ -644,10 +657,20 @@ async function editTimelineText(body, artist, tree) {
     || want.some((b) => !b || !names.includes(String(b.file)))) {
     return { status: 409, error: 'Die B-Roll hat sich inzwischen geändert – bitte neu laden und nochmal versuchen.' };
   }
+  // loeschen / ersetzen (Ersatzbild vorher ueber /api/upload-image)
+  const removedB = new Set(want.filter((b) => b.remove === true).map((b) => String(b.file)));
+  const replacedB = new Map();
+  for (const b of want) {
+    if (!b.replace || removedB.has(String(b.file))) continue;
+    if (!checkReceipt(b.replace.sha, artist, b.replace.receipt)) return { status: 400, error: 'Ein Ersatzbild fehlt - bitte nochmal auswählen' };
+    replacedB.set(String(b.file), b.replace.sha);
+  }
+  const keep = want.filter((b) => !removedB.has(String(b.file)));
   const renamed = new Map(); // alter Pfad (im Ordner) -> neuer Name
-  for (let i = 0; i < want.length; i += 1) {
-    const b = want[i];
+  for (let i = 0; i < keep.length; i += 1) {
+    const b = keep[i];
     const old = splitBroll(b.file);
+    if (replacedB.has(String(b.file))) old.ext = '.jpg'; // Ersatz ist immer JPEG
     let title = old.title;
     if (b.changed) {
       const t = String(b.title || '').trim();
@@ -664,15 +687,16 @@ async function editTimelineText(body, artist, tree) {
   const oldInfo = (await readRepoFile(`${folder}info.txt`)) || '';
   const heading = cleanText(body.heading, 80).replace(/\n+/g, ' ');
   const description = cleanText(body.description, 3000);
-  const info = brollNow.length ? rewriteBrollInfo(oldInfo, heading, description) : oldInfo;
+  // ohne B-Roll (alles geloescht): auch Ueberschrift und Text der B-Roll fallen weg
+  const info = !brollNow.length ? oldInfo : (keep.length ? rewriteBrollInfo(oldInfo, heading, description) : '');
 
   // gewuenschter Endzustand
   const wanted = new Map(); // Pfad -> { sha } | { content }
   wanted.set(`timeline/${newStem}${ext}`, { sha: main.sha });
   inFolder.forEach((e) => {
     const rest = e.path.slice(folder.length);
-    if (rest === 'info.txt') return;
-    wanted.set(newFolder + (renamed.get(rest) || rest), { sha: e.sha });
+    if (rest === 'info.txt' || removedB.has(rest)) return;
+    wanted.set(newFolder + (renamed.get(rest) || rest), { sha: replacedB.get(rest) || e.sha });
   });
   if (info) wanted.set(`${newFolder}info.txt`, { content: info });
 
@@ -689,7 +713,11 @@ async function editTimelineText(body, artist, tree) {
   // neuer Name: Profilbild / Spotlight, die auf dieses Bild (oder seine B-Roll) zeigen, gehen mit
   const profileFile = await profileFollowing(found.owner, (p) => {
     if (p === `/${mainPath}`) return `/timeline/${newStem}${ext}`;
-    if (p.startsWith(`/${folder}`)) { const rest = p.slice(folder.length + 1); return `/${newFolder}${renamed.get(rest) || rest}`; }
+    if (p.startsWith(`/${folder}`)) {
+      const rest = p.slice(folder.length + 1);
+      if (removedB.has(rest)) return `/timeline/${newStem}${ext}`; // geloeschtes B-Roll-Bild: dann das Hauptbild
+      return `/${newFolder}${renamed.get(rest) || rest}`;
+    }
     return p;
   });
   if (profileFile) files.push(profileFile);
@@ -697,9 +725,10 @@ async function editTimelineText(body, artist, tree) {
   const label = parts ? (newStem !== stem ? `${parts.title} -> ${splitStem(newStem.split('/').pop()).title}` : parts.title) : stem;
   const commit = await commitFiles(files, `Zeitstrahl bearbeitet: ${label} (Kuenstler ${found.owner})`);
   const entry = `${newStem}${ext}`;
-  const brollList = want.map((b) => `${newStem}/${renamed.get(b.file)}`);
+  const brollList = keep.map((b) => `${newStem}/${renamed.get(b.file)}`);
   const check = newStem !== stem ? { timelineHas: entry }
-    : [...renamed].some(([from, to]) => from !== to) ? { broll: { entry, files: brollList } }
+    : removedB.size || [...renamed].some(([from, to]) => from !== to) ? { broll: { entry, files: brollList } }
+      : replacedB.size ? { wait: 90 }
       : info ? { path: `${newFolder}info.txt`, content: info } : { path: `${folder}info.txt`, gone: true };
   return { status: 200, data: { ok: true, type: 'text', entry, commit, check } };
 }

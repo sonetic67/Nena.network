@@ -2641,7 +2641,8 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     #dynamicGallery .cover-mode .gallery-hero img { aspect-ratio: auto 4 / 3; }
     #dynamicGallery .cover-mode .single-line-label .label-artist { font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; }
     @media (max-width: 900px) {
-        #dynamicGallery .cover-mode .image-wrapper.gallery-hero img { max-height: calc(100vh - 330px); max-height: calc(100svh - 330px); }
+        /* nur eine erste Grenze, bevor das Script die Hoehe genau setzt (fitCover: Bild so gross wie moeglich) */
+        #dynamicGallery .cover-mode .image-wrapper.gallery-hero img { max-height: calc(100vh - 190px); max-height: calc(100svh - 190px); }
         #dynamicGallery .cover-mode .cover-stack { align-self: stretch; }
     }
 
@@ -2658,7 +2659,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
             display: flex;
             flex-direction: column;
             justify-content: center; /* Bild + Titel mittig auf dem Bildschirm */
-            padding: 60px 0 var(--gap);
+            padding: 60px 0 0.9rem;   /* unten nur wenig Rand: das Bild nutzt den Platz fast bis ganz unten */
             box-sizing: border-box;
             scroll-snap-align: start;
             scroll-snap-stop: always;
@@ -2698,7 +2699,8 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         }
         #dynamicGallery .cover-mode .cover-meta .broll-badge,
         #dynamicGallery .cover-mode .cover-meta .like-btn { order: 1; margin-left: 0; }
-        #dynamicGallery .cover-mode .cover-meta .label-artist { order: 2; margin-left: 0; }
+        #dynamicGallery .cover-mode .cover-meta .label-upload { order: 2; margin-left: 0; white-space: nowrap; font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--subtext-color); }
+        #dynamicGallery .cover-mode .cover-meta .label-artist { order: 3; margin-left: 0; }
         #dynamicGallery .cover-mode .cover-text {
             display: -webkit-box;
             margin: 1.4rem 0 0;
@@ -7308,6 +7310,18 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
           sub.textContent = info.subtitle;
           meta.appendChild(sub);
         }
+        if (coverWrapper) {
+          // Handy: Upload-Datum der Kollektion links vom Kuenstlernamen (ohne Eintrag in uploads.json: ihr Datum)
+          const up = Date.parse(uploadDates[wrapper.dataset.key] || '');
+          const when = isNaN(up) ? collectionWhen(info) : up;
+          if (when !== null && when !== undefined && !isNaN(when)) {
+            const d = new Date(when);
+            const day = document.createElement('span');
+            day.className = 'label-upload';
+            day.textContent = formatIsoDay(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+            meta.appendChild(day);
+          }
+        }
         if (wrapper.dataset.artist) {
           const art = document.createElement('span');
           art.className = 'label-artist';
@@ -7746,17 +7760,23 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const img = hero.querySelector('.image-wrapper.gallery-hero img');
     const box = img && img.parentElement;
     const edgeStack = hero.querySelector('.cover-stack');
-    if (img) { img.style.maxHeight = ''; img.style.width = ''; img.style.objectFit = ''; }
+    if (img) { img.style.maxHeight = 'none'; img.style.width = ''; img.style.objectFit = ''; }
     if (box) { box.style.width = ''; box.style.margin = ''; }
     if (edgeStack) { edgeStack.style.width = ''; edgeStack.style.margin = ''; }
-    if (text) {
-      for (let n = 6; n >= 1; n--) {
+    // Erst ohne Text: das Bild bekommt allen Platz, den Titel, Kuenstler/Datum und Stapel-Kante uebrig lassen
+    // (fast bis ganz unten). Wird es knapp, faellt der Text ganz weg - nur Titel, Kuenstler und Datum.
+    if (text) text.style.display = 'none';
+    if (img && img.offsetHeight > 0 && hero.offsetHeight <= avail && text) {
+      // Bild passt in voller Groesse: Text nur, wenn mindestens zwei Zeilen Platz haben
+      text.style.display = '';
+      let fits = false;
+      for (let n = 6; n >= 2 && !fits; n--) {
         text.style.webkitLineClamp = String(n);
-        if (hero.offsetHeight <= avail) break;
+        fits = hero.offsetHeight <= avail;
       }
+      if (!fits) text.style.display = 'none';
     }
-    // immer noch zu hoch (hohes Hochformat): Bild niedriger, damit nichts unter den Kopf (NENA NETWORK) rutscht
-    // und unten nichts abgeschnitten wird
+    // zu hoch (Hochformat): Bild niedriger, genau so, dass alles bis knapp ueber den unteren Rand passt
     if (img && hero.offsetHeight > avail && img.offsetHeight > 0) {
       const h = Math.max(160, Math.floor(img.offsetHeight - (hero.offsetHeight - avail)));
       img.style.maxHeight = `${h}px`;

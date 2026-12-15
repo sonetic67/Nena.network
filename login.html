@@ -953,6 +953,7 @@
                 <textarea id="tlDesc" maxlength="3000" style="min-height:9rem"></textarea>
                 <p class="hint">Leerzeile = neuer Absatz.</p>
                 <h2>B-Roll-Bilder</h2>
+                <p class="hint" style="margin-top:0">Löschen und Ersetzen passieren erst beim Speichern.</p>
                 <p class="hint" style="margin-top:0">Titel ändern und mit ↑ die Reihenfolge anpassen.</p>
                 <ul class="broll-list text-captions" id="tlBroll"></ul>
             </div>
@@ -1990,9 +1991,10 @@
         const m = path.split('/').pop().match(/^(\d{2})(\d{2})(\d{4})[_-]/) || path.match(/\/(\d{2})(\d{2})(\d{4})[_-][^/]*\/[^/]+$/);
         return m ? `${Number(m[1])}.${Number(m[2])}.${m[3]}` : '';
     }
-    function ownGroups() {
+    function ownGroups(skipPrefix) {
         const groups = new Map(); // Ueberschrift -> [{ path, caption, label }]
         const add = (heading, path, caption, label) => {
+            if (skipPrefix && String(path).replace(/^\/+/, '').startsWith(skipPrefix)) return; // z.B. die Kollektion selbst
             if (!groups.has(heading)) groups.set(heading, []);
             groups.get(heading).push({ path, caption, label });
         };
@@ -3734,6 +3736,7 @@
         b.addEventListener('click', onClick);
         return b;
     }
+    const isNewImg = (im) => Boolean(im.item || im.own); // neu in dieser Kollektion (hochgeladen oder aus den eigenen Bildern)
     function rowThumb(img, im) {
         if (im.repl) { img.src = im.repl.url; return; }
         if (im.item) { img.src = im.item.url; return; }
@@ -3747,7 +3750,7 @@
         const img = document.createElement('img');
         img.alt = '';
         img.loading = 'lazy';
-        img.addEventListener('error', () => { if (!img.dataset.fallback && im.src && !im.item && !im.repl) { img.dataset.fallback = '1'; img.src = im.src; } });
+        img.addEventListener('error', () => { if (!img.dataset.fallback && im.src && !im.item && !im.repl) { img.dataset.fallback = '1'; img.src = encodeURI(im.src); } });
         rowThumb(img, im);
         const mid = document.createElement('div');
         const meta = document.createElement('div');
@@ -3807,19 +3810,31 @@
                 $('txtProgress').textContent = '';
             }
         });
-        const del = smallButton(im.item ? '×' : 'Löschen', im.item ? 'Neues Bild wieder entfernen' : 'Bild löschen', () => {
-            if (im.item) {
+        const del = smallButton(isNewImg(im) ? '×' : 'Löschen', isNewImg(im) ? 'Neues Bild wieder entfernen' : 'Bild löschen', () => {
+            if (isNewImg(im)) {
                 const at = whereIs(im);
                 if (at) at.list.splice(at.i, 1);
-                URL.revokeObjectURL(im.item.url);
+                if (im.item) URL.revokeObjectURL(im.item.url);
                 li.remove();
             } else {
                 im.removed = !im.removed;
             }
             renderTextImages();
         });
-        buttons.append(top, up, out, repl, del, file);
-        Object.assign(im, { input, li, meta, up, top, out, replBtn: repl, del });
+        // Bild der Spalte: neue Line an seiner Stelle, mit diesem Bild als erstem
+        const mkLine = smallButton('Line erstellen', 'Neue Line mit diesem Bild', () => {
+            const j = textJob;
+            const i = j.entries.indexOf(im);
+            if (i < 1) return;
+            if (j.entries.filter((e) => e.kind === 'line').length >= 12) { $('txtError').textContent = 'Höchstens 12 Lines pro Kollektion.'; return; }
+            const ln = { kind: 'line', subtitle: '', text: '', items: [im], orig: { subtitle: '', text: '' } };
+            lineBlock(ln);
+            j.entries.splice(i, 1, ln);
+            renderTextImages();
+            ln.sub.focus({ preventScroll: true });
+        });
+        buttons.append(top, up, out, mkLine, repl, del, file);
+        Object.assign(im, { input, li, meta, up, top, out, mkLine, replBtn: repl, del });
         mid.append(meta, input);
         li.append(img, mid, buttons);
     }
@@ -3880,19 +3895,22 @@
         files.appendChild(fi);
         fi.addEventListener('change', () => { const list = Array.from(fi.files || []); fi.value = ''; addTextImages(list, ln); });
         const pick = smallButton('Aus der Kollektion wählen', '', () => togglePicker(ln));
-        add.append(files, pick);
+        const own = smallButton('Aus deinen Bildern wählen', '', () => toggleOwnLinePicker(ln));
+        own.hidden = textJob.artist !== session.artist; // nur die eigenen Uploads (der Kuenstler der Kollektion)
+        add.append(files, pick, own);
         const picker = document.createElement('div');
         picker.className = 'line-picker';
         picker.hidden = true;
         li.append(head, sub, text, ul, empty, add, picker);
-        Object.assign(ln, { li, ul, up, sub, textEl: text, empty, picker, pickBtn: pick });
+        Object.assign(ln, { li, ul, up, sub, textEl: text, empty, picker, pickBtn: pick, ownBtn: own });
     }
 
     // vorhandene Bilder der Kollektion (Spalte, nicht das Hauptbild) in die Line holen
     function togglePicker(ln) {
         const j = textJob;
         const box = ln.picker;
-        if (!box.hidden) { box.hidden = true; return; }
+        if (!box.hidden && box.dataset.mode === 'coll') { box.hidden = true; return; }
+        box.dataset.mode = 'coll';
         box.innerHTML = '';
         const firstImg = j.entries.find((e) => e.kind !== 'line' && !e.removed);
         const free = j.entries.filter((e) => e.kind !== 'line' && e !== firstImg && !e.removed);
@@ -3935,6 +3953,69 @@
             box.append(hint, grid, acts);
         }
         box.hidden = false;
+    }
+
+    // schon hochgeladene eigene Bilder (Zeitstrahl, Werke, andere Kollektionen, B-Roll): werden beim Speichern
+    // in die Kollektion kopiert, das Original bleibt, wo es ist
+    async function toggleOwnLinePicker(ln) {
+        const j = textJob;
+        const box = ln.picker;
+        if (!box.hidden && box.dataset.mode === 'own') { box.hidden = true; return; }
+        box.dataset.mode = 'own';
+        box.innerHTML = '<p class="hint">Deine Bilder werden geladen …</p>';
+        box.hidden = false;
+        try { await loadProfile(); } catch (e) { /* unten: keine Bilder */ }
+        if (textJob !== j || box.dataset.mode !== 'own') return;
+        box.innerHTML = '';
+        const groups = profile ? ownGroups(`collection/${j.key}/`) : new Map();
+        const hint = document.createElement('p');
+        hint.className = 'hint';
+        hint.textContent = groups.size ? 'Schon hochgeladen – antippen, was in die Line soll. Das Bild wird kopiert, das Original bleibt, wo es ist.'
+            : 'Noch keine anderen Bilder hochgeladen.';
+        box.appendChild(hint);
+        const chosen = new Map();
+        groups.forEach((items, heading) => {
+            const g = document.createElement('div');
+            g.className = 'own-group';
+            const h = document.createElement('h3');
+            h.textContent = heading;
+            const grid = document.createElement('div');
+            grid.className = 'pic-grid';
+            items.forEach((it) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.title = it.label;
+                b.setAttribute('aria-label', it.label);
+                b.setAttribute('aria-pressed', 'false');
+                b.appendChild(thumbImg(it.path, ''));
+                b.addEventListener('click', () => {
+                    const on = b.getAttribute('aria-pressed') !== 'true';
+                    b.setAttribute('aria-pressed', String(on));
+                    if (on) chosen.set(it.path, it); else chosen.delete(it.path);
+                });
+                grid.appendChild(b);
+            });
+            g.append(h, grid);
+            box.appendChild(g);
+        });
+        const acts = document.createElement('div');
+        acts.className = 'actions';
+        const take = document.createElement('button');
+        take.type = 'button';
+        take.textContent = 'In die Line';
+        take.addEventListener('click', () => {
+            for (const it of chosen.values()) {
+                if (imgCount(j) >= TXT_MAX) { $('txtError').textContent = `Höchstens ${TXT_MAX} Bilder pro Kollektion.`; break; }
+                const path = it.path.replace(/^\/+/, '');
+                const im = { kind: 'img', key: `added${(j.added += 1)}`, src: `/${path}`, own: path, caption: it.caption || '' };
+                textRow(im);
+                ln.items.push(im);
+            }
+            box.hidden = true;
+            renderTextImages();
+        });
+        acts.append(take, smallButton('Abbrechen', '', () => { box.hidden = true; }));
+        if (groups.size) box.appendChild(acts);
     }
 
     // Neue Bilder: vorbereiten (wie beim Hochladen), hochgeladen wird beim Speichern. line = in diese Line
@@ -3986,6 +4067,7 @@
             const tags = [];
             if (isMain) tags.push('Hauptbild');
             if (im.item) tags.push('neu');
+            if (im.own) tags.push('aus deinen Bildern');
             if (im.repl) tags.push('wird ersetzt');
             if (im.removed) tags.push('wird gelöscht');
             im.meta.textContent = tags.join(' · ');
@@ -3996,9 +4078,10 @@
             // ↑: nicht das oberste; eine Line rutscht nie ueber das Hauptbild (das macht renderTextImages wieder gut)
             im.up.hidden = i === 0 || !!im.removed;
             im.out.hidden = !line || !!im.removed;
-            im.replBtn.hidden = !!im.item || !!im.removed;
+            im.mkLine.hidden = !!line || isMain || !!im.removed;
+            im.replBtn.hidden = isNewImg(im) || !!im.removed;
             im.replBtn.textContent = im.repl ? 'Original' : 'Ersetzen'; // gewaehlten Ersatz wieder verwerfen
-            im.del.textContent = im.item ? '×' : (im.removed ? 'Behalten' : 'Löschen');
+            im.del.textContent = isNewImg(im) ? '×' : (im.removed ? 'Behalten' : 'Löschen');
             im.input.setAttribute('aria-label', isMain ? 'Bildtext Hauptbild' : 'Bildtext');
         };
         j.entries.forEach((e, i) => {
@@ -4044,11 +4127,12 @@
         try {
             // neue Bilder und Ersatzbilder zuerst hochladen; neue heissen beim Server "new0", "new1", ...
             const fresh = kept.filter((im) => im.item);
-            const swaps = kept.filter((im) => im.repl && !im.item);
+            const swaps = kept.filter((im) => im.repl && !isNewImg(im));
             const total = fresh.length + swaps.length;
             const added = [];
             const replaced = {};
             const sendKey = new Map();
+            kept.filter((im) => im.own).forEach((im) => { sendKey.set(im, `new${added.length}`); added.push({ path: im.own }); });
             let n = 0;
             for (const im of fresh.concat(swaps)) {
                 n += 1;
@@ -4074,7 +4158,7 @@
                     captions: Object.fromEntries(kept.map((im) => [keyOf(im), im.input.value])),
                     order,
                     added,
-                    removed: allImages(j).filter((im) => im.removed && !im.item).map((im) => im.key),
+                    removed: allImages(j).filter((im) => im.removed && !isNewImg(im)).map((im) => im.key),
                     replaced,
                     lines: lines.map((ln) => ({ subtitle: ln.sub.value, text: ln.textEl.value, items: ln.items.filter((im) => !im.removed).map(keyOf) }))
                 })
@@ -4208,18 +4292,57 @@
                 [tlJob.broll[i - 1], tlJob.broll[i]] = [tlJob.broll[i], tlJob.broll[i - 1]];
                 renderTimelineBroll();
             });
-            buttons.appendChild(up);
+            // Ersetzen / Loeschen: passiert erst beim Speichern (bis dahin zuruecknehmbar)
+            const file = document.createElement('input');
+            file.type = 'file';
+            file.accept = 'image/*';
+            file.hidden = true;
+            const repl = smallButton('Ersetzen', 'B-Roll-Bild ersetzen', () => {
+                if (b.repl) { URL.revokeObjectURL(b.repl.url); b.repl = null; img.src = img.dataset.orig; renderTimelineBroll(); return; }
+                file.click();
+            });
+            file.addEventListener('change', async () => {
+                const f = file.files && file.files[0];
+                file.value = '';
+                if (!f) return;
+                $('tlProgress').textContent = 'Bild wird vorbereitet …';
+                try {
+                    const item = await processImage(f);
+                    if (b.repl) URL.revokeObjectURL(b.repl.url);
+                    b.repl = item;
+                    img.src = item.url;
+                    renderTimelineBroll();
+                } catch (e) {
+                    $('tlError').textContent = e.message;
+                } finally {
+                    $('tlProgress').textContent = '';
+                }
+            });
+            const del = smallButton('Löschen', 'B-Roll-Bild löschen', () => { b.removed = !b.removed; renderTimelineBroll(); });
+            const meta = document.createElement('div');
+            meta.className = 'meta';
+            meta.hidden = true;
+            buttons.append(up, repl, del, file);
             const mid = document.createElement('div');
-            mid.appendChild(input);
+            mid.append(meta, input);
             li.append(img, mid, buttons);
-            Object.assign(b, { li, input, up });
+            img.dataset.orig = img.src;
+            Object.assign(b, { li, input, up, replBtn: repl, del, meta });
         });
         renderTimelineBroll();
     }
     function renderTimelineBroll() {
         tlJob.broll.forEach((b, i) => {
-            b.up.style.visibility = i === 0 ? 'hidden' : '';
+            b.up.style.visibility = i === 0 || b.removed ? 'hidden' : '';
             b.up.tabIndex = i === 0 ? -1 : 0;
+            const tags = [b.repl ? 'wird ersetzt' : '', b.removed ? 'wird gelöscht' : ''].filter(Boolean);
+            b.meta.textContent = tags.join(' · ');
+            b.meta.hidden = !tags.length;
+            b.li.classList.toggle('is-removed', !!b.removed);
+            b.input.disabled = !!b.removed;
+            b.replBtn.hidden = !!b.removed;
+            b.replBtn.textContent = b.repl ? 'Original' : 'Ersetzen';
+            b.del.textContent = b.removed ? 'Behalten' : 'Löschen';
             $('tlBroll').appendChild(b.li);
         });
     }
@@ -4244,6 +4367,15 @@
         $('tlButton').disabled = true;
         $('tlProgress').textContent = 'Wird gespeichert …';
         try {
+            // Ersatzbilder zuerst hochladen
+            const swaps = j.broll.filter((b) => b.repl && !b.removed);
+            for (let n = 0; n < swaps.length; n += 1) {
+                const b = swaps[n];
+                const label = swaps.length > 1 ? `Ersatzbild ${n + 1} von ${swaps.length} wird hochgeladen` : 'Ersatzbild wird hochgeladen';
+                const r = await sendImage(b.repl, progressFor($('tlProgress'), label, b.repl));
+                b.replaceWith = { sha: r.sha, receipt: r.receipt };
+            }
+            if (swaps.length) $('tlProgress').textContent = 'Wird gespeichert …';
             const result = await api('/api/upload-edit', {
                 method: 'POST',
                 body: JSON.stringify({
@@ -4253,7 +4385,10 @@
                     title: $('tlTitle').disabled ? undefined : $('tlTitle').value,
                     heading: $('tlHeading').value,
                     description: $('tlDesc').value,
-                    broll: j.broll.map((b) => ({ file: b.file, title: b.input.value, changed: b.input.value.trim() !== b.title }))
+                    broll: j.broll.map((b) => ({
+                        file: b.file, title: b.input.value, changed: b.input.value.trim() !== b.title,
+                        ...(b.removed ? { remove: true } : {}), ...(b.replaceWith && !b.removed ? { replace: b.replaceWith } : {})
+                    }))
                 })
             });
             closeSheet();

@@ -19,7 +19,7 @@
 // timeline.json bzw. uploads.json (ca. 1-2 Minuten).
 const {
   send, currentArtist, sameOrigin, overLimit, checkReceipt, cleanTitle, cleanText, cleanLine, fileDate, pathExists,
-  listDir, commitFiles, agreementOk, repoTree
+  listDir, commitFiles, agreementOk, repoTree, ownImagePath
 } = require('./_upload');
 const { readBody } = require('./_redis');
 
@@ -70,19 +70,6 @@ async function timelineEntry(body, artist) {
   return { files, message, path: `${base}.jpg` };
 }
 
-// Eigene, schon hochgeladene Bilder, die in eine neue Kollektion kopiert werden duerfen
-function ownImagePath(path, artist) {
-  const a = String(artist).replace(/[^0-9]/g, '');
-  const ext = '(?:jpe?g|png|webp)';
-  return [
-    new RegExp(`^collection/${a}/collection\\d+/(?:main|\\d+)\\.${ext}$`, 'i'),
-    new RegExp(`^collection/${a}/collection\\d+/broll/b\\d+[_-][^/]+\\.${ext}$`, 'i'),
-    new RegExp(`^timeline/[^/]+_${a}\\.${ext}$`, 'i'),
-    new RegExp(`^timeline/[^/]+_${a}/(?:main|\\d+)\\.${ext}$`, 'i'),
-    new RegExp(`^timeline/[^/]+_${a}/b\\d+[_-][^/]+\\.${ext}$`, 'i'),
-    new RegExp(`^profiles/${a}-(?:v-|b-)?[0-9a-f]{8}\\.jpg$`, 'i')
-  ].some((re) => re.test(path)) && !path.includes('..');
-}
 
 // ---------- Galerie ----------
 async function collectionEntry(body, artist) {

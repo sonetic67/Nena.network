@@ -448,7 +448,22 @@ async function commitFiles(files, message) {
   throw new Error('commit failed');
 }
 
+// Eigene, schon hochgeladene Bilder, die in eine Kollektion kopiert werden duerfen (neue Kollektion, Line)
+function ownImagePath(path, artist) {
+  const a = String(artist).replace(/[^0-9]/g, '');
+  const ext = '(?:jpe?g|png|webp)';
+  return [
+    new RegExp(`^collection/${a}/collection\\d+/(?:main|\\d+)\\.${ext}$`, 'i'),
+    new RegExp(`^collection/${a}/collection\\d+/broll/b\\d+[_-][^/]+\\.${ext}$`, 'i'),
+    new RegExp(`^timeline/[^/]+_${a}\\.${ext}$`, 'i'),
+    new RegExp(`^timeline/[^/]+_${a}/(?:main|\\d+)\\.${ext}$`, 'i'),
+    new RegExp(`^timeline/[^/]+_${a}/b\\d+[_-][^/]+\\.${ext}$`, 'i'),
+    new RegExp(`^profiles/${a}-(?:v-|b-)?[0-9a-f]{8}\\.jpg$`, 'i')
+  ].some((re) => re.test(path)) && !path.includes('..');
+}
+
 module.exports = {
+  ownImagePath,
   AGREEMENT_VERSION,
   getAgreement,
   getAgreements,
