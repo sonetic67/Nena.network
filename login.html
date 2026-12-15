@@ -3402,6 +3402,9 @@
         if (!coll || !canEdit(coll.dataset.artist)) return null;
         const key = coll.dataset.key;
         const orig = origOf(img);
+        // verknuepfter Eintrag (info.txt "3: =work:abc"): das Bild liegt nicht im Kollektionsordner, sondern beim Werk bzw. im Zeitstrahl
+        const linked = (coll._images || []).find((im) => im && im.link && im.src === orig);
+        if (linked) return { kind: 'image', el: coll, holder, img, key, linked };
         const prefix = `/collection/${key}/`;
         if (!orig.startsWith(prefix) || !/^(main|\d+)\.(jpe?g|png|webp)$/i.test(orig.slice(prefix.length))) return null;
         return { kind: 'image', el: coll, holder, img, key, file: orig.slice(prefix.length) };
@@ -3499,7 +3502,7 @@
         }
         const w = doc.querySelector(`#dynamicGallery .collection-wrapper[data-key="${t.key.replace(/"/g, '')}"]`) || t.el;
         const images = w._images || [];
-        const n = /^main\./i.test(t.file) ? 0 : parseInt(t.file, 10);
+        const n = t.linked ? (t.linked.key === 'main' ? 0 : parseInt(t.linked.key, 10)) : (/^main\./i.test(t.file) ? 0 : parseInt(t.file, 10));
         return {
             artist,
             title: (w._info && w._info.title) || t.key,
@@ -3536,6 +3539,16 @@
                 editButton('In Zyklus umwandeln', 'quiet', () => { const j = editJob; closeEdit(); openCycleConvert(j); }),
                 editButton('Eintrag löschen', '', () => confirmStep('timeline')),
                 cancel);
+        } else if (t.linked) {
+            // verknuepfter Eintrag: bearbeiten (das Werk bzw. der Zeitstrahl-Eintrag selbst) oder nur aus der Kollektion nehmen
+            const isWork = t.linked.link.startsWith('work:');
+            const own = !isWork || d.artist === session.artist;
+            $('editSub').textContent = `${d.isMain ? 'Hauptbild · ' : ''}${isWork ? 'Werk / Zyklus' : 'Zeitstrahl-Eintrag'} «${t.linked.title || 'Ohne Titel'}»${d.artist !== session.artist ? ` · ${nameOf(d.artist)}` : ''}`;
+            setActions(
+                editButton(isWork ? 'Werk / Zyklus bearbeiten' : 'Eintrag bearbeiten', 'quiet', () => openLinkedEditor(editJob), !own),
+                editButton('Aus der Kollektion entfernen', 'danger-quiet', () => removeLinked(editJob), d.count < 2),
+                editButton('Kollektion bearbeiten (Texte, Reihenfolge, Lines)', 'quiet', () => { const j = editJob; closeEdit(); openTextEditor(j); }),
+                cancel);
         } else if (window.matchMedia('(max-width: 900px)').matches) {
             // Handy: nur zwei Wege - alles Weitere (Bilder, Texte, Lines, Ersetzen, Loeschen) in der Bearbeiten-Ansicht
             $('editSub').textContent = d.sub.replace(/^Hauptbild · /, '');
@@ -3553,6 +3566,43 @@
                 cancel);
         }
         $('editModal').hidden = false;
+    }
+
+    // ---------- Verknuepfter Eintrag in einer Kollektion ----------
+    // "Bearbeiten" oeffnet das Werk/den Zeitstrahl-Eintrag selbst (die Editoren dort brauchen nur ein paar Angaben,
+    // die wir an ein loses Element hängen - es kommt nie ins Dokument).
+    function openLinkedEditor(j) {
+        if (!j || !j.linked) return;
+        const [kind, ...rest] = j.linked.link.split(':');
+        const id = rest.join(':');
+        const el = j.holder.ownerDocument.createElement('div');
+        el.dataset.artist = j.el.dataset.artist;
+        el.dataset.title = j.linked.title || '';
+        closeEdit();
+        if (kind === 'work') {
+            el.dataset.work = id;
+            el.dataset.cycle = '1';
+            openWorkEditor({ kind: 'work', el, holder: el, img: j.img, id });
+        } else {
+            el.dataset.entry = id;
+            openTimelineEditor({ kind: 'timeline', el, holder: el, img: j.img });
+        }
+    }
+    // "Aus der Kollektion entfernen": nur die Verknuepfung geht, das Werk bzw. der Zeitstrahl-Eintrag bleibt.
+    // Die Bild-Loeschung der API arbeitet mit der Nummer des Bildes im Kollektionsordner, also suchen wir dessen Datei.
+    async function removeLinked(j) {
+        if (!j || !j.linked) return;
+        $('editError').textContent = '';
+        try {
+            const r = await fetch(`/collection/images.json?v=${Date.now()}`, { cache: 'no-store' });
+            const list = r.ok ? ((await r.json())[j.key] || []) : [];
+            const file = list.find((f) => f.replace(/\.[^.]+$/, '').toLowerCase() === String(j.linked.key).toLowerCase());
+            if (!file) throw new Error('Die Kollektion lässt sich so noch nicht bearbeiten (kein Platzhalter-Bild zu diesem Eintrag).');
+            j.file = file;
+            confirmStep('image');
+        } catch (e) {
+            $('editError').textContent = e.message;
+        }
     }
 
     // ---------- Werk in Arbeit / Zyklus aus der Vorschau: Bearbeiten (alle Staende, Texte) oder Loeschen ----------
@@ -3686,9 +3736,11 @@
         const info = w._info || {};
         const images = (w._images || []).map((im) => {
             const file = String(im.src || '').split('/').pop() || '';
-            const key = /^main\./i.test(file) ? 'main' : String(parseInt(file, 10));
+            // verknuepfte Eintraege (info.txt: "3: =work:abc") haben ihren Schluessel schon; ihr "Bildtext" ist die Verknuepfung
+            const key = im.key !== undefined ? String(im.key) : (/^main\./i.test(file) ? 'main' : String(parseInt(file, 10)));
             const cap = (info.captions || {})[key];
-            return { kind: 'img', key, src: im.src, caption: cap ? (cap.raw || '') : '', wide: !!(cap && cap.wide) };
+            const link = im.link ? `=${im.link}` : '';
+            return { kind: 'img', key, src: im.src, link, caption: link || (cap ? (cap.raw || '') : ''), wide: !!(cap && cap.wide) };
         }).filter((im) => im.key === 'main' || /^\d+$/.test(im.key));
         // Lines aus der Vorschau: Bilder einer Line kommen in ihren Block (dort, wo ihr erstes Bild stand)
         const lineOf = info.lineOf || {};
@@ -3778,6 +3830,7 @@
         input.maxLength = 200;
         input.value = im.caption;
         input.placeholder = 'Bildtext (optional)';
+        if (im.link) { input.readOnly = true; input.title = 'Verknüpfter Eintrag (Titel und Text kommen aus dem Zeitstrahl bzw. dem Werk)'; }
         const buttons = document.createElement('div');
         buttons.className = 'row-buttons';
         const top = smallButton('Hauptbild', 'Zum Hauptbild machen', () => {
@@ -4501,11 +4554,15 @@
         const j = editJob;
         if (!j) return;
         const back = editButton('Zurück', 'quiet', () => openEditMenu(j));
-        const go = editButton('Löschen', '', () => runEdit(what));
+        const go = editButton(what === 'image' && j.linked ? 'Entfernen' : 'Löschen', '', () => runEdit(what));
         if (what === 'timeline') {
             $('editHeading').textContent = 'Eintrag löschen?';
             $('editText').textContent = `Willst du diesen Zeitstrahl-Eintrag${j.el.dataset.date ? ` vom ${j.el.dataset.date}` : ''} wirklich löschen – `
                 + 'mit allen B-Roll-Bildern, Bildtexten und der Beschreibung?';
+        } else if (what === 'image' && j.linked) {
+            $('editHeading').textContent = 'Aus der Kollektion entfernen?';
+            $('editText').textContent = `«${j.linked.title || 'Ohne Titel'}» wird aus dieser Kollektion genommen. Das Werk bzw. der Zeitstrahl-Eintrag selbst bleibt bestehen. `
+                + `Die Einträge danach rücken nach${j.isMain ? ' – der nächste wird das neue Hauptbild' : ''}.`;
         } else if (what === 'image') {
             $('editHeading').textContent = 'Bild löschen?';
             $('editText').textContent = `Willst du dieses Bild mit seinem Bildtext wirklich aus der Kollektion löschen? Die Bilder danach rücken nach`

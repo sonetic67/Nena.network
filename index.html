@@ -7600,6 +7600,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         layout: key === 'main' ? 'hero' : (numeric % 3 === 0 ? 'wide' : 'square'),
         wide: !!meta.wide
       };
+      entry.key = key; // Schluessel in info.txt ("main", "1", ...): der Editor erkennt Bilder (und Lines) daran, nicht am Dateinamen
+      if (linked) entry.link = info.links[key];
       if (linked && linked.work) { entry.work = linked.work; entry.artistCode = linked.artistCode; }
       const lineNo = key === 'main' ? undefined : info.lineOf[String(numeric)];
       if (lineNo !== undefined && info.lines[lineNo]) entry.line = lineNo;
