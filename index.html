@@ -12412,7 +12412,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       return `<text x="${x.toFixed(1)}" y="${y0.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="central" opacity="${pr.toFixed(3)}">${str.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`;
     }).join('');
     svg.innerHTML = `<defs><clipPath id="vfBubble"><path d="${d}"></path></clipPath></defs>`
-      + `<g fill="var(--text-color)" opacity="${op}">${texts}</g>`
+      + `<g fill="var(--accent-red)" opacity="${op}">${texts}</g>`
       + `<path d="${d}" fill="var(--accent-red)"></path>`
       + `<g fill="#0a0a0a" opacity="${op}" clip-path="url(#vfBubble)">${texts}</g>`;
   }
