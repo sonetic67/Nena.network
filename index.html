@@ -12371,19 +12371,46 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     // Ruhe: Kreis (r 5.5) auf der Linie. Aktiv: ein Huegel mit flacher Unterseite unter dem Text (wie in der Skizze): oben weich gewoelbt, Enden stumpf
     const Rw = 5.5 + (Math.max(50, Math.min(130, W * 0.26)) - 5.5) * t;
     const clear = Math.min(vfBump.cx, W - vfBump.cx);
-    const e = t * (1 - Math.max(0, Math.min(1, clear / Rw))); // 0 = Mitte, 1 = ganz am Rand
-    // am Rand wird der Huegel zum flachen, breiten Oval (wie in der Skizze): bleibt breit, rutscht nur an den Rand
-    const Ht = 5.5 + ((mob ? 19 : 16) - 5.5) * t - 4 * e;
-    const Hb = 5.5 * (1 - t) + (Ht * 0.85) * e;
-    const yc = y0 + 5 * t * (1 - e);
-    const pw = 0.5 + 0.25 * t * (1 - e);
-    const Re = Rw + (Math.max(Ht * 2.6, 36) - Rw) * e;
+    const e0 = t * (1 - Math.max(0, Math.min(1, clear / Rw))); // 0 = Mitte, 1 = ganz am Rand
+    const e = e0 * e0 * (3 - 2 * e0);
+    const Ht = 5.5 + ((mob ? 19 : 16) - 5.5) * t;
+    const Hb = 5.5 * (1 - t);
+    const yc = y0 + 5 * t;
+    const pw = 0.5 + 0.25 * t;
+    const Re = Rw;
     const cx = Math.max(Re, Math.min(W - Re, vfBump.cx));
-    const xs = [];
-    for (let i = 0; i <= 48; i++) xs.push(cx - Re + (2 * Re * i) / 48);
-    const f = (x) => Math.pow(Math.max(0, 1 - Math.pow((x - cx) / Re, 2)), pw);
-    const top = xs.map((x) => `${Math.max(0, Math.min(W, x)).toFixed(1)},${(yc - Ht * f(x)).toFixed(1)}`);
-    const bot = xs.slice().reverse().map((x) => `${Math.max(0, Math.min(W, x)).toFixed(1)},${(yc + Hb * f(x)).toFixed(1)}`);
+    const N = 48;
+    // Mitte: Huegel. Am Rand: Keil mit sauber gekappter Unterseite, dick am Rand, nach innen schmal auslaufend, Enden rund
+    const hillX = [], hillT = [], hillB = [];
+    for (let i = 0; i <= N; i++) {
+      const x = cx - Re + (2 * Re * i) / N;
+      const f = Math.pow(Math.max(0, 1 - Math.pow((x - cx) / Re, 2)), pw);
+      hillX.push(x); hillT.push(yc - Ht * f); hillB.push(yc + Hb * f);
+    }
+    const side = vfBump.cx > W / 2 ? 1 : -1;
+    const r2 = (mob ? 9.5 : 8.5), r1 = 2.2, L = 84, over = 3, base = y0 + 6;
+    const prof = (xm) => { // Oberkante des Keils bei xm in [0, L] (0 = duenne Spitze)
+      let best = base;
+      for (let k = 0; k <= 40; k++) {
+        const u = k / 40, r = r1 + (r2 - r1) * u;
+        const ccx = r1 + u * (L - r2 - r1), dx = xm - ccx;
+        if (Math.abs(dx) <= r) best = Math.min(best, base - r - Math.sqrt(r * r - dx * dx));
+      }
+      return best;
+    };
+    const wedX = [], wedT = [];
+    for (let i = 0; i <= N; i++) {
+      const j = side > 0 ? i : N - i;
+      const xm = (L * j) / N;
+      const x = side > 0 ? W + over - L + xm : W - (W + over - L + xm) ;
+      wedX.push(x); wedT.push(prof(xm));
+    }
+    const lerp = (A, B) => A + (B - A) * e;
+    const X = hillX.map((x, i) => Math.max(-over, Math.min(W + over, lerp(x, wedX[i]))));
+    const T = hillT.map((y, i) => lerp(y, wedT[i]));
+    const B = hillB.map((y, i) => lerp(y, base));
+    const top = X.map((x, i) => `${x.toFixed(1)},${T[i].toFixed(1)}`);
+    const bot = X.map((x, i) => `${x.toFixed(1)},${B[i].toFixed(1)}`).reverse();
     const d = `M${top.join(' L')} L${bot.join(' L')} Z`;
     const n = vf.versions.length;
     const pad = parseFloat(getComputedStyle(el.querySelector('.vflow-fader')).getPropertyValue('--vf-pad')) || 9;
