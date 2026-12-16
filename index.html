@@ -4930,10 +4930,10 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         position: absolute; left: 0; top: 0; width: 0; height: 1px;
         background: var(--vf-line); opacity: 0; pointer-events: none; z-index: 3;
     }
-    .vflow-dock { position: fixed; right: 2.5rem; bottom: 2.5rem; width: 32px; height: 57px; z-index: 2005; }
+    .vflow-dock { position: fixed; right: 2.5rem; bottom: 2.5rem; width: 32px; height: 65px; z-index: 2005; }
     .vflow-dock[hidden] { display: none; }
-    .vflow-dock svg { position: absolute; inset: 0; width: 32px; height: 57px; overflow: visible; pointer-events: none; }
-    .vflow-dock polygon { fill: var(--accent-red); fill-opacity: 1; stroke: var(--accent-red); stroke-width: 4; stroke-linejoin: miter; stroke-miterlimit: 8; }
+    .vflow-dock svg { position: absolute; inset: 0; width: 32px; height: 65px; overflow: visible; pointer-events: none; }
+    .vflow-dock polygon { fill: var(--accent-red); fill-opacity: 1; stroke: var(--accent-red); stroke-width: 6; stroke-linejoin: round; }
     .vflow-play {
         position: absolute; left: 0; top: 0; width: 32px; height: 38px; padding: 0; border: 0; background: none;
         cursor: pointer; -webkit-tap-highlight-color: transparent;
@@ -12010,7 +12010,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       + '<div class="vflow-fader"><button type="button" class="vflow-nav-btn vflow-next"><svg viewBox="0 0 18 18" aria-hidden="true"><polyline points="1.5,5.8 9,12.2 16.5,5.8"></polyline></svg></button><div class="vflow-now"><span class="vflow-date"></span><span class="vflow-tag"></span>'
       + '<span class="vflow-count"></span></div><div class="vflow-controls"><div class="vflow-rail">'
       + '<input type="range" class="vflow-range" min="0" max="1" step="0.001" value="0"><div class="vflow-fill"></div><svg class="vflow-bump" aria-hidden="true"></svg><div class="vflow-ticks"></div></div><span class="vflow-ctl"><button type="button" class="vflow-go"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M15 1 L1 9 L15 17 Z"></path></svg></button><button type="button" class="vflow-stop"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="2" width="14" height="14" rx="2.5"></rect></svg></button></span></div>'
-      + '<div class="vflow-dock"><svg viewBox="0 0 32 57" aria-hidden="true"><polygon points="4,18.5 30,3.5 30,33.5 30,33.5"></polygon></svg>'
+      + '<div class="vflow-dock"><svg viewBox="0 0 32 65" aria-hidden="true"><polygon points="3,18 29,3 29,33 3,18"></polygon></svg>'
       + '<button type="button" class="vflow-play"></button><button type="button" class="vflow-bar" title="Details"></button>'
       + '<div class="overlay-expandable-drawer vflow-drawer"><div class="overlay-drawer-title"></div><div class="overlay-drawer-body"><div class="overlay-drawer-desc"></div></div></div></div>'
       + '<i class="vflow-ray"></i></div></div>'
@@ -12209,12 +12209,14 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   const vfUi = { open: false, busy: false, timers: [], idle: 0, raf: 0 };
   const vfLater = (f, ms) => { vfUi.timers.push(setTimeout(f, ms)); };
   const vfEase = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
-  const VF_TRI = [[4, 18.5], [30, 3.5], [30, 33.5], [30, 33.5]];
-  const VF_BAR = [[0, 53], [32, 53], [32, 57], [0, 57]];
-  function vfDraw(a, b, k, fill) {
+  // Dreieck als Viereck [Spitze, oben rechts, unten rechts, Spitze]: die Spitze teilt sich beim Morph in die beiden linken Ecken des Balkens
+  const VF_TRI = [[3, 18], [29, 3], [29, 33], [3, 18]];
+  const VF_BAR = [[0, 61], [32, 61], [32, 65], [0, 65]];
+  function vfDraw(a, b, k, fill, sw) {
     const pg = versionFlow().querySelector('.vflow-dock polygon');
     pg.setAttribute('points', a.map((p, i) => `${(p[0] + (b[i][0] - p[0]) * k).toFixed(1)},${(p[1] + (b[i][1] - p[1]) * k).toFixed(1)}`).join(' '));
     pg.style.fillOpacity = String(fill);
+    pg.style.strokeWidth = String(sw === undefined ? 6 : sw); // Kontur schmilzt beim Morph, damit am Ende genau der Balken bleibt
     pg.style.display = '';
   }
   function vfAnim(ms, fn, done) {
@@ -12272,7 +12274,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const dock = el.querySelector('.vflow-dock');
     const bar = el.querySelector('.vflow-bar');
     el.classList.add('slider-open');
-    vfAnim(380, (k) => vfDraw(VF_TRI, VF_BAR, k, 1), () => {
+    vfAnim(380, (k) => vfDraw(VF_TRI, VF_BAR, k, 1, 6 * (1 - k)), () => {
       el.querySelector('.vflow-dock polygon').style.display = 'none';
       dock.classList.add('is-hidden-play');
       bar.classList.add('pulse');
@@ -12310,7 +12312,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     vfLater(() => {
       el.querySelector('.vflow-dock').classList.remove('is-hidden-play');
       bar.classList.add('pulse');
-      vfAnim(380, (k) => vfDraw(VF_BAR, VF_TRI, k, 1), () => {
+      vfAnim(380, (k) => vfDraw(VF_BAR, VF_TRI, k, 1, 6 * k), () => {
         bar.classList.remove('pulse');
         vfRay({ transition: 'none', opacity: '0' });
         vfDraw(VF_TRI, VF_BAR, 0, 1);
@@ -12343,19 +12345,20 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const t = vfBump.a;
     const op = (0.38 + 0.62 * t).toFixed(3); // Daten werden nur blasser, verschwinden nie ganz
     const y0 = range.offsetTop + range.offsetHeight / 2;
-    const R = 5.5 + (Math.max(50, Math.min(130, W * 0.26)) - 5.5) * t;
-    const H = 5.5 + ((mob ? 13 : 11) - 5.5) * t;
-    const pw = 0.5 + 0.12 * t; // 0.5 = Kreis, 0.62 = Welle mit stumpfen, runden Enden (nicht spitz)
-    // Am Rand wird die Welle schmaler und zuletzt ein runder Punkt, der ganz in der Leiste bleibt
-    const Rw = R;
+    // Ruhe: Kreis (r 5.5) auf der Linie. Aktiv: ein Huegel mit flacher Unterseite unter dem Text (wie in der Skizze): oben weich gewoelbt, Enden stumpf
+    const Ht = 5.5 + ((mob ? 19 : 16) - 5.5) * t;   // Hoehe nach oben
+    const Hb = 5.5 * (1 - t);                       // Rundung nach unten (verschwindet: flache Basis)
+    const yc = y0 + 5 * t;                          // Basislinie rutscht unter den Text
+    const Rw = 5.5 + (Math.max(50, Math.min(130, W * 0.26)) - 5.5) * t;
+    const pw = 0.5 + 0.25 * t;                      // 0.5 = rund, 0.75 = flacher Huegel
     const clear = Math.min(vfBump.cx, W - vfBump.cx);
-    const Re = Math.max(H, Math.min(Rw, clear));
+    const Re = Math.max(Ht, Math.min(Rw, clear));   // am Rand wird der Huegel schmal und rund
     const cx = Math.max(Re, Math.min(W - Re, vfBump.cx));
     const xs = [];
     for (let i = 0; i <= 48; i++) xs.push(cx - Re + (2 * Re * i) / 48);
     const f = (x) => Math.pow(Math.max(0, 1 - Math.pow((x - cx) / Re, 2)), pw);
-    const top = xs.map((x) => `${Math.max(0, Math.min(W, x)).toFixed(1)},${(y0 - H * f(x)).toFixed(1)}`);
-    const bot = xs.slice().reverse().map((x) => `${Math.max(0, Math.min(W, x)).toFixed(1)},${(y0 + H * f(x)).toFixed(1)}`);
+    const top = xs.map((x) => `${Math.max(0, Math.min(W, x)).toFixed(1)},${(yc - Ht * f(x)).toFixed(1)}`);
+    const bot = xs.slice().reverse().map((x) => `${Math.max(0, Math.min(W, x)).toFixed(1)},${(yc + Hb * f(x)).toFixed(1)}`);
     const d = `M${top.join(' L')} L${bot.join(' L')} Z`;
     const n = vf.versions.length;
     const pad = parseFloat(getComputedStyle(el.querySelector('.vflow-fader')).getPropertyValue('--vf-pad')) || 9;
