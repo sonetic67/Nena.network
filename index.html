@@ -11904,25 +11904,124 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   let versionFlowEl = null;
   let vf = null; // { versions (alt -> neu), imgs, value, raf, work, mode, playing, bg }
 
-  // Morphen: Fliess-Uebergang auf der Grafikkarte ("morph" aus gl-transitions): die Farben beider Staende verschieben
-  // die Pixel, beide werden gegeneinander verzogen und ueberblendet. Keine Formerkennung. Ohne WebGL: Ueberblenden.
+  // Morphen: zwischen zwei Staenden wird zuerst gesucht, welche Stelle des einen Bildes zu welcher Stelle des anderen passt
+  // (gleiche Farben/Strukturen, grob zu fein, mit glatter Verschiebung). Dann werden beide Bilder entlang dieser Zuordnung
+  // verzogen und ueberblendet. Das ist kein Gesichts-Morphing (keine Gesichtserkennung), folgt aber den Farbflaechen.
+  // Solange die Zuordnung noch berechnet wird (kurz nach dem Oeffnen) oder ohne WebGL: Ueberblenden.
   const VMorph = (() => {
     let canvas = null;
     let gl = null;
     let loc = null;
     let failed = false;
     let made = [];
+    let token = 0;
     const tex = new WeakMap();
+    const flows = new Map(); // "srcA|srcB" -> { w, h, data (RGBA8), tex }
     const VS = 'attribute vec2 p;varying vec2 uv;void main(){uv=vec2((p.x+1.)*.5,(1.-p.y)*.5);gl_Position=vec4(p,0.,1.);}';
-    // nur innerhalb der Bilder fliessen: ausserhalb bleibt der Hintergrund, verschobene Punkte bleiben am Bildrand
-    const FS = 'precision mediump float;uniform sampler2D A,B;uniform vec4 ra,rb;uniform float k,s;uniform vec3 bg;varying vec2 uv;'
+    const FS = '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n'
+      + 'uniform sampler2D A,B,F;uniform vec4 ra,rb;uniform float k;uniform vec3 bg;varying vec2 uv;'
       + 'bool inr(vec2 q,vec4 r){vec2 t=(q-r.xy)/r.zw;return t.x>=0.&&t.y>=0.&&t.x<=1.&&t.y<=1.;}'
-      + 'vec4 ta(vec2 q){return texture2D(A,clamp((q-ra.xy)/ra.zw,0.,1.));}'
-      + 'vec4 tb(vec2 q){return texture2D(B,clamp((q-rb.xy)/rb.zw,0.,1.));}'
       + 'void main(){bool ia=inr(uv,ra),ib=inr(uv,rb);vec4 g=vec4(bg,1.);if(!ia&&!ib){gl_FragColor=g;return;}'
-      + 'vec4 ca=ia?ta(uv):g,cb=ib?tb(uv):g;vec2 oa=((ca.rg+ca.b)*.5)*2.-1.,ob=((cb.rg+cb.b)*.5)*2.-1.;vec2 oc=mix(oa,ob,.5)*s;'
-      + 'vec2 qa=uv+oc*k,qb=uv-oc*(1.-k);vec4 a=ia?(inr(qa,ra)?ta(qa):ta(uv)):g,b=ib?(inr(qb,rb)?tb(qb):tb(uv)):g;'
+      + 'vec2 ta=(uv-ra.xy)/ra.zw,tb=(uv-rb.xy)/rb.zw;vec2 f=(texture2D(F,clamp(ta,0.,1.)).rg-.5)*.5;'
+      + 'vec2 qa=ta-f*k,qb=tb+f*(1.-k);if(qa.x<0.||qa.y<0.||qa.x>1.||qa.y>1.)qa=ta;if(qb.x<0.||qb.y<0.||qb.x>1.||qb.y>1.)qb=tb;'
+      + 'vec4 a=ia?texture2D(A,qa):g,b=ib?texture2D(B,qb):g;'
       + 'gl_FragColor=mix(a,b,k);}';
+    // ---- Zuordnung (Fluss) zwischen zwei Bildern, grob zu fein ----
+    const FW = 128;
+    function grab(img, W, H) {
+      const c = document.createElement('canvas');
+      c.width = W; c.height = H;
+      const x = c.getContext('2d', { willReadFrequently: true });
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(img, 0, 0, W, H);
+      const d = x.getImageData(0, 0, W, H).data;
+      const o = new Float32Array(W * H * 3);
+      for (let i = 0, j = 0; i < W * H; i++, j += 3) { o[j] = d[i * 4] / 255; o[j + 1] = d[i * 4 + 1] / 255; o[j + 2] = d[i * 4 + 2] / 255; }
+      return o;
+    }
+    function half(src, w, h) {
+      const nw = Math.max(1, w >> 1), nh = Math.max(1, h >> 1), o = new Float32Array(nw * nh * 3);
+      for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) for (let c = 0; c < 3; c++) {
+        const x0 = Math.min(w - 1, x * 2), x1 = Math.min(w - 1, x * 2 + 1), y0 = Math.min(h - 1, y * 2), y1 = Math.min(h - 1, y * 2 + 1);
+        o[(y * nw + x) * 3 + c] = (src[(y0 * w + x0) * 3 + c] + src[(y0 * w + x1) * 3 + c] + src[(y1 * w + x0) * 3 + c] + src[(y1 * w + x1) * 3 + c]) / 4;
+      }
+      return o;
+    }
+    function computeFlow(imgA, imgB) {
+      const H = Math.max(8, Math.round(FW * (imgA.naturalHeight / imgA.naturalWidth)));
+      const pa = [grab(imgA, FW, H)], pb = [grab(imgB, FW, H)], dims = [[FW, H]];
+      while (dims[dims.length - 1][0] > 10 && dims.length < 5) {
+        const [w, h] = dims[dims.length - 1];
+        pa.push(half(pa[pa.length - 1], w, h)); pb.push(half(pb[pb.length - 1], w, h));
+        dims.push([Math.max(1, w >> 1), Math.max(1, h >> 1)]);
+      }
+      let fx = null, fy = null, pw = 0, ph = 0;
+      for (let L = dims.length - 1; L >= 0; L--) {
+        const [w, h] = dims[L], A = pa[L], B = pb[L];
+        const nx = new Float32Array(w * h), ny = new Float32Array(w * h);
+        if (fx) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const sx = Math.min(pw - 1, x >> 1), sy = Math.min(ph - 1, y >> 1);
+          nx[y * w + x] = fx[sy * pw + sx] * 2; ny[y * w + x] = fy[sy * pw + sx] * 2;
+        }
+        fx = nx; fy = ny; pw = w; ph = h;
+        const R = L === dims.length - 1 ? 4 : 2, lam = 0.0016;
+        for (let it = 0; it < 3; it++) {
+          const ox = new Float32Array(w * h), oy = new Float32Array(w * h);
+          for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+            const i = y * w + x;
+            const xl = x > 0 ? i - 1 : i, xr = x < w - 1 ? i + 1 : i, yu = y > 0 ? i - w : i, yd = y < h - 1 ? i + w : i;
+            const bx = (fx[xl] + fx[xr] + fx[yu] + fx[yd]) / 4, by = (fy[xl] + fy[xr] + fy[yu] + fy[yd]) / 4;
+            const cx = Math.round(it ? fx[i] : bx), cy = Math.round(it ? fy[i] : by);
+            let best = 1e9, bdx = cx, bdy = cy;
+            for (let dy = cy - R; dy <= cy + R; dy++) for (let dx = cx - R; dx <= cx + R; dx++) {
+              let ssd = 0;
+              for (let py = -2; py <= 2; py++) {
+                const ay = Math.min(h - 1, Math.max(0, y + py)), byy = Math.min(h - 1, Math.max(0, y + py + dy));
+                for (let px = -2; px <= 2; px++) {
+                  const ai = (ay * w + Math.min(w - 1, Math.max(0, x + px))) * 3, bi = (byy * w + Math.min(w - 1, Math.max(0, x + px + dx))) * 3;
+                  const r = A[ai] - B[bi], g = A[ai + 1] - B[bi + 1], b = A[ai + 2] - B[bi + 2];
+                  ssd += r * r + g * g + b * b;
+                }
+              }
+              const cost = ssd / 75 + lam * ((dx - bx) * (dx - bx) + (dy - by) * (dy - by));
+              if (cost < best) { best = cost; bdx = dx; bdy = dy; }
+            }
+            ox[i] = bdx; oy[i] = bdy;
+          }
+          fx = ox; fy = oy;
+        }
+        // glaetten, damit nichts reisst
+        for (let pass = 0; pass < 2; pass++) {
+          const sx2 = new Float32Array(w * h), sy2 = new Float32Array(w * h);
+          for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+            let ax = 0, ay2 = 0, n = 0;
+            for (let yy = Math.max(0, y - 1); yy <= Math.min(h - 1, y + 1); yy++) for (let xx = Math.max(0, x - 1); xx <= Math.min(w - 1, x + 1); xx++) { ax += fx[yy * w + xx]; ay2 += fy[yy * w + xx]; n++; }
+            sx2[y * w + x] = ax / n; sy2[y * w + x] = ay2 / n;
+          }
+          fx = sx2; fy = sy2;
+        }
+      }
+      const data = new Uint8Array(FW * H * 4);
+      const enc = (v) => Math.max(0, Math.min(255, Math.round((v / 0.5 + 0.5) * 255)));
+      for (let i = 0; i < FW * H; i++) { data[i * 4] = enc(fx[i] / FW); data[i * 4 + 1] = enc(fy[i] / H); data[i * 4 + 2] = 128; data[i * 4 + 3] = 255; }
+      return { w: FW, h: H, data, tex: null };
+    }
+    const fkey = (a, b) => `${a.currentSrc || a.src}|${b.currentSrc || b.src}`;
+    // Zuordnungen fuer alle benachbarten Staende nacheinander berechnen (in Pausen, damit nichts ruckelt)
+    function prepare(imgs, onReady) {
+      const my = ++token;
+      let i = 0;
+      const step = () => {
+        if (my !== token || i >= imgs.length - 1) return;
+        const a = imgs[i], b = imgs[i + 1];
+        if (!a.complete || !a.naturalWidth || !b.complete || !b.naturalWidth) { setTimeout(step, 250); return; }
+        const key = fkey(a, b);
+        if (!flows.has(key)) { try { flows.set(key, computeFlow(a, b)); } catch (e) { flows.set(key, null); } if (onReady) onReady(); }
+        i++;
+        setTimeout(step, 30);
+      };
+      setTimeout(step, 400);
+    }
     function setup(stage) {
       if (failed) return false;
       if (canvas) { if (canvas.parentElement !== stage) stage.appendChild(canvas); return true; }
@@ -11949,9 +12048,10 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       gl.enableVertexAttribArray(p);
       gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
       loc = {};
-      ['A', 'B', 'ra', 'rb', 'k', 's', 'bg'].forEach((n) => { loc[n] = gl.getUniformLocation(prog, n); });
+      ['A', 'B', 'F', 'ra', 'rb', 'k', 'bg'].forEach((n) => { loc[n] = gl.getUniformLocation(prog, n); });
       gl.uniform1i(loc.A, 0);
       gl.uniform1i(loc.B, 1);
+      gl.uniform1i(loc.F, 2);
       c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); failed = true; c.hidden = true; });
       canvas = c;
       stage.appendChild(c);
@@ -11985,12 +12085,23 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       const w = Math.max(1, Math.round(stage.clientWidth * dpr));
       const h = Math.max(1, Math.round(stage.clientHeight * dpr));
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      const fl = flows.get(fkey(a, b));
+      if (!fl) return false; // Zuordnung noch nicht fertig (oder fehlgeschlagen): Ueberblenden
       if (!texture(a, gl.TEXTURE0) || !texture(b, gl.TEXTURE1)) return false;
+      gl.activeTexture(gl.TEXTURE2);
+      if (!fl.tex) {
+        fl.tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, fl.tex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, fl.w, fl.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, fl.data);
+      } else gl.bindTexture(gl.TEXTURE_2D, fl.tex);
       gl.viewport(0, 0, w, h);
       gl.uniform4fv(loc.ra, rect(a, w, h));
       gl.uniform4fv(loc.rb, rect(b, w, h));
       gl.uniform1f(loc.k, k);
-      gl.uniform1f(loc.s, 0.1);
       gl.uniform3fv(loc.bg, bg);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       canvas.hidden = false;
@@ -11998,8 +12109,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     }
     function hide() { if (canvas) canvas.hidden = true; }
     // neues Werk geoeffnet: Bilder des vorigen von der Grafikkarte nehmen
-    function reset() { if (gl) made.forEach((t) => gl.deleteTexture(t)); made = []; hide(); }
-    return { draw, hide, reset };
+    function reset() { if (gl) { made.forEach((t) => gl.deleteTexture(t)); flows.forEach((f) => { if (f && f.tex) gl.deleteTexture(f.tex); if (f) f.tex = null; }); } made = []; token++; hide(); }
+    return { draw, hide, reset, prepare };
   })();
 
   function versionFlow() {
@@ -12639,6 +12750,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     }
     vfFit();
     imgs.forEach((im) => { if (!im.complete) im.addEventListener('load', vfFit, { once: true }); });
+    if (vf.mode === 'morph' && imgs.length > 1) VMorph.prepare(imgs, () => { if (vf && vf.imgs === imgs && !vf.playing) versionFlowPaint(vf.value); });
     document.documentElement.classList.add('vflow-open');
     OverlayHistory.opened('versions', closeVersionFlow);
   }
