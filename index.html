@@ -12368,13 +12368,15 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const op = (0.38 + 0.62 * t).toFixed(3); // Daten werden nur blasser, verschwinden nie ganz
     const y0 = range.offsetTop + range.offsetHeight / 2;
     // Ruhe: Kreis (r 5.5) auf der Linie. Aktiv: ein Huegel mit flacher Unterseite unter dem Text (wie in der Skizze): oben weich gewoelbt, Enden stumpf
-    const Ht = 5.5 + ((mob ? 19 : 16) - 5.5) * t;   // Hoehe nach oben
-    const Hb = 5.5 * (1 - t);                       // Rundung nach unten (verschwindet: flache Basis)
-    const yc = y0 + 5 * t;                          // Basislinie rutscht unter den Text
     const Rw = 5.5 + (Math.max(50, Math.min(130, W * 0.26)) - 5.5) * t;
-    const pw = 0.5 + 0.25 * t;                      // 0.5 = rund, 0.75 = flacher Huegel
     const clear = Math.min(vfBump.cx, W - vfBump.cx);
-    const Re = Math.max(Ht, Math.min(Rw, clear));   // am Rand wird der Huegel schmal und rund
+    const e = t * (1 - Math.max(0, Math.min(1, clear / Rw))); // 0 = Mitte, 1 = ganz am Rand
+    // am Rand wird der Huegel zum flachen, breiten Oval (wie in der Skizze): bleibt breit, rutscht nur an den Rand
+    const Ht = 5.5 + ((mob ? 19 : 16) - 5.5) * t - 4 * e;
+    const Hb = 5.5 * (1 - t) + (Ht * 0.85) * e;
+    const yc = y0 + 5 * t * (1 - e);
+    const pw = 0.5 + 0.25 * t * (1 - e);
+    const Re = Rw + (Math.max(Ht * 2.6, 36) - Rw) * e;
     const cx = Math.max(Re, Math.min(W - Re, vfBump.cx));
     const xs = [];
     for (let i = 0; i <= 48; i++) xs.push(cx - Re + (2 * Re * i) / 48);
