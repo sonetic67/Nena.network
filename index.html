@@ -5047,6 +5047,8 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         width: 18px; height: 30px; border: 0; border-radius: 0;
         background: linear-gradient(var(--accent-red), var(--accent-red)) center / 2px 16px no-repeat;
     }
+    .vflow-range.is-drop::-webkit-slider-thumb { background: transparent; }
+    .vflow-range.is-drop::-moz-range-thumb { background: transparent; }
     .vflow-bump { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
     .vflow-range:focus-visible { outline: none; }
     /* Beschriftung ueber der Linie, je an der Stelle ihres Stands */
@@ -12028,9 +12030,10 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     document.body.appendChild(el);
     const range = el.querySelector('.vflow-range');
     range.addEventListener('input', () => { versionFlowHalt(); versionFlowPaint(Number(range.value)); });
-    range.addEventListener('pointerenter', () => { vfBump.hover = true; vfBumpTo(); });
+    range.addEventListener('pointerenter', (e) => { vfBump.px = e.clientX - range.getBoundingClientRect().left; vfBump.hover = true; vfBumpTo(); });
+    range.addEventListener('pointermove', (e) => { vfBump.px = e.clientX - range.getBoundingClientRect().left; if (vfBump.a > 0) vfBumpDraw(); });
     range.addEventListener('pointerleave', () => { vfBump.hover = false; vfBumpTo(); });
-    range.addEventListener('pointerdown', () => { vfBump.down = true; vfBumpTo(); });
+    range.addEventListener('pointerdown', (e) => { vfBump.px = e.clientX - range.getBoundingClientRect().left; vfBump.down = true; vfBumpTo(); });
     ['pointerup', 'pointercancel'].forEach((ev) => window.addEventListener(ev, () => { if (vfBump.down) { vfBump.down = false; vfBumpTo(); } }));
     // loslassen: auf den naechsten Stand einrasten (Zwischenstellungen gehen beim Schieben)
     range.addEventListener('change', () => versionFlowGo(Math.round(Number(range.value))));
@@ -12262,6 +12265,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     vfUi.busy = false;
     const el = versionFlowEl;
     el.querySelector('.vflow-bump').innerHTML = '';
+    el.querySelector('.vflow-range').classList.remove('is-drop');
     const fader = el.querySelector('.vflow-fader');
     fader.classList.remove('is-open', 'is-idle');
     el.classList.remove('slider-open');
@@ -12325,7 +12329,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     }, 1120);
   }
   // Schieber: beim Beruehren oder Ziehen waechst unter dem roten Strich ein weicher Huegel aus der Linie, danach sinkt er wieder
-  const vfBump = { a: 0, hover: false, down: false, raf: 0 };
+  const vfBump = { a: 0, hover: false, down: false, raf: 0, px: null };
   function vfBumpDraw() {
     if (!versionFlowEl || !vf) return;
     const el = versionFlowEl;
@@ -12338,7 +12342,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const pad = parseFloat(getComputedStyle(el.querySelector('.vflow-fader')).getPropertyValue('--vf-pad')) || 9;
     const R = Math.max(50, Math.min(130, W * 0.26));
     const cx0 = pad + (n > 1 ? vf.value / (n - 1) : 0) * (W - 2 * pad);
-    const cx = W > 2 * R ? Math.max(R, Math.min(W - R, cx0)) : cx0; // am Rand bleibt der Huegel ganz
+    // der Huegel sitzt genau an der Maus (beim Ziehen = am Strich); am Rand wird er abgeschnitten
+    const cx = (vfBump.hover || vfBump.down) && vfBump.px !== null ? Math.max(0, Math.min(W, vfBump.px)) : cx0;
     let d = `M${Math.max(0, cx - R).toFixed(1)},${y0}`;
     for (let i = 0; i <= 48; i++) {
       const x = cx - R + (2 * R * i) / 48;
@@ -12350,6 +12355,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   }
   function vfBumpTo() {
     cancelAnimationFrame(vfBump.raf);
+    versionFlowEl.querySelector('.vflow-range').classList.toggle('is-drop', !!(vfBump.hover || vfBump.down)); // waehrenddessen ersetzt der Tropfen den roten Strich
     const goal = (vfBump.hover || vfBump.down) ? (window.matchMedia('(max-width: 900px)').matches ? 16 : 13) : 0;
     const step = () => {
       vfBump.a += (goal - vfBump.a) * 0.2;
