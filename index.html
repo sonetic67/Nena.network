@@ -11786,7 +11786,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       return {
         id: String(w.id), title: typeof w.title === 'string' ? w.title : '', text: typeof w.text === 'string' ? w.text : '', versions,
         collection: /^collection\d+$/.test(String(w.collection || '')) ? String(w.collection) : '',
-        broll: workBrollSet(w), cycle, date, transition: w.transition === 'morph' ? 'morph' : 'fade'
+        broll: workBrollSet(w), cycle, date, transition: 'morph' // alle Werke morphen beim Abspielen/Schieben (frueher nur, wenn im Editor gewaehlt)
       };
     }).filter(Boolean);
   }
