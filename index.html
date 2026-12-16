@@ -12345,11 +12345,15 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const y0 = range.offsetTop + range.offsetHeight / 2;
     const R = 5.5 + (Math.max(50, Math.min(130, W * 0.26)) - 5.5) * t;
     const H = 5.5 + ((mob ? 13 : 11) - 5.5) * t;
-    const pw = 0.5 + t; // 0.5 = Kreis, 1.5 = weiche Welle
-    const cx = vfBump.cx;
+    const pw = 0.5 + 0.12 * t; // 0.5 = Kreis, 0.62 = Welle mit stumpfen, runden Enden (nicht spitz)
+    // Am Rand wird die Welle schmaler und zuletzt ein runder Punkt, der ganz in der Leiste bleibt
+    const Rw = R;
+    const clear = Math.min(vfBump.cx, W - vfBump.cx);
+    const Re = Math.max(H, Math.min(Rw, clear));
+    const cx = Math.max(Re, Math.min(W - Re, vfBump.cx));
     const xs = [];
-    for (let i = 0; i <= 48; i++) xs.push(cx - R + (2 * R * i) / 48);
-    const f = (x) => Math.pow(Math.max(0, 1 - Math.pow((x - cx) / R, 2)), pw);
+    for (let i = 0; i <= 48; i++) xs.push(cx - Re + (2 * Re * i) / 48);
+    const f = (x) => Math.pow(Math.max(0, 1 - Math.pow((x - cx) / Re, 2)), pw);
     const top = xs.map((x) => `${Math.max(0, Math.min(W, x)).toFixed(1)},${(y0 - H * f(x)).toFixed(1)}`);
     const bot = xs.slice().reverse().map((x) => `${Math.max(0, Math.min(W, x)).toFixed(1)},${(y0 + H * f(x)).toFixed(1)}`);
     const d = `M${top.join(' L')} L${bot.join(' L')} Z`;
