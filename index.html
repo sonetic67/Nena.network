@@ -5149,6 +5149,10 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         .vflow-ctl { top: 7px; }
         .vflow-dock { right: 2.5rem; }
         .vflow-more { width: calc(100% - 3rem); }
+        /* Handy: nur ein Schieber neben der Info-Linie, ohne Play/Stopp, ohne Animation, ohne Daten; graue Fuehrungslinie */
+        .vflow-dock svg, .vflow-play, .vflow-ctl, .vflow-now { display: none !important; }
+        .vflow-fader { left: 3.1rem; right: calc(2.5rem + 32px + 12px); margin: 0; width: auto !important; bottom: calc(2.5rem + 2px - 18px); }
+        .vflow-controls, .vflow-controls .vflow-rail { opacity: 1 !important; pointer-events: auto !important; width: 100%; }
     }
 
     /* ===== ZUFALLSBILD (Startseite) & SPOTLIGHT (Kuenstlerseite) =====
@@ -12365,6 +12369,11 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     if (!vfBump.show || !W || vf.versions.length < 2) { svg.innerHTML = ''; return; }
     if (vfBump.cx === null) vfBump.cx = vfThumbX(range);
     const mob = window.matchMedia('(max-width: 900px)').matches;
+    if (mob) { // Handy: nur graue Linie und roter Punkt
+      const y = range.offsetTop + range.offsetHeight / 2;
+      svg.innerHTML = `<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="var(--text-color)" stroke-opacity=".25" stroke-width="1"></line><circle cx="${vfThumbX(range).toFixed(1)}" cy="${y}" r="5.5" fill="var(--accent-red)"></circle>`;
+      return;
+    }
     const t = vfBump.a;
     const op = (0.38 + 0.62 * t).toFixed(3); // Daten werden nur blasser, verschwinden nie ganz
     const y0 = range.offsetTop + range.offsetHeight / 2;
@@ -12441,7 +12450,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     svg.innerHTML = `<defs><clipPath id="vfBubble"><path d="${d}"></path></clipPath></defs>`
       + `<g fill="var(--accent-red)" opacity="${op}">${texts}</g>`
       + `<path d="${d}" fill="var(--accent-red)"></path>`
-      + `<g fill="#0a0a0a" opacity="${op}" clip-path="url(#vfBubble)">${texts}</g>`;
+      + `<g fill="#0a0a0a" clip-path="url(#vfBubble)">${texts}</g>`;
   }
   function vfBumpSync() { // Stand hat sich geaendert (Abspielen, Ziehen): Punkt/Welle mitnehmen
     if (!versionFlowEl || !vf) return;
@@ -12620,6 +12629,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     versionFlowPaint(Math.max(0, n - 1 - (start || 0)));
     el.scrollTop = 0;
     el.classList.add('active');
+    if (window.matchMedia('(max-width: 900px)').matches && n > 1) { vfBump.show = true; vfBump.rev = 1; vfBump.cx = null; }
     vfFit();
     imgs.forEach((im) => { if (!im.complete) im.addEventListener('load', vfFit, { once: true }); });
     document.documentElement.classList.add('vflow-open');
