@@ -9474,6 +9474,30 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   }
 
   let artistRenderRaf = 0;
+  // Kuenstlername (Desktop): Oberkante der Buchstaben genau auf der Oberkante des Hauptbilds - gemessen, damit es mit jeder Schrift stimmt
+  let artistNameCtx = null;
+  function alignArtistName() {
+    const name = document.getElementById('artistAsideName');
+    const layout = document.querySelector('.artist-layout');
+    if (!name || !layout) return;
+    const frame = document.querySelector('#artistMain .artist-spotlight-frame');
+    if (!desktopGridQuery.matches || !frame || !layout.classList.contains('spot-hero') || layout.classList.contains('no-timeline') || !name.textContent) { name.style.top = ''; return; }
+    const fr = frame.getBoundingClientRect();
+    if (!fr.height) return;
+    const cs = getComputedStyle(name);
+    if (!artistNameCtx) artistNameCtx = document.createElement('canvas').getContext('2d');
+    artistNameCtx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const m = artistNameCtx.measureText(name.textContent.toUpperCase());
+    const fs = parseFloat(cs.fontSize) || 16;
+    const lh = parseFloat(cs.lineHeight) || fs * 0.92;
+    const baseline = (lh - (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)) / 2 + m.fontBoundingBoxAscent;
+    const glyphTop = baseline - m.actualBoundingBoxAscent;
+    if (!isFinite(glyphTop)) return;
+    name.style.top = `${(fr.top - layout.getBoundingClientRect().top - glyphTop).toFixed(1)}px`;
+  }
+  window.addEventListener('resize', alignArtistName);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(alignArtistName);
+
   function scheduleArtistRender() {
     if (artistRenderRaf) return;
     artistRenderRaf = requestAnimationFrame(() => {
@@ -9876,6 +9900,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     layoutEl.classList.toggle('spot-hero', !!spot);
     const asideName = document.getElementById('artistAsideName');
     if (asideName && asideName.textContent !== artistName(code)) asideName.textContent = artistName(code); // gleicher Name: nicht neu setzen (sonst bricht die Farbanimation ab)
+    alignArtistName();
+    [150, 600, 1500].forEach((ms) => setTimeout(alignArtistName, ms)); // Bild/Schrift laden noch nach
 
     // --- Rechts: Zeitstrahl dieses Kuenstlers (ohne Eintraege: Spalte und Linie ausgeblendet) ---
     const items = timelineAllItems.filter((it) => it.artistCode === code);
