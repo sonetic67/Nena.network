@@ -4933,7 +4933,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     .vflow-dock { position: fixed; right: 2.5rem; bottom: 2.5rem; width: 32px; height: 65px; z-index: 2005; }
     .vflow-dock[hidden] { display: none; }
     .vflow-dock svg { position: absolute; inset: 0; width: 32px; height: 65px; overflow: visible; pointer-events: none; }
-    .vflow-dock polygon { fill: var(--accent-red); fill-opacity: 1; stroke: var(--accent-red); stroke-width: 6; stroke-linejoin: round; }
+    .vflow-dock polygon { fill: var(--accent-red); fill-opacity: 0; stroke: var(--accent-red); stroke-width: 4; stroke-linejoin: round; }
     .vflow-play {
         position: absolute; left: 0; top: 0; width: 32px; height: 38px; padding: 0; border: 0; background: none;
         cursor: pointer; -webkit-tap-highlight-color: transparent;
@@ -4965,7 +4965,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         position: absolute; top: calc(1.6rem + 11.5px); height: 2px; right: 0; background: var(--accent-red); pointer-events: none;
         left: calc(var(--vf-pad) + var(--vf-p, 0) * (100% - 2 * var(--vf-pad)));
     }
-    .vflow-fader { --vf-pad: 9px; --vf-line: color-mix(in srgb, var(--text-color) 62%, transparent); }
+    .vflow-fader { --vf-pad: 5.5px; --vf-line: color-mix(in srgb, var(--text-color) 62%, transparent); }
     .vflow-more {
         width: min(760px, calc(100% - 4rem));
         margin: 0 auto;
@@ -4994,7 +4994,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         flex: none;
         width: min(720px, calc(100% - 4rem));
         margin: 0 auto;
-        padding: 1rem 0 1.2rem;
+        padding: 0;
     }
     .vflow-now {
         display: flex;
@@ -5035,8 +5035,8 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     .vflow-range::-webkit-slider-runnable-track { height: 1px; background: transparent; }
     .vflow-range::-moz-range-track { height: 1px; background: transparent; }
     /* Der Griff ist unsichtbar (nur zum Greifen); gezeichnet wird alles in .vflow-bump: roter Punkt, beim Beruehren/Ziehen eine Welle mit den Daten */
-    .vflow-range::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 30px; margin-top: -15px; border: 0; border-radius: 0; background: transparent; }
-    .vflow-range::-moz-range-thumb { width: 28px; height: 30px; border: 0; border-radius: 0; background: transparent; }
+    .vflow-range::-webkit-slider-thumb { -webkit-appearance: none; width: 11px; height: 30px; margin-top: -15px; border: 0; border-radius: 0; background: transparent; }
+    .vflow-range::-moz-range-thumb { width: 11px; height: 30px; border: 0; border-radius: 0; background: transparent; }
     .vflow-bump { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
     .vflow-bump text { font-family: inherit; font-size: 0.6rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
     .vflow-range:focus-visible { outline: none; }
@@ -5092,8 +5092,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     .vflow.has-nav .vflow-nav-btn { display: flex; }
     .vflow-prev { top: 0; height: 60px; }   /* gleiche Zeile wie das Kreuz */
     /* Pfeil runter: links am Bildschirmrand, auf der Zeile ueber dem Strahl (darunter stehen die Beschriftungen) */
-    .vflow-fader { position: absolute; left: 0; right: 0; bottom: 1.2rem; margin: 0 auto; }
-    .vflow.slider-open .vflow-stage { bottom: 6rem; }
+    .vflow-fader { position: absolute; left: 0; right: 0; bottom: 1.5rem; margin: 0 auto; }
     /* Pfeil runter: wie in der Bildansicht */
     .vflow-next { position: fixed; top: auto; bottom: calc(2.5rem - 14px); left: var(--nav-dot-right); }
     .vflow-nav-btn svg {
@@ -5138,11 +5137,10 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     @media (max-width: 900px) {
         .vflow-head { padding-left: 1.4rem; }
         .vflow-stage { top: 4.5rem; bottom: 4.5rem; left: 0.75rem; right: 0.75rem; }
-        .vflow.slider-open .vflow-stage { bottom: 7rem; }
-        .vflow-fader { width: calc(100% - 3rem); padding-bottom: 1.2rem; --vf-pad: 13px; }
+        .vflow-fader { width: calc(100% - 1.5rem); bottom: 0.4rem; --vf-pad: 5.5px; }
         .vflow-range { height: 36px; }
-        .vflow-range::-webkit-slider-thumb { width: 26px; height: 36px; margin-top: -18px; }
-        .vflow-range::-moz-range-thumb { width: 26px; height: 36px; }
+        .vflow-range::-webkit-slider-thumb { width: 11px; height: 36px; margin-top: -18px; }
+        .vflow-range::-moz-range-thumb { width: 11px; height: 36px; }
         .vflow-ticks { left: 13px; right: 13px; top: 0; }
         .vflow-fill { top: calc(1.6rem + 17.5px); }
         .vflow-ctl { top: 7px; }
@@ -12010,7 +12008,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       + '<div class="vflow-fader"><button type="button" class="vflow-nav-btn vflow-next"><svg viewBox="0 0 18 18" aria-hidden="true"><polyline points="1.5,5.8 9,12.2 16.5,5.8"></polyline></svg></button><div class="vflow-now"><span class="vflow-date"></span><span class="vflow-tag"></span>'
       + '<span class="vflow-count"></span></div><div class="vflow-controls"><div class="vflow-rail">'
       + '<input type="range" class="vflow-range" min="0" max="1" step="0.001" value="0"><div class="vflow-fill"></div><svg class="vflow-bump" aria-hidden="true"></svg><div class="vflow-ticks"></div></div><span class="vflow-ctl"><button type="button" class="vflow-go"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M15 1 L1 9 L15 17 Z"></path></svg></button><button type="button" class="vflow-stop"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="2" width="14" height="14" rx="2.5"></rect></svg></button></span></div>'
-      + '<div class="vflow-dock"><svg viewBox="0 0 32 65" aria-hidden="true"><polygon points="3,18 29,3 29,33 3,18"></polygon></svg>'
+      + '<div class="vflow-dock"><svg viewBox="0 0 32 65" aria-hidden="true"><polygon points="2,18.2 30,2 30,34.4 2,18.2"></polygon></svg>'
       + '<button type="button" class="vflow-play"></button><button type="button" class="vflow-bar" title="Details"></button>'
       + '<div class="overlay-expandable-drawer vflow-drawer"><div class="overlay-drawer-title"></div><div class="overlay-drawer-body"><div class="overlay-drawer-desc"></div></div></div></div>'
       + '<i class="vflow-ray"></i></div></div>'
@@ -12210,13 +12208,13 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   const vfLater = (f, ms) => { vfUi.timers.push(setTimeout(f, ms)); };
   const vfEase = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
   // Dreieck als Viereck [Spitze, oben rechts, unten rechts, Spitze]: die Spitze teilt sich beim Morph in die beiden linken Ecken des Balkens
-  const VF_TRI = [[3, 18], [29, 3], [29, 33], [3, 18]];
+  const VF_TRI = [[2, 18.2], [30, 2], [30, 34.4], [2, 18.2]];
   const VF_BAR = [[0, 61], [32, 61], [32, 65], [0, 65]];
   function vfDraw(a, b, k, fill, sw) {
     const pg = versionFlow().querySelector('.vflow-dock polygon');
     pg.setAttribute('points', a.map((p, i) => `${(p[0] + (b[i][0] - p[0]) * k).toFixed(1)},${(p[1] + (b[i][1] - p[1]) * k).toFixed(1)}`).join(' '));
     pg.style.fillOpacity = String(fill);
-    pg.style.strokeWidth = String(sw === undefined ? 6 : sw); // Kontur schmilzt beim Morph, damit am Ende genau der Balken bleibt
+    pg.style.strokeWidth = String(sw === undefined ? 4 : sw); // Kontur schmilzt beim Morph, damit am Ende genau der Balken bleibt
     pg.style.display = '';
   }
   function vfAnim(ms, fn, done) {
@@ -12264,7 +12262,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     el.querySelector('.vflow-dock').classList.remove('is-hidden-play');
     el.querySelector('.vflow-bar').classList.remove('pulse');
     vfRay({ transition: 'none', opacity: '0', width: '0px' });
-    vfDraw(VF_TRI, VF_BAR, 0, 1);
+    vfDraw(VF_TRI, VF_BAR, 0, 0);
   }
   function vfSliderOpen(autoPlay) {
     if (!vf || vf.versions.length < 2 || vfUi.busy || vfUi.open) return;
@@ -12274,7 +12272,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const dock = el.querySelector('.vflow-dock');
     const bar = el.querySelector('.vflow-bar');
     el.classList.add('slider-open');
-    vfAnim(380, (k) => vfDraw(VF_TRI, VF_BAR, k, 1, 6 * (1 - k)), () => {
+    vfAnim(380, (k) => vfDraw(VF_TRI, VF_BAR, k, k, 4 * (1 - k)), () => {
       el.querySelector('.vflow-dock polygon').style.display = 'none';
       dock.classList.add('is-hidden-play');
       bar.classList.add('pulse');
@@ -12312,10 +12310,10 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     vfLater(() => {
       el.querySelector('.vflow-dock').classList.remove('is-hidden-play');
       bar.classList.add('pulse');
-      vfAnim(380, (k) => vfDraw(VF_BAR, VF_TRI, k, 1, 6 * k), () => {
+      vfAnim(380, (k) => vfDraw(VF_BAR, VF_TRI, k, 1 - k, 4 * k), () => {
         bar.classList.remove('pulse');
         vfRay({ transition: 'none', opacity: '0' });
-        vfDraw(VF_TRI, VF_BAR, 0, 1);
+        vfDraw(VF_TRI, VF_BAR, 0, 0);
         vfUi.open = false;
         vfUi.busy = false;
       });
@@ -12362,15 +12360,24 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const d = `M${top.join(' L')} L${bot.join(' L')} Z`;
     const n = vf.versions.length;
     const pad = parseFloat(getComputedStyle(el.querySelector('.vflow-fader')).getPropertyValue('--vf-pad')) || 9;
-    // zu eng (Handy): nur jede k-te Beschriftung, die erste und die letzte bleiben
-    const step = (W - 2 * pad) / Math.max(1, n - 1);
-    const maxLen = Math.max(0, ...[...el.querySelectorAll('.vflow-tick')].map((tk) => tk.textContent.length));
-    const need = maxLen * 6 + 12;
-    const every = Math.max(1, Math.ceil(need / step));
+    // zu eng (Handy): Beschriftungen auslassen, die sich beruehren; die erste und die letzte bleiben immer
+    const ticksEls = [...el.querySelectorAll('.vflow-tick')];
+    const wOf = (i) => ticksEls[i].textContent.length * 5.9;
+    const xOf = (i) => (i === 0 ? 0 : i === n - 1 ? W : pad + (i / (n - 1)) * (W - 2 * pad));
+    const spanOf = (i) => (i === 0 ? [0, wOf(i)] : i === n - 1 ? [W - wOf(i), W] : [xOf(i) - wOf(i) / 2, xOf(i) + wOf(i) / 2]);
+    const kept = [0];
+    for (let i = 1; i < n - 1; i++) {
+      if (!ticksEls[i].textContent) continue;
+      if (spanOf(i)[0] >= spanOf(kept[kept.length - 1])[1] + 10) kept.push(i);
+    }
+    if (n > 1) {
+      while (kept.length > 1 && spanOf(kept[kept.length - 1])[1] + 10 > spanOf(n - 1)[0]) kept.pop();
+      kept.push(n - 1);
+    }
     const texts = [...el.querySelectorAll('.vflow-tick')].map((tk, i) => {
       const str = tk.textContent;
       if (!str) return '';
-      if (i !== 0 && i !== n - 1 && (i % every !== 0 || (n - 1 - i) * step < need)) return '';
+      if (!kept.includes(i)) return '';
       const x = i === 0 ? 0 : i === n - 1 ? W : pad + (i / (n - 1)) * (W - 2 * pad);
       const anchor = i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle';
       return `<text x="${x.toFixed(1)}" y="${y0.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="central">${str.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`;
@@ -12413,11 +12420,11 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const cw = stage.clientWidth;
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     const mob = window.matchMedia('(max-width: 900px)').matches;
-    const ch = el.clientHeight - (mob ? 4.5 : 4) * rem - (mob ? 7 : 6) * rem; // Hoehe des Bildes bei offenem Schieber
+    const ch = el.clientHeight - 2 * (mob ? 4.5 : 4) * rem; // Hoehe des Bildes (der Schieber verkleinert es nicht)
     if (!img || !cw || !ch) { fader.style.width = ''; return; }
     const r = img.naturalWidth / img.naturalHeight;
     const imgW = r > cw / ch ? cw : ch * r;
-    fader.style.width = `${Math.max(160, Math.round(Math.min(imgW, cw, 720 * 2)))}px`;
+    fader.style.width = `${Math.max(160, Math.round(Math.min(imgW, mob ? cw : cw - 160, 720 * 2)))}px`;
     vfBumpSync();
   }
 
