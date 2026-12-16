@@ -4920,7 +4920,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     /* Unter dem Bild: Pfeil (Umriss) ueber dem roten Balken. Antippen: der Pfeil morpht in den Balken,
        daneben kommt eine Linie heraus und wandert unter das Bild (Schieber). Stopp bringt sie zurueck. */
     .vflow-controls { position: relative; }
-    .vflow-controls .vflow-rail { width: calc(100% - 62px); } /* Play/Stopp liegen innerhalb der Bildbreite */
+    .vflow-controls .vflow-rail { width: calc(100% - 40px); } /* Play/Stopp liegen innerhalb der Bildbreite */
     .vflow-rail[hidden] { display: none; }
     .vflow-now { display: none !important; } /* grosses Datum und Zaehler entfallen */
     .vflow-controls { pointer-events: none; transition: opacity .35s ease; }
@@ -4941,7 +4941,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         position: absolute; left: 0; top: 0; width: 32px; height: 38px; padding: 0; border: 0; background: none;
         cursor: pointer; -webkit-tap-highlight-color: transparent;
     }
-    .vflow-play:focus-visible, .vflow-stop:focus-visible { outline: 2px solid var(--accent-red); outline-offset: 2px; border-radius: 4px; }
+    .vflow-play:focus-visible { outline: 2px solid var(--accent-red); outline-offset: 2px; border-radius: 4px; }
     .vflow-bar {
         position: absolute; left: 0; bottom: 0; width: 32px; height: 4px; padding: 0; border: 0; border-radius: 1px; box-shadow: 0 0 10px rgba(0,0,0,.5);
         background: var(--accent-red); cursor: pointer; -webkit-tap-highlight-color: transparent;
@@ -4952,14 +4952,13 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     .vflow-dock.is-hidden-play .vflow-play { visibility: hidden; }
     /* Play / Stopp: ausgefuellt, kantig, rechts neben der Linie */
     .vflow-ctl { position: absolute; right: 0; top: 1px; display: flex; gap: 6px; }
-    .vflow-go, .vflow-stop {
+    .vflow-go {
         width: 22px; height: 22px; padding: 0; border: 0; background: none;
         display: flex; align-items: center; justify-content: center; color: var(--accent-red); cursor: pointer;
         -webkit-tap-highlight-color: transparent;
     }
-    .vflow-go svg, .vflow-stop svg { width: 12px; height: 12px; fill: currentColor; stroke: none; }
-    .vflow-stop { justify-content: flex-end; } /* Quadrat buendig mit der rechten Bildkante */
-    .vflow-fader.is-playing .vflow-go { display: none; }
+    .vflow-go svg { width: 10.5px; height: 12px; fill: currentColor; stroke: none; }
+    .vflow-go { justify-content: flex-end; } /* Dreieck buendig mit der rechten Bildkante */
     .vflow-go:focus-visible { outline: 2px solid var(--accent-red); outline-offset: 2px; border-radius: 4px; }
     /* Details (wie in der Bildansicht): Titel und Text am roten Balken */
     .vflow-drawer { cursor: pointer; }
@@ -12126,7 +12125,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       + '<div class="vflow-stage"></div>'
       + '<div class="vflow-fader"><button type="button" class="vflow-nav-btn vflow-next"><svg viewBox="0 0 18 18" aria-hidden="true"><polyline points="1.5,5.8 9,12.2 16.5,5.8"></polyline></svg></button><div class="vflow-now"><span class="vflow-date"></span><span class="vflow-tag"></span>'
       + '<span class="vflow-count"></span></div><div class="vflow-controls"><div class="vflow-rail">'
-      + '<input type="range" class="vflow-range" min="0" max="1" step="0.001" value="0"><div class="vflow-fill"></div><svg class="vflow-bump" aria-hidden="true"></svg><div class="vflow-ticks"></div></div><span class="vflow-ctl"><button type="button" class="vflow-go"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 1 L17 9 L3 17 Z"></path></svg></button><button type="button" class="vflow-stop"><svg viewBox="2 2 14 14" aria-hidden="true"><rect x="2" y="2" width="14" height="14" rx="2.5"></rect></svg></button></span></div>'
+      + '<input type="range" class="vflow-range" min="0" max="1" step="0.001" value="0"><div class="vflow-fill"></div><svg class="vflow-bump" aria-hidden="true"></svg><div class="vflow-ticks"></div></div><span class="vflow-ctl"><button type="button" class="vflow-go"><svg viewBox="3 1 14 16" aria-hidden="true"><path d="M3 1 L17 9 L3 17 Z"></path></svg></button></span></div>'
       + '<div class="vflow-dock"><svg viewBox="0 0 32 65" aria-hidden="true"><polygon points="2,18.2 30,2 30,34.4 2,18.2"></polygon></svg>'
       + '<button type="button" class="vflow-play"></button><button type="button" class="vflow-bar" title="Details"></button>'
       + '<div class="overlay-expandable-drawer vflow-drawer"><div class="overlay-drawer-title"></div><div class="overlay-drawer-body"><div class="overlay-drawer-desc"></div></div></div></div>'
@@ -12148,8 +12147,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     el.querySelector('.vflow-prev').addEventListener('click', () => versionFlowNavStep(-1));
     el.querySelector('.vflow-next').addEventListener('click', () => versionFlowNavStep(1));
     el.querySelector('.vflow-play').addEventListener('click', () => vfSliderOpen());
-    el.querySelector('.vflow-stop').addEventListener('click', () => { vfWake(); versionFlowStop(); });
-    el.querySelector('.vflow-go').addEventListener('click', () => { vfWake(); versionFlowPlay(); });
+    el.querySelector('.vflow-go').addEventListener('click', () => { vfWake(); if (vf && vf.playing) versionFlowStop(); else versionFlowPlay(); });
     const drawer = el.querySelector('.vflow-drawer');
     const toggleDrawer = (e) => { e.stopPropagation(); drawer.classList.toggle('expanded'); };
     el.querySelector('.vflow-bar').addEventListener('click', toggleDrawer);
@@ -12270,12 +12268,9 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   function versionFlowPlayButton(playing) {
     const el = versionFlow();
     el.querySelector('.vflow-fader').classList.toggle('is-playing', playing);
-    const b = el.querySelector('.vflow-stop');
-    b.setAttribute('aria-label', t('stop'));
-    b.title = t('stop');
     const g = el.querySelector('.vflow-go');
-    g.setAttribute('aria-label', t('play'));
-    g.title = t('play');
+    g.setAttribute('aria-label', t(playing ? 'stop' : 'play'));
+    g.title = t(playing ? 'stop' : 'play');
   }
   function versionFlowPlay() {
     if (!vf) return;
