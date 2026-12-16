@@ -4920,7 +4920,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     /* Unter dem Bild: Pfeil (Umriss) ueber dem roten Balken. Antippen: der Pfeil morpht in den Balken,
        daneben kommt eine Linie heraus und wandert unter das Bild (Schieber). Stopp bringt sie zurueck. */
     .vflow-controls { position: relative; }
-    .vflow-controls .vflow-rail { width: 100%; }
+    .vflow-controls .vflow-rail { width: calc(100% - 62px); } /* Play/Stopp liegen innerhalb der Bildbreite */
     .vflow-rail[hidden] { display: none; }
     .vflow-now { display: none !important; } /* grosses Datum und Zaehler entfallen */
     .vflow-now, .vflow-controls { opacity: 0; pointer-events: none; transition: opacity .35s ease; }
@@ -4948,7 +4948,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     @keyframes vfPulse { 0% { transform: scaleY(1); } 40% { transform: scaleY(1.8); } 100% { transform: scaleY(1); } }
     .vflow-dock.is-hidden-play .vflow-play { visibility: hidden; }
     /* Play / Stopp: ausgefuellt, kantig, rechts neben der Linie */
-    .vflow-ctl { position: absolute; left: calc(100% + 10px); top: 1px; display: flex; gap: 6px; }
+    .vflow-ctl { position: absolute; right: 0; top: 1px; display: flex; gap: 6px; }
     .vflow-go, .vflow-stop {
         width: 22px; height: 22px; padding: 0; border: 0; background: none;
         display: flex; align-items: center; justify-content: center; color: var(--accent-red); cursor: pointer;
@@ -5145,7 +5145,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         .vflow-range::-moz-range-thumb { width: 26px; height: 36px; }
         .vflow-ticks { left: 13px; right: 13px; top: 0; }
         .vflow-fill { top: calc(1.6rem + 17.5px); }
-        .vflow-ctl { top: 7px; left: calc(100% + 6px); }
+        .vflow-ctl { top: 7px; }
         .vflow-dock { right: 2.5rem; }
         .vflow-more { width: calc(100% - 3rem); }
     }
@@ -12009,7 +12009,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       + '<div class="vflow-stage"></div>'
       + '<div class="vflow-fader"><button type="button" class="vflow-nav-btn vflow-next"><svg viewBox="0 0 18 18" aria-hidden="true"><polyline points="1.5,5.8 9,12.2 16.5,5.8"></polyline></svg></button><div class="vflow-now"><span class="vflow-date"></span><span class="vflow-tag"></span>'
       + '<span class="vflow-count"></span></div><div class="vflow-controls"><div class="vflow-rail">'
-      + '<input type="range" class="vflow-range" min="0" max="1" step="0.001" value="0"><div class="vflow-fill"></div><svg class="vflow-bump" aria-hidden="true"></svg><div class="vflow-ticks"></div></div><span class="vflow-ctl"><button type="button" class="vflow-go"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 1 L17 9 L3 17 Z"></path></svg></button><button type="button" class="vflow-stop"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="2" width="14" height="14"></rect></svg></button></span></div>'
+      + '<input type="range" class="vflow-range" min="0" max="1" step="0.001" value="0"><div class="vflow-fill"></div><svg class="vflow-bump" aria-hidden="true"></svg><div class="vflow-ticks"></div></div><span class="vflow-ctl"><button type="button" class="vflow-go"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M15 1 L1 9 L15 17 Z"></path></svg></button><button type="button" class="vflow-stop"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="2" width="14" height="14" rx="2.5"></rect></svg></button></span></div>'
       + '<div class="vflow-dock"><svg viewBox="0 0 32 57" aria-hidden="true"><polygon points="4,18.5 30,3.5 30,33.5 30,33.5"></polygon></svg>'
       + '<button type="button" class="vflow-play"></button><button type="button" class="vflow-bar" title="Details"></button>'
       + '<div class="overlay-expandable-drawer vflow-drawer"><div class="overlay-drawer-title"></div><div class="overlay-drawer-body"><div class="overlay-drawer-desc"></div></div></div></div>'
@@ -12341,6 +12341,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     if (vfBump.cx === null) vfBump.cx = vfThumbX(range);
     const mob = window.matchMedia('(max-width: 900px)').matches;
     const t = vfBump.a;
+    const op = (0.38 + 0.62 * t).toFixed(3); // Daten werden nur blasser, verschwinden nie ganz
     const y0 = range.offsetTop + range.offsetHeight / 2;
     const R = 5.5 + (Math.max(50, Math.min(130, W * 0.26)) - 5.5) * t;
     const H = 5.5 + ((mob ? 13 : 11) - 5.5) * t;
@@ -12354,17 +12355,23 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const d = `M${top.join(' L')} L${bot.join(' L')} Z`;
     const n = vf.versions.length;
     const pad = parseFloat(getComputedStyle(el.querySelector('.vflow-fader')).getPropertyValue('--vf-pad')) || 9;
+    // zu eng (Handy): nur jede k-te Beschriftung, die erste und die letzte bleiben
+    const step = (W - 2 * pad) / Math.max(1, n - 1);
+    const maxLen = Math.max(0, ...[...el.querySelectorAll('.vflow-tick')].map((tk) => tk.textContent.length));
+    const need = maxLen * 6 + 12;
+    const every = Math.max(1, Math.ceil(need / step));
     const texts = [...el.querySelectorAll('.vflow-tick')].map((tk, i) => {
       const str = tk.textContent;
       if (!str) return '';
+      if (i !== 0 && i !== n - 1 && (i % every !== 0 || (n - 1 - i) * step < need)) return '';
       const x = i === 0 ? 0 : i === n - 1 ? W : pad + (i / (n - 1)) * (W - 2 * pad);
       const anchor = i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle';
       return `<text x="${x.toFixed(1)}" y="${y0.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="central">${str.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`;
     }).join('');
     svg.innerHTML = `<defs><clipPath id="vfBubble"><path d="${d}"></path></clipPath></defs>`
-      + `<g fill="var(--text-color)" opacity="${t.toFixed(3)}">${texts}</g>`
+      + `<g fill="var(--text-color)" opacity="${op}">${texts}</g>`
       + `<path d="${d}" fill="var(--accent-red)"></path>`
-      + `<g fill="#0a0a0a" opacity="${t.toFixed(3)}" clip-path="url(#vfBubble)">${texts}</g>`;
+      + `<g fill="#0a0a0a" opacity="${op}" clip-path="url(#vfBubble)">${texts}</g>`;
   }
   function vfBumpSync() { // Stand hat sich geaendert (Abspielen, Ziehen): Punkt/Welle mitnehmen
     if (!versionFlowEl || !vf) return;
@@ -12403,8 +12410,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     if (!img || !cw || !ch) { fader.style.width = ''; return; }
     const r = img.naturalWidth / img.naturalHeight;
     const imgW = r > cw / ch ? cw : ch * r;
-    const side = window.matchMedia('(max-width: 900px)').matches ? 52 : 70; // Platz fuer das Stopp-Symbol rechts
-    fader.style.width = `${Math.max(160, Math.round(Math.min(imgW, cw - 2 * side, 720 * 2)))}px`;
+    fader.style.width = `${Math.max(160, Math.round(Math.min(imgW, cw, 720 * 2)))}px`;
     vfBumpSync();
   }
 
