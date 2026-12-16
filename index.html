@@ -4923,12 +4923,14 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     .vflow-controls .vflow-rail { width: calc(100% - 62px); } /* Play/Stopp liegen innerhalb der Bildbreite */
     .vflow-rail[hidden] { display: none; }
     .vflow-now { display: none !important; } /* grosses Datum und Zaehler entfallen */
-    .vflow-now, .vflow-controls { opacity: 0; pointer-events: none; transition: opacity .35s ease; }
-    .vflow-fader.is-open .vflow-now, .vflow-fader.is-open .vflow-controls { opacity: 1; pointer-events: auto; }
-    .vflow-fader.is-open.is-idle .vflow-now, .vflow-fader.is-open.is-idle .vflow-controls { opacity: .45; }
+    .vflow-controls { pointer-events: none; transition: opacity .35s ease; }
+    .vflow-fader.is-open .vflow-controls { pointer-events: auto; }
+    .vflow-fader.is-open.is-idle .vflow-controls { opacity: .45; }
+    .vflow-ctl { opacity: 0; transition: opacity .15s ease; }
+    .vflow-fader.is-open .vflow-ctl { opacity: 1; }
     .vflow-ray {
-        position: absolute; left: 0; top: 0; width: 0; height: 1px;
-        background: var(--vf-line); opacity: 0; pointer-events: none; z-index: 3;
+        position: absolute; left: 0; top: 0; width: 0; height: 4px;
+        background: var(--accent-red); opacity: 0; pointer-events: none; z-index: 3;
     }
     .vflow-dock { position: fixed; right: 2.5rem; bottom: 2.5rem; width: 32px; height: 65px; z-index: 2005; }
     .vflow-dock[hidden] { display: none; }
@@ -12028,7 +12030,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     if (typeof pullToReload === 'function') pullToReload(el); // ganz oben ziehen = neu laden
     el.querySelector('.vflow-prev').addEventListener('click', () => versionFlowNavStep(-1));
     el.querySelector('.vflow-next').addEventListener('click', () => versionFlowNavStep(1));
-    el.querySelector('.vflow-play').addEventListener('click', () => vfSliderOpen(false));
+    el.querySelector('.vflow-play').addEventListener('click', () => vfSliderOpen());
     el.querySelector('.vflow-stop').addEventListener('click', () => vfSliderClose());
     el.querySelector('.vflow-go').addEventListener('click', () => { vfWake(); versionFlowPlay(); });
     const drawer = el.querySelector('.vflow-drawer');
@@ -12231,10 +12233,10 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const f = el.querySelector('.vflow-fader').getBoundingClientRect();
     const r = el.querySelector('.vflow-range').getBoundingClientRect();
     const b = el.querySelector('.vflow-bar').getBoundingClientRect();
-    return { sx: b.left - f.left - 6, sy: b.top - f.top + b.height / 2 - 0.5, ex: r.left - f.left, ey: r.top - f.top + r.height / 2 - 0.5, w: r.width };
+    return { sx: b.left - f.left - 6, sy: b.top - f.top + b.height / 2, ex: r.left - f.left, ey: r.top - f.top + r.height / 2, w: r.width };
   }
   function vfRay(css) { Object.assign(versionFlow().querySelector('.vflow-ray').style, css); }
-  const VF_MOVE = 'left .65s cubic-bezier(.65,0,.25,1), top .65s cubic-bezier(.65,0,.25,1), width .65s cubic-bezier(.65,0,.25,1)';
+  const VF_MOVE = 'left .33s cubic-bezier(.65,0,.25,1), top .33s cubic-bezier(.65,0,.25,1), width .33s cubic-bezier(.65,0,.25,1), height .33s cubic-bezier(.65,0,.25,1), border-radius .33s ease';
   function vfWake() {
     if (!vfUi.open) return;
     const fader = versionFlow().querySelector('.vflow-fader');
@@ -12251,6 +12253,9 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     vfBump.hover = vfBump.down = false;
     vfBump.a = 0;
     vfBump.cx = null;
+    vfBump.show = false;
+    vfBump.rev = 0;
+    cancelAnimationFrame(vfBump.revRaf);
     vfUi.open = false;
     vfUi.busy = false;
     const el = versionFlowEl;
@@ -12261,35 +12266,47 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     el.classList.remove('slider-open');
     el.querySelector('.vflow-dock').classList.remove('is-hidden-play');
     el.querySelector('.vflow-bar').classList.remove('pulse');
-    vfRay({ transition: 'none', opacity: '0', width: '0px' });
+    vfRay({ transition: 'none', opacity: '0', width: '0px', height: '4px', borderRadius: '0' });
     vfDraw(VF_TRI, VF_BAR, 0, 0);
   }
-  function vfSliderOpen(autoPlay) {
+  // Der Punkt (Mitte der Leiste, genau auf dem aktuellen Stand), als Ray-Ziel / -Start
+  function vfDotGeo() {
+    const el = versionFlow();
+    const g = vfGeo();
+    const range = el.querySelector('.vflow-range');
+    return { x: g.ex + vfThumbX(range) - 5.5, y: g.ey - 5.5 };
+  }
+  // Auf: Pfeil -> Balken, aus dem Balken kommt ein roter Strich, wird zum Punkt, aus dem Punkt kommen die Daten
+  function vfSliderOpen() {
     if (!vf || vf.versions.length < 2 || vfUi.busy || vfUi.open) return;
     const el = versionFlow();
     versionFlowHalt();
     vfUi.busy = true;
     const dock = el.querySelector('.vflow-dock');
     const bar = el.querySelector('.vflow-bar');
-    el.classList.add('slider-open');
-    vfAnim(380, (k) => vfDraw(VF_TRI, VF_BAR, k, k, 4 * (1 - k)), () => {
+    vfAnim(190, (k) => vfDraw(VF_TRI, VF_BAR, k, k, 4 * (1 - k)), () => {
       el.querySelector('.vflow-dock polygon').style.display = 'none';
       dock.classList.add('is-hidden-play');
       bar.classList.add('pulse');
       const g = vfGeo();
-      vfRay({ transition: 'none', left: `${g.sx}px`, top: `${g.sy}px`, width: '0px', opacity: '1' });
+      const d = vfDotGeo();
+      vfRay({ transition: 'none', left: `${g.sx}px`, top: `${g.sy - 2}px`, width: '0px', height: '4px', borderRadius: '0', opacity: '1' });
       void el.querySelector('.vflow-ray').offsetWidth;
-      vfLater(() => vfRay({ transition: 'width .28s ease, left .28s ease', width: '44px', left: `${g.sx - 44}px` }), 60);
-      vfLater(() => vfRay({ transition: VF_MOVE, left: `${g.ex}px`, top: `${g.ey}px`, width: `${g.w}px` }), 420);
+      vfLater(() => vfRay({ transition: 'width .14s ease, left .14s ease', width: '44px', left: `${g.sx - 44}px` }), 30);
+      vfLater(() => vfRay({ transition: VF_MOVE, left: `${d.x}px`, top: `${d.y}px`, width: '11px', height: '11px', borderRadius: '50%' }), 190);
       vfLater(() => {
         bar.classList.remove('pulse');
-        el.querySelector('.vflow-fader').classList.add('is-open');
-        vfLater(() => vfRay({ transition: 'opacity .3s ease', opacity: '0' }), 120);
+        vfBump.show = true;
+        vfBump.rev = 0;
+        vfBump.cx = null;
         vfUi.open = true;
         vfUi.busy = false;
-        vfBumpSync();
+        vfBumpDraw();
+        vfRay({ transition: 'none', opacity: '0' }); // der Punkt in der Leiste uebernimmt genau an dieser Stelle
+        el.querySelector('.vflow-fader').classList.add('is-open');
+        vfReveal(1, 300);
         vfWake();
-      }, 1130);
+      }, 540);
     });
   }
   function vfSliderClose() {
@@ -12298,29 +12315,36 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     if (vf.playing) versionFlowStop(); else versionFlowGo(Math.round(vf.value));
     vfUi.busy = true;
     clearTimeout(vfUi.idle);
+    vfBump.hover = vfBump.down = false;
+    vfBump.a = 0;
+    vfBump.cx = vfThumbX(el.querySelector('.vflow-range'));
     const fader = el.querySelector('.vflow-fader');
     const bar = el.querySelector('.vflow-bar');
-    const g = vfGeo();
     fader.classList.remove('is-open', 'is-idle');
-    el.classList.remove('slider-open');
-    vfRay({ transition: 'none', left: `${g.ex}px`, top: `${g.ey}px`, width: `${g.w}px`, opacity: '1' });
-    void el.querySelector('.vflow-ray').offsetWidth;
-    vfLater(() => vfRay({ transition: VF_MOVE, left: `${g.sx - 44}px`, top: `${g.sy}px`, width: '44px' }), 200);
-    vfLater(() => vfRay({ transition: 'width .25s ease, left .25s ease', width: '0px', left: `${g.sx}px` }), 860);
-    vfLater(() => {
-      el.querySelector('.vflow-dock').classList.remove('is-hidden-play');
-      bar.classList.add('pulse');
-      vfAnim(380, (k) => vfDraw(VF_BAR, VF_TRI, k, 1 - k, 4 * k), () => {
-        bar.classList.remove('pulse');
-        vfRay({ transition: 'none', opacity: '0' });
-        vfDraw(VF_TRI, VF_BAR, 0, 0);
-        vfUi.open = false;
-        vfUi.busy = false;
-      });
-    }, 1120);
+    vfUi.open = false;
+    vfReveal(0, 180, () => {
+      const g = vfGeo();
+      const d = vfDotGeo();
+      vfBump.show = false;
+      vfBumpDraw();
+      vfRay({ transition: 'none', left: `${d.x}px`, top: `${d.y}px`, width: '11px', height: '11px', borderRadius: '50%', opacity: '1' });
+      void el.querySelector('.vflow-ray').offsetWidth;
+      vfRay({ transition: VF_MOVE, left: `${g.sx - 44}px`, top: `${g.sy - 2}px`, width: '44px', height: '4px', borderRadius: '0' });
+      vfLater(() => vfRay({ transition: 'width .14s ease, left .14s ease', width: '0px', left: `${g.sx}px` }), 340);
+      vfLater(() => {
+        el.querySelector('.vflow-dock').classList.remove('is-hidden-play');
+        bar.classList.add('pulse');
+        vfAnim(190, (k) => vfDraw(VF_BAR, VF_TRI, k, 1 - k, 4 * k), () => {
+          bar.classList.remove('pulse');
+          vfRay({ transition: 'none', opacity: '0' });
+          vfDraw(VF_TRI, VF_BAR, 0, 0);
+          vfUi.busy = false;
+        });
+      }, 500);
+    });
   }
   // Schieber: beim Beruehren oder Ziehen waechst unter dem roten Strich ein weicher Huegel aus der Linie, danach sinkt er wieder
-  const vfBump = { a: 0, hover: false, down: false, raf: 0, px: null, cx: null };
+  const vfBump = { a: 0, hover: false, down: false, raf: 0, px: null, cx: null, show: false, rev: 0, revRaf: 0 };
   function vfThumbX(range) {
     const n = vf.versions.length;
     const pad = parseFloat(getComputedStyle(versionFlowEl.querySelector('.vflow-fader')).getPropertyValue('--vf-pad')) || 9;
@@ -12337,7 +12361,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const range = el.querySelector('.vflow-range');
     const svg = el.querySelector('.vflow-bump');
     const W = range.clientWidth;
-    if (!W || vf.versions.length < 2) { svg.innerHTML = ''; return; }
+    if (!vfBump.show || !W || vf.versions.length < 2) { svg.innerHTML = ''; return; }
     if (vfBump.cx === null) vfBump.cx = vfThumbX(range);
     const mob = window.matchMedia('(max-width: 900px)').matches;
     const t = vfBump.a;
@@ -12380,7 +12404,9 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       if (!kept.includes(i)) return '';
       const x = i === 0 ? 0 : i === n - 1 ? W : pad + (i / (n - 1)) * (W - 2 * pad);
       const anchor = i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle';
-      return `<text x="${x.toFixed(1)}" y="${y0.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="central">${str.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`;
+      const band = W * 0.3 + 20; // die Daten kommen aus dem Punkt heraus: nahe Daten zuerst
+      const pr = Math.max(0, Math.min(1, (vfBump.rev * (W + band) - Math.abs(x - vfBump.cx)) / band));
+      return `<text x="${x.toFixed(1)}" y="${y0.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="central" opacity="${pr.toFixed(3)}">${str.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`;
     }).join('');
     svg.innerHTML = `<defs><clipPath id="vfBubble"><path d="${d}"></path></clipPath></defs>`
       + `<g fill="var(--text-color)" opacity="${op}">${texts}</g>`
@@ -12389,10 +12415,23 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   }
   function vfBumpSync() { // Stand hat sich geaendert (Abspielen, Ziehen): Punkt/Welle mitnehmen
     if (!versionFlowEl || !vf) return;
+    if (!vfBump.show) return;
     const range = versionFlowEl.querySelector('.vflow-range');
     if (!range.clientWidth) return;
     if (!vfBump.raf) vfBump.cx = vfBumpTarget(range);
     vfBumpDraw();
+  }
+  function vfReveal(to, ms, done) {
+    cancelAnimationFrame(vfBump.revRaf);
+    const from = vfBump.rev;
+    const t0 = performance.now();
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / ms);
+      vfBump.rev = from + (to - from) * vfEase(k);
+      vfBumpDraw();
+      if (k < 1) vfBump.revRaf = requestAnimationFrame(step); else if (done) done();
+    };
+    vfBump.revRaf = requestAnimationFrame(step);
   }
   function vfBumpTo() {
     cancelAnimationFrame(vfBump.raf);
