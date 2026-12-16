@@ -12398,7 +12398,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       hillX.push(x); hillT.push(yc - Ht * f); hillB.push(yc + Hb * f);
     }
     const side = vfBump.cx > W / 2 ? 1 : -1;
-    const r2 = (mob ? 9.5 : 8.5), r1 = 2.2, L = 84, over = 7, base = y0 + 6;
+    const r2 = (mob ? 9.5 : 8.5), r1 = 2.2, L = 84, over = 3, base = y0 + 6;
     const prof = (xm) => { // Oberkante des Keils bei xm in [0, L] (0 = duenne Spitze)
       let best = base;
       for (let k = 0; k <= 40; k++) {
