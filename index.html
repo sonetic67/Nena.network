@@ -4934,6 +4934,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     }
     .vflow-dock { position: fixed; right: 2.5rem; bottom: 2.5rem; width: 32px; height: 65px; z-index: 2005; }
     .vflow-dock[hidden] { display: none; }
+    .vflow-dock svg, .vflow-play, .vflow-now { display: none !important; } /* kein Play-Pfeil ueber der Info-Linie; der Schieber ist immer da */
     .vflow-dock svg { position: absolute; inset: 0; width: 32px; height: 65px; overflow: visible; pointer-events: none; }
     .vflow-dock polygon { fill: var(--accent-red); fill-opacity: 0; stroke: var(--accent-red); stroke-width: 4; stroke-linejoin: round; }
     .vflow-play {
@@ -5150,7 +5151,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         .vflow-dock { right: 2.5rem; }
         .vflow-more { width: calc(100% - 3rem); }
         /* Handy: nur ein Schieber neben der Info-Linie, ohne Play/Stopp, ohne Animation, ohne Daten; graue Fuehrungslinie */
-        .vflow-dock svg, .vflow-play, .vflow-ctl, .vflow-now { display: none !important; }
+        .vflow-ctl { display: none !important; }
         .vflow-fader { left: 3.1rem; right: calc(2.5rem + 32px + 12px); margin: 0; width: auto !important; bottom: calc(2.5rem + 2px - 18px); }
         .vflow-controls, .vflow-controls .vflow-rail { opacity: 1 !important; pointer-events: auto !important; width: 100%; }
     }
@@ -12036,7 +12037,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     el.querySelector('.vflow-prev').addEventListener('click', () => versionFlowNavStep(-1));
     el.querySelector('.vflow-next').addEventListener('click', () => versionFlowNavStep(1));
     el.querySelector('.vflow-play').addEventListener('click', () => vfSliderOpen());
-    el.querySelector('.vflow-stop').addEventListener('click', () => vfSliderClose());
+    el.querySelector('.vflow-stop').addEventListener('click', () => { vfWake(); versionFlowStop(); });
     el.querySelector('.vflow-go').addEventListener('click', () => { vfWake(); versionFlowPlay(); });
     const drawer = el.querySelector('.vflow-drawer');
     const toggleDrawer = (e) => { e.stopPropagation(); drawer.classList.toggle('expanded'); };
@@ -12629,7 +12630,12 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     versionFlowPaint(Math.max(0, n - 1 - (start || 0)));
     el.scrollTop = 0;
     el.classList.add('active');
-    if (window.matchMedia('(max-width: 900px)').matches && n > 1) { vfBump.show = true; vfBump.rev = 1; vfBump.cx = null; }
+    if (n > 1) { // der Schieber ist im Vollbild immer da (kein Oeffnen, keine Animation)
+      vfBump.show = true; vfBump.rev = 1; vfBump.cx = null;
+      vfUi.open = true;
+      el.querySelector('.vflow-fader').classList.add('is-open');
+      vfWake();
+    }
     vfFit();
     imgs.forEach((im) => { if (!im.complete) im.addEventListener('load', vfFit, { once: true }); });
     document.documentElement.classList.add('vflow-open');
