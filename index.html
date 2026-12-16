@@ -9250,7 +9250,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   // - Danach darf eine aeltere Collection an einer neueren vorbeiziehen, wenn sie mindestens
   //   BEAT_FACTOR mal so viele Likes hat (und mindestens einen mehr), z.B. 3 statt 2.
   // - Am selben Tag hochgeladen = gleich neu: dort zaehlen nur die Likes (Sortierung vorab).
-  const PROTECT_DAYS = 3;
+  const PROTECT_DAYS = 10;
   const BEAT_FACTOR = 1.5;
   const DAY_MS = 24 * 60 * 60 * 1000;
 
