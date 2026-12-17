@@ -3825,7 +3825,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         .prof-dot.is-dot .pd-circle,
         .prof-dot.pd-open .pd-circle { pointer-events: auto; cursor: pointer; }
         /* grosse Trefferflaeche rund um den kleinen Punkt (wie beim roten Punkt) */
-        .prof-dot.is-dot .pd-circle::after { content: ""; position: absolute; inset: -40px; border-radius: 50%; }
+        .prof-dot.is-dot .pd-circle::after { content: ""; position: absolute; inset: -2px -34px -52px; border-radius: 50%; } /* nach unten verschoben: trifft nicht mehr aus Versehen den roten Punkt darueber */
         .prof-dot.pd-instant .pd-circle { transition: none; }
         .prof-dot.pd-instant .pd-name, .prof-dot.pd-instant .pd-meta { visibility: hidden; }
     }
