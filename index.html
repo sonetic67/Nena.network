@@ -4,9 +4,31 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>
+    /* ERSTER AUFBAU (nur Galerie und Zeitstrahl, nur beim ersten Laden): zuerst nur das erste Bild, dann der rote Punkt,
+       dann NENANETWORK, dann alles andere (Text, Zaehler, weitere Bilder). Ab dem zweiten Besuch wird das Bild vom
+       letzten Mal schon hier angefordert (noch bevor die Seite fertig geladen ist). Ablauf: siehe NenaBoot weiter unten. */
+    (function () {
+        var d = document.documentElement, p = location.pathname.replace(/\/+$/, '').toLowerCase();
+        if (!/^(|\/galerie|\/gallery|\/zeitstrahl|\/timeline)$/.test(p)) return;
+        d.classList.add('boot');
+        var k = 'nena-first:' + p + ':' + (window.matchMedia('(max-width: 900px)').matches ? 'm' : 'd');
+        window.__bootKey = k;
+        try {
+            var u = localStorage.getItem(k);
+            if (u && u.charAt(0) === '/') {
+                var l = document.createElement('link');
+                l.rel = 'preload'; l.as = 'image'; l.href = u; l.setAttribute('fetchpriority', 'high');
+                document.head.appendChild(l);
+            }
+        } catch (e) { /* kein Speicher: egal */ }
+    })();
+    </script>
     <title>NENA NETWORK – Galerie & Zeitstrahl</title>
     <link rel="icon" type="image/png" href="/assets/icon.png">
     <link rel="preload" href="/timeline/timeline.json" as="fetch" crossorigin="anonymous">
+    <link rel="preload" href="/collection/order.json" as="fetch" crossorigin="anonymous">
+    <link rel="preload" href="/artists.json" as="fetch" crossorigin="anonymous">
     <link rel="preload" href="/assets/fonts/anton.woff2" as="font" type="font/woff2" crossorigin>
     <style>
 
@@ -29,6 +51,14 @@
         font-display: block;
         unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
     }
+
+    /* Erster Aufbau: nur das erste Bild (boot), dann der rote Punkt (boot-1), dann NENANETWORK (boot-2), dann alles */
+    html.boot body, html.boot-1 body, html.boot-2 body,
+    html.boot body *, html.boot-1 body *, html.boot-2 body * { visibility: hidden !important; }
+    html.boot body img.boot-first, html.boot-1 body img.boot-first, html.boot-2 body img.boot-first { visibility: visible !important; }
+    html.boot-1 body #menuToggleBtn, html.boot-1 body #menuToggleBtn *,
+    html.boot-2 body #menuToggleBtn, html.boot-2 body #menuToggleBtn *,
+    html.boot-2 body #mainHeader .title-text, html.boot-2 body #mainHeader .title-text * { visibility: visible !important; }
 
     /* --- CUSTOM TRANSPARENT AUTO-HIDING SCROLLBAR --- */
     ::-webkit-scrollbar {
@@ -7323,11 +7353,67 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
 
   // Laedt Bilder gestaffelt (max. 4 gleichzeitig). Bei jedem Schritt kommt das Bild mit der
   // kleinsten Prioritaetszahl zuerst; die Prioritaet wird dabei live neu berechnet (Scrollen, Timeline-Wechsel).
+  // Erster Aufbau (siehe Skript im Kopf): das kritische erste Bild laedt allein; sobald es da ist, kommt der rote Punkt,
+  // 110 ms spaeter NENANETWORK, nochmal 110 ms spaeter alles andere und die weiteren Bilder (eins nach dem anderen).
+  window.NenaBoot = (() => {
+    const root = document.documentElement;
+    const gated = root.classList.contains('boot');
+    let started = false;
+    let stored = false;
+    let resolveGo;
+    const ready = new Promise((r) => { resolveGo = r; });
+    const finish = () => {
+      root.classList.remove('boot', 'boot-1', 'boot-2');
+      resolveGo();
+      ImageLoader.go = true;
+      ImageLoader.pump();
+    };
+    function release() {
+      if (!gated || started) return;
+      started = true;
+      root.classList.remove('boot');
+      root.classList.add('boot-1');
+      setTimeout(() => root.classList.add('boot-2'), 110);
+      setTimeout(finish, 220);
+    }
+    // Adresse des ersten Bildes merken: beim naechsten Besuch wird es schon im Kopf der Seite angefordert
+    function remember(img) {
+      if (!gated || stored || !window.__bootKey) return;
+      stored = true;
+      try {
+        const u = new URL(img.currentSrc || img.src, location.href);
+        localStorage.setItem(window.__bootKey, u.pathname + u.search);
+      } catch (e) { /* kein Speicher: egal */ }
+    }
+    // Das "erste Bild": Galerie = Hauptbild der vorhergesagten obersten Kollektion (galleryFirstKey), Zeitstrahl = oberster Eintrag
+    const firstImg = () => {
+      if (!gated || started) return null;
+      const tl = document.querySelector('#timelineView img.boot-first');
+      if (document.getElementById('timelineView').classList.contains('active-view')) return tl;
+      let key = null;
+      try { key = typeof galleryFirstKey === 'string' ? galleryFirstKey : null; } catch (e) { key = null; } // noch nicht angelegt
+      const w = key && document.querySelector(`#dynamicGallery .collection-wrapper[data-key="${key}"]`);
+      return (w && w.querySelector('.gallery-hero img')) || null;
+    };
+    function mark() { const f = firstImg(); if (f) f.classList.add('boot-first'); }
+    // ein Bild ist fertig (oder fehlgeschlagen) oder die oberste Kollektion steht jetzt fest: ist es das erste Bild?
+    function check(img, ev) {
+      mark();
+      const f = firstImg();
+      if (!f || (img && f !== img)) { if (f && f.classList.contains('is-loaded') && f.complete) { remember(f); release(); } return; }
+      if (ev && ev.type === 'load') remember(f);
+      release();
+    }
+    if (!gated) resolveGo(); else setTimeout(release, 4500); // spaetestens nach 4,5 s kommt alles
+    return { gated, release, ready, remember, mark, check };
+  })();
+
   const ImageLoader = {
     queue: [],
     active: 0,
     activeCritical: 0,
-    max: 4,
+    max: 1,                 // nach dem ersten Bild: eins nach dem anderen
+    go: !window.NenaBoot.gated, // false, bis der erste Aufbau (Punkt, Titel) durch ist
     visibleReady: false, // wird true, sobald das Hero/Spotlight der sichtbaren Ansicht geladen ist (oder nach 3 s)
     // high = kritisches Bild (Hero / aktives Timeline-Bild): bekommt die ganze Bandbreite, bevor andere starten
     // group = wem das Bild gehoert ('gallery' / 'timeline'), damit beim Neuaufbau der Timeline
@@ -7336,8 +7422,9 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     add(img, src, priority, high, group = 'gallery') {
       img.dataset.orig = src;
       img.decoding = 'async';
-      if (high) img.fetchPriority = 'high';
+      if (high) { img.fetchPriority = 'high'; if (group === 'timeline') img.classList.add('boot-first'); }
       this.queue.push({ img, src, priority, high: !!high, group });
+      if (window.NenaBoot) window.NenaBoot.mark();
       this.pump();
     },
     pump() {
@@ -7347,6 +7434,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         for (let i = 0; i < this.queue.length; i++) {
           const t = this.queue[i];
           if (this.activeCritical > 0 && !t.high) continue; // waehrend ein kritisches Bild laedt, warten die anderen
+          if (!this.go && !t.high) continue;                // und beim ersten Aufbau auch danach, bis Punkt und Titel da sind
           const value = typeof t.priority === 'function' ? t.priority() : t.priority;
           if (value >= 1e6 && !this.visibleReady) continue;  // Bilder einer gerade verborgenen Ansicht kommen spaeter
           if (value < bestValue) { bestValue = value; best = i; }
@@ -7365,6 +7453,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
           }
           this.active--;
           if (task.high) { this.activeCritical--; this.visibleReady = true; }
+          window.NenaBoot.check(task.img, ev);
           this.pump();
         };
         // Hauptbilder und Timeline-Bilder gross, Spalten-Bilder kleiner
@@ -8264,7 +8353,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         const img = document.createElement('img');
         img.alt = '';
         img.loading = 'lazy';
-        setSizedSrc(img, im.src, 'thumb');
+        window.NenaBoot.ready.then(() => setSizedSrc(img, im.src, 'thumb')); // erst nach dem ersten Aufbau
         peek.appendChild(img);
       });
     }
@@ -8800,7 +8889,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const order = Array.isArray(orderData) && orderData.length ? orderData : null;
     // Likes holen, dann die oberste Kollektion vorhersagen
     const predict = (entries) => (likesP) => likesP.catch(() => {}).then(() => predictFirstCollection(entries))
-      .then((key) => { galleryFirstKey = key; checkGallerySettled(); }).catch(() => {});
+      .then((key) => { galleryFirstKey = key; checkGallerySettled(); window.NenaBoot.check(); }).catch(() => {});
 
     if (order) {
       const entries = order
@@ -9399,6 +9488,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   // Besucher heute: einmal pro Seitenaufruf melden; der Server zaehlt jeden Besucher (IP) nur einmal pro Tag
   (async function countVisit() {
     if (window.self !== window.top) return; // Vorschau im Login-Bereich: kein Besuch
+    await window.NenaBoot.ready; // erst nach dem ersten Aufbau (erstes Bild, Punkt, Titel)
     try {
       const res = await fetch('/api/visit', { method: 'POST', cache: 'no-store' });
       if (!res.ok) throw new Error(res.status);
