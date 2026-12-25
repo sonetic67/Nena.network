@@ -11,11 +11,12 @@ desc: 2
 
 line: PORTRAIT SERIE
 line text: Aquarellstudien und die darauffolgende öl interpretation
-4: =work:d7bef6
-5: =timeline:18112026_1_rotstich im frechen blick_1.jpg
-6: =timeline:18112026_3_selbst portierung in gras_1.jpg
-7: =timeline:19112026_mann im fenster koloriert_1.jpg
+4: =work:7a3c5e
+5: =work:d7bef6
+6: =timeline:18112026_1_rotstich im frechen blick_1.jpg
+7: =timeline:18112026_3_selbst portierung in gras_1.jpg
+8: =timeline:19112026_mann im fenster koloriert_1.jpg
 line end
 
-8: =timeline:08112026_grossstudie brücke beim gymnasium_1.jpg
-9: =timeline:18102026_klippe am herbstwald_1.jpeg
+9: =timeline:08112026_grossstudie brücke beim gymnasium_1.jpg
+10: =timeline:18102026_klippe am herbstwald_1.jpeg

@@ -5160,6 +5160,8 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         .vflow-ctl { display: none !important; }
         .vflow-fader { left: 3.1rem; right: calc(2.5rem + 32px + 12px); margin: 0; width: auto !important; bottom: calc(2.5rem + 2px - 18px); }
         .vflow-controls, .vflow-controls .vflow-rail { opacity: 1 !important; pointer-events: auto !important; width: 100%; }
+        .vflow-rail { touch-action: none; -webkit-tap-highlight-color: transparent; }
+        .vflow-range { pointer-events: none; touch-action: none; }
     }
 
     /* ===== ZUFALLSBILD (Startseite) & SPOTLIGHT (Kuenstlerseite) =====
@@ -12268,6 +12270,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     return { draw, hide, reset, prepare };
   })();
 
+  const vfMobile = () => window.matchMedia('(max-width: 900px)').matches;
   function versionFlow() {
     if (versionFlowEl) return versionFlowEl;
     const el = document.createElement('div');
@@ -12298,6 +12301,43 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     ['pointerup', 'pointercancel'].forEach((ev) => window.addEventListener(ev, () => { if (vfBump.down) { vfBump.down = false; vfBumpTo(); } }));
     // loslassen: auf den naechsten Stand einrasten (Zwischenstellungen gehen beim Schieben)
     range.addEventListener('change', () => versionFlowGo(Math.round(Number(range.value))));
+    // Handy: die ganze Schiene greift (Tippen springt zum Stand, Ziehen folgt dem Finger sofort, Loslassen rastet ein)
+    const rail = el.querySelector('.vflow-rail');
+    const fader = el.querySelector('.vflow-fader');
+    let rdrag = null;
+    const railValue = (e) => {
+      const r = range.getBoundingClientRect();
+      const pad = parseFloat(getComputedStyle(fader).getPropertyValue('--vf-pad')) || 5.5;
+      const n = vf.versions.length;
+      return Math.max(0, Math.min(n - 1, ((e.clientX - r.left - pad) / Math.max(1, r.width - 2 * pad)) * (n - 1)));
+    };
+    rail.addEventListener('pointerdown', (e) => {
+      if (!vfMobile() || !vf || vf.versions.length < 2 || e.button > 0) return;
+      rdrag = { x: e.clientX, moved: false };
+      rail.setPointerCapture(e.pointerId);
+      versionFlowHalt();
+      vfBump.px = e.clientX - range.getBoundingClientRect().left;
+      vfBump.down = true;
+      vfBumpTo();
+      versionFlowGo(Math.round(railValue(e)));
+    });
+    rail.addEventListener('pointermove', (e) => {
+      if (!rdrag) return;
+      vfBump.px = e.clientX - range.getBoundingClientRect().left;
+      if (!rdrag.moved && Math.abs(e.clientX - rdrag.x) < 4) return;
+      rdrag.moved = true;
+      cancelAnimationFrame(vf.raf);
+      versionFlowPaint(railValue(e));
+      vfBumpTo();
+    });
+    const railEnd = () => {
+      if (!rdrag) return;
+      rdrag = null;
+      versionFlowGo(Math.round(vf.value));
+      setTimeout(() => { if (!rdrag) { vfBump.down = false; vfBumpTo(); } }, 450);
+    };
+    rail.addEventListener('pointerup', railEnd);
+    rail.addEventListener('pointercancel', railEnd);
     el.querySelector('.vflow-close').addEventListener('click', closeVersionFlow);
     if (typeof pullToReload === 'function') pullToReload(el); // ganz oben ziehen = neu laden
     el.querySelector('.vflow-prev').addEventListener('click', () => versionFlowNavStep(-1));
@@ -12632,11 +12672,6 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     if (!vfBump.show || !W || vf.versions.length < 2) { svg.innerHTML = ''; return; }
     if (vfBump.cx === null) vfBump.cx = vfThumbX(range);
     const mob = window.matchMedia('(max-width: 900px)').matches;
-    if (mob) { // Handy: nur graue Linie und roter Punkt
-      const y = range.offsetTop + range.offsetHeight / 2;
-      svg.innerHTML = `<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="var(--text-color)" stroke-opacity=".25" stroke-width="1"></line><circle cx="${vfThumbX(range).toFixed(1)}" cy="${y}" r="5.5" fill="var(--accent-red)"></circle>`;
-      return;
-    }
     const t = vfBump.a;
     const op = (0.38 + 0.62 * t).toFixed(3); // Daten werden nur blasser, verschwinden nie ganz
     const y0 = range.offsetTop + range.offsetHeight / 2;
@@ -12711,10 +12746,11 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       const pr = Math.max(0, Math.min(1, (vfBump.rev * (W + band) - Math.abs(x - vfBump.cx)) / band));
       return `<text x="${x.toFixed(1)}" y="${y0.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="central" opacity="${pr.toFixed(3)}">${str.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`;
     }).join('');
-    svg.innerHTML = `<defs><clipPath id="vfBubble"><path d="${d}"></path></clipPath></defs>`
-      + `<g fill="var(--accent-red)" opacity="${op}">${texts}</g>`
+    const guide = mob ? `<line x1="0" x2="${W}" y1="${y0.toFixed(1)}" y2="${y0.toFixed(1)}" stroke="var(--text-color)" stroke-opacity="${(0.25 * (1 - 0.9 * t)).toFixed(3)}" stroke-width="1"></line>` : '';
+    svg.innerHTML = `<defs><clipPath id="vfBubble"><path d="${d}"></path></clipPath></defs>${guide}`
+      + `<g fill="var(--accent-red)" opacity="${mob ? (op * t).toFixed(3) : op}">${texts}</g>`
       + `<path d="${d}" fill="var(--accent-red)"></path>`
-      + `<g fill="#0a0a0a" clip-path="url(#vfBubble)">${texts}</g>`;
+      + `<g fill="#0a0a0a" clip-path="url(#vfBubble)"${mob ? ` opacity="${t.toFixed(3)}"` : ''}>${texts}</g>`;
   }
   function vfBumpSync() { // Stand hat sich geaendert (Abspielen, Ziehen): Punkt/Welle mitnehmen
     if (!versionFlowEl || !vf) return;
@@ -12843,7 +12879,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       img.alt = `${wip.title || ''} ${versionLabel(v)}`.trim();
       img.decoding = 'async';
       img.draggable = false;
-      setSizedSrc(img, v.src, 'full');
+      if (!vfMobile()) setSizedSrc(img, v.src, 'full');
       stage.appendChild(img);
       return img;
     });
@@ -12883,7 +12919,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     vf = {
       nav: navOk ? nav : null,
       versions, imgs, value: 0, raf: 0, work: wip, playing: false,
-      vary, mode: wip.transition === 'morph' ? 'morph' : 'fade', bg: bgm.slice(0, 3).map((x) => Number(x) / 255)
+      vary, mode: wip.transition === 'morph' && !vfMobile() ? 'morph' : 'fade', bg: bgm.slice(0, 3).map((x) => Number(x) / 255)
     };
     versionFlowPlayButton(false);
     vfSliderReset();
@@ -12901,6 +12937,19 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     }
     vfFit();
     imgs.forEach((im) => { if (!im.complete) im.addEventListener('load', vfFit, { once: true }); });
+    if (vfMobile()) { // Handy: zuerst der gezeigte Stand (die Kopie aus Galerie/Spotlight liegt meist schon im Speicher), dann die uebrigen eines nach dem anderen
+      const first = Math.max(0, Math.min(n - 1, n - 1 - (start || 0)));
+      const order = imgs.map((_, i) => i).sort((a, b) => Math.abs(a - first) - Math.abs(b - first));
+      const loadNext = (k) => {
+        if (k >= order.length || !vf || vf.imgs !== imgs) return;
+        const im = imgs[order[k]];
+        const next = () => { vfFit(); loadNext(k + 1); };
+        im.addEventListener('load', next, { once: true });
+        im.addEventListener('error', next, { once: true });
+        setSizedSrc(im, versions[order[k]].src, 'hero');
+      };
+      loadNext(0);
+    }
     if (vf.mode === 'morph' && imgs.length > 1) VMorph.prepare(imgs, () => { if (vf && vf.imgs === imgs && !vf.playing) versionFlowPaint(vf.value); });
     document.documentElement.classList.add('vflow-open');
     OverlayHistory.opened('versions', closeVersionFlow);
