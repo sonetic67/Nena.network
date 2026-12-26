@@ -5913,6 +5913,40 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         img.src = small;
     }
 
+    // ===== HINTERGRUND-VORSCHAU =====
+    // Weitere Staende eines Werks leise und eins nach dem anderen laden (erst nach dem Erstladen, nur im Leerlauf, nicht bei Datensparmodus),
+    // damit Antippen und Durchziehen sofort geht. Gleiche Adressen wie im Vollbild, also liegen sie danach im Speicher.
+    const warmedImages = new Set();
+    const warmQueue = [];
+    let warmBusy = false;
+    function warmImages(urls) {
+        if (navigator.connection && navigator.connection.saveData) return;
+        urls.forEach((u) => { if (u && !warmedImages.has(u)) { warmedImages.add(u); warmQueue.push(u); } });
+        pumpWarm();
+    }
+    function pumpWarm() {
+        if (warmBusy || !warmQueue.length) return;
+        warmBusy = true;
+        const ready = window.NenaBoot && window.NenaBoot.ready ? window.NenaBoot.ready : Promise.resolve();
+        ready.then(() => {
+            const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 150));
+            idle(() => {
+                const url = warmQueue.shift();
+                const next = () => { warmBusy = false; pumpWarm(); };
+                if (!url) { next(); return; }
+                preloadImage(url).then(next, next);
+            }, { timeout: 2000 });
+        });
+    }
+    // Stand-Bilder eines Werks fuer das Vollbild vormerken (gezeigter Stand zuerst), Groesse wie im Vollbild
+    function warmWorkVersions(work, firstIdx = 0) {
+        if (!work || !Array.isArray(work.versions) || work.versions.length < 2) return;
+        const kind = window.matchMedia('(max-width: 900px)').matches ? 'hero' : 'full';
+        const list = work.versions.slice(); // neu -> alt
+        const order = list.map((_, i) => i).sort((a, b) => Math.abs(a - firstIdx) - Math.abs(b - firstIdx));
+        warmImages(order.map((i) => sizedSrc(list[i].src, kind)));
+    }
+
     // ===== SCHON GELADENE FASSUNGEN MERKEN =====
     // Zu jedem Original (z.B. /collection/1/collection1/2.jpg) die groesste Fassung, die schon im Browser liegt.
     // Die Bildansicht zeigt sie sofort an, statt auf die grosse Kopie zu warten.
@@ -11608,6 +11642,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         shownIdx = idx;
         setSizedSrc(img, versions[idx].src, 'hero');
       };
+      warmWorkVersions({ versions }, shownIdx);
       range.addEventListener('pointerdown', () => versions.forEach((v) => {
         if (pre.has(v.src)) return;
         pre.add(v.src);
@@ -12879,7 +12914,6 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       img.alt = `${wip.title || ''} ${versionLabel(v)}`.trim();
       img.decoding = 'async';
       img.draggable = false;
-      if (!vfMobile()) setSizedSrc(img, v.src, 'full');
       stage.appendChild(img);
       return img;
     });
@@ -12937,22 +12971,39 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     }
     vfFit();
     imgs.forEach((im) => { if (!im.complete) im.addEventListener('load', vfFit, { once: true }); });
-    if (vfMobile()) { // Handy: zuerst der gezeigte Stand (die Kopie aus Galerie/Spotlight liegt meist schon im Speicher), dann die uebrigen eines nach dem anderen
+    { // zuerst der gezeigte Stand, dann die uebrigen eins nach dem anderen: erst sofort die kleine (meist schon geladene) Kopie, dann scharf
+      const kind = vfMobile() ? 'hero' : 'full';
       const first = Math.max(0, Math.min(n - 1, n - 1 - (start || 0)));
       const order = imgs.map((_, i) => i).sort((a, b) => Math.abs(a - first) - Math.abs(b - first));
+      const alive = () => vf && vf.imgs === imgs;
       const loadNext = (k) => {
-        if (k >= order.length || !vf || vf.imgs !== imgs) return;
+        if (!alive()) return;
+        if (k >= order.length) {
+          if (vf.mode === 'morph' && imgs.length > 1) VMorph.prepare(imgs, () => { if (alive() && !vf.playing) versionFlowPaint(vf.value); });
+          return;
+        }
         const im = imgs[order[k]];
+        const src = versions[order[k]].src;
+        const big = sizedSrc(src, kind);
         const next = () => { vfFit(); loadNext(k + 1); };
-        im.addEventListener('load', next, { once: true });
-        im.addEventListener('error', next, { once: true });
-        setSizedSrc(im, versions[order[k]].src, 'hero');
+        if (big === src) { // lokal / ohne Verkleinerung
+          im.addEventListener('load', next, { once: true });
+          im.addEventListener('error', next, { once: true });
+          im.src = src;
+          return;
+        }
+        const th = sizedSrc(src, 'thumb');
+        if (!im.getAttribute('src') && th !== big) { im.addEventListener('load', vfFit, { once: true }); im.src = th; }
+        preloadImage(big).then((ok) => {
+          if (alive()) im.src = ok ? big : origUrl(src);
+          next();
+        });
       };
       loadNext(0);
     }
-    if (vf.mode === 'morph' && imgs.length > 1) VMorph.prepare(imgs, () => { if (vf && vf.imgs === imgs && !vf.playing) versionFlowPaint(vf.value); });
     document.documentElement.classList.add('vflow-open');
     OverlayHistory.opened('versions', closeVersionFlow);
+    if (navOk) [nav.index + 1, nav.index - 1].forEach((j) => { const e = nav.list[j]; if (e && e.work) warmWorkVersions(e.work, 0); });
   }
 
   // Pfeil hoch/runter: voriger/naechster Eintrag der Wechselliste
