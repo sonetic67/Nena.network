@@ -2,6 +2,10 @@ title: HERBST / WINTER 2026
 date: 14.12.2026
 description: die erste und grösste hürde dieser serie ist grundsätzlich das wetter. neue methodiken müssen erarbeitet werden, um dem wetter und dem limitiertem setup standhaft zu bleiben.
 
+der frühe und lange herbst liess die arten vielfältig leuchten, in warmen farben vermummen sich die kühlen landschaften.
+
+ende jahr sind die verbleibenden farben umso stärker wahrzunehmen.
+
 main: =work:wip
 desc: 2
 
