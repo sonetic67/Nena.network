@@ -4984,6 +4984,13 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     }
     .vflow-more[hidden] { display: none; }
     .vflow-text { margin: 0 0 2rem; white-space: pre-line; font-size: 1rem; line-height: 1.7; }
+    .vflow-more-name {
+        margin: 0 0 1.6rem;
+        font-size: 1.1rem;
+        font-weight: 800;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+    }
     .vflow-more-title {
         margin: 0 0 1.2rem;
         font-size: 0.8rem;
@@ -5685,7 +5692,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
     (function markTranslatable() {
         const GERMAN = '.single-line-label strong, .label-subtitle, .gallery-desc-inner, .broll-title, .broll-text, '
             + '.broll-item figcaption, .event-desc-title, .event-desc-text, .tl-title, .artist-tl-title, .artist-profile-text, .artist-coll-head, .artist-coll-text, '
-            + '.pick-title, .pick-desc, .pick-place, .event-big-title, .event-artist-text, .vflow-title, .vflow-text, .vflow-more-title, .vflow-more figcaption, .vflow-date';
+            + '.pick-title, .pick-desc, .pick-place, .event-big-title, .event-artist-text, .vflow-title, .vflow-text, .vflow-more-name, .vflow-more-title, .vflow-more figcaption, .vflow-date';
         const NO_TRANSLATE = '.hero-artist-big, .label-artist, .tl-artist, .artist-name-plain, .like-count, .pick-artist, .event-artist-name';
         const mark = (root) => {
             if (root.nodeType !== 1) return;
@@ -12887,11 +12894,17 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       });
     }
     const has = more.childNodes.length > 0;
+    if (has && wip.title) { // zuerst der Name des Werks, dann der bisherige Text
+      const h = document.createElement('h2');
+      h.className = 'vflow-more-name';
+      h.textContent = wip.title;
+      more.insertBefore(h, more.firstChild);
+    }
     more.hidden = !has;
     const btn = el.querySelector('.vflow-broll');
-    btn.hidden = !has;
-    btn.querySelector('.vflow-broll-label').textContent = br ? `B-Roll · ${br.images.length}` : t('textMore');
-    btn.title = br ? t('broll') : t('textMore');
+    btn.hidden = !has || !br; // nur noch bei B-Roll ein Knopf oben (kein "Text" mehr)
+    btn.querySelector('.vflow-broll-label').textContent = br ? `B-Roll · ${br.images.length}` : '';
+    btn.title = br ? t('broll') : '';
   }
 
   // nav (optional): { list, index, follow } - die Wechselliste, aus der das Werk kam (Zeitstrahl, Kollektion).
