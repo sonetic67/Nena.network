@@ -4914,6 +4914,12 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         opacity: 0;
         pointer-events: none;
     }
+    .vflow-zoomimg {
+        position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+        opacity: 0; pointer-events: none; z-index: 15; transition: opacity .2s;
+    }
+    .vflow-stage.is-zoomed { cursor: grab; }
+    .vflow-stage.is-panning { cursor: grabbing; }
     /* Morphen: der Uebergang wird hier gezeichnet, ueber den Bildern */
     .vflow-canvas {
         position: absolute;
@@ -12404,13 +12410,37 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     // auf dem Bild wischen = am Fader schieben (senkrecht wischen scrollt)
     const stage = el.querySelector('.vflow-stage');
     let drag = null;
+    let pan = null;
+    stage.addEventListener('wheel', (e) => { // Desktop: Mausrad zoomt zur Mausposition
+      if (vfMobile() || !vf) return;
+      e.preventDefault();
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+      vfZoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.0022)));
+    }, { passive: false });
+    stage.addEventListener('dblclick', (e) => {
+      if (vfMobile() || !vf) return;
+      if (vf.z.s > 1) { vf.z.s = 1; vfZoomApply(); } else vfZoomAt(e.clientX, e.clientY, 2.5);
+    });
     stage.addEventListener('pointerdown', (e) => {
-      if (!vf || vf.versions.length < 2) return;
+      if (!vf) return;
+      if (!vfMobile() && vf.z.s > 1.01) { // gezoomt: Ziehen verschiebt das Bild
+        pan = { x: e.clientX, y: e.clientY, ox: vf.z.x, oy: vf.z.y };
+        stage.classList.add('is-panning');
+        stage.setPointerCapture(e.pointerId);
+        return;
+      }
+      if (vf.versions.length < 2) return;
       versionFlowHalt();
       drag = { x: e.clientX, v: vf.value, moved: false };
       stage.setPointerCapture(e.pointerId);
     });
     stage.addEventListener('pointermove', (e) => {
+      if (pan) {
+        vf.z.x = pan.ox + e.clientX - pan.x;
+        vf.z.y = pan.oy + e.clientY - pan.y;
+        vfZoomApply();
+        return;
+      }
       if (!drag) return;
       const dx = e.clientX - drag.x;
       if (Math.abs(dx) > 6) drag.moved = true;
@@ -12420,6 +12450,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       versionFlowPaint(v);
     });
     const end = () => {
+      if (pan) { pan = null; stage.classList.remove('is-panning'); return; }
       if (!drag) return;
       const moved = drag.moved;
       drag = null;
@@ -12460,6 +12491,52 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
 
   // Stellung v (0 = aeltester Stand, n-1 = neuester): jedes Bild so sichtbar, wie nah v an ihm ist.
   // Morphen: zwischen zwei Staenden zeichnet der Canvas den Fliess-Uebergang darueber.
+  // ===== ZOOM IM VOLLBILD (Desktop: Mausrad, Ziehen, Doppelklick) =====
+  function vfZoomApply() {
+    const stage = versionFlowEl && versionFlowEl.querySelector('.vflow-stage');
+    if (!stage || !vf) return;
+    const z = vf.z;
+    const mx = (stage.clientWidth * (z.s - 1)) / 2, my = (stage.clientHeight * (z.s - 1)) / 2;
+    z.x = Math.max(-mx, Math.min(mx, z.x));
+    z.y = Math.max(-my, Math.min(my, z.y));
+    if (z.s <= 1.01) { z.s = 1; z.x = 0; z.y = 0; }
+    stage.style.transform = z.s > 1 ? `translate(${z.x}px, ${z.y}px) scale(${z.s})` : '';
+    stage.classList.toggle('is-zoomed', z.s > 1);
+    vfZoomHi();
+  }
+  function vfZoomAt(clientX, clientY, factor) {
+    const stage = versionFlowEl.querySelector('.vflow-stage');
+    const r = stage.getBoundingClientRect(); // schon transformiert: Mitte bleibt die Mitte
+    const z = vf.z;
+    const ns = Math.max(1, Math.min(4, z.s * factor));
+    if (ns === z.s) return;
+    const px = clientX - (r.left + r.width / 2), py = clientY - (r.top + r.height / 2); // Abstand zur Mitte, in Bildschirmpixeln
+    const k = ns / z.s;
+    z.x = z.x + px - px * k;
+    z.y = z.y + py - py * k;
+    z.s = ns;
+    vfZoomApply();
+  }
+  // Original erst laden, wenn man hineinzoomt und der Stand steht (nicht waehrend Blenden/Abspielen)
+  let vfZoomTimer = 0;
+  function vfZoomHi() {
+    clearTimeout(vfZoomTimer);
+    const zi = versionFlowEl && versionFlowEl.querySelector('.vflow-zoomimg');
+    if (!zi || !vf) return;
+    if (vf.z.s <= 1.01 || vf.playing || Math.abs(vf.value - Math.round(vf.value)) > 0.01) { zi.style.opacity = '0'; return; }
+    vfZoomTimer = setTimeout(() => {
+      if (!vf || vf.z.s <= 1.01 || vf.playing) return;
+      const idx = Math.round(vf.value);
+      const url = origUrl(vf.versions[idx].src);
+      const me = vf;
+      preloadImage(url).then((ok) => {
+        if (vf !== me || !ok || me.z.s <= 1.01 || Math.round(me.value) !== idx || Math.abs(me.value - idx) > 0.01) return;
+        zi.src = url;
+        zi.style.opacity = '1';
+      });
+    }, 250);
+  }
+
   function versionFlowPaint(v) {
     const el = versionFlow();
     const n = vf.versions.length;
@@ -12483,6 +12560,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     el.querySelector('.vflow-tag').textContent = !vf.work.cycle && i === n - 1 && n > 1 ? t('newest') : '';
     el.querySelector('.vflow-count').textContent = n > 1 ? `${i + 1} / ${n}` : '';
     el.querySelectorAll('.vflow-tick').forEach((tk, k) => tk.classList.toggle('is-now', k === i));
+    if (vf.z && vf.z.s > 1) vfZoomHi();
   }
 
   // weich zum Stand i blenden
@@ -12852,7 +12930,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   function versionFlowMore(el, wip) {
     const more = el.querySelector('.vflow-more');
     more.innerHTML = '';
-    const text = (wip.text || '').trim();
+    const text = vfMobile() ? (wip.text || '').trim() : '';
     const br = wip.broll;
     if (text) {
       const p = document.createElement('p');
@@ -12894,7 +12972,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       });
     }
     const has = more.childNodes.length > 0;
-    if (has && wip.title) { // zuerst der Name des Werks, dann der bisherige Text
+    if (has && wip.title && vfMobile()) { // Handy: zuerst der Name des Werks, dann der bisherige Text
       const h = document.createElement('h2');
       h.className = 'vflow-more-name';
       h.textContent = wip.title;
@@ -12930,6 +13008,11 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       stage.appendChild(img);
       return img;
     });
+    const zoomImg = document.createElement('img'); // scharfes Original, nur beim Hineinzoomen und ueber dem gezeigten Stand
+    zoomImg.className = 'vflow-zoomimg';
+    zoomImg.alt = '';
+    zoomImg.draggable = false;
+    stage.appendChild(zoomImg);
     const range = el.querySelector('.vflow-range');
     range.max = String(Math.max(1, n - 1));
     range.disabled = n < 2;
@@ -12966,8 +13049,10 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     vf = {
       nav: navOk ? nav : null,
       versions, imgs, value: 0, raf: 0, work: wip, playing: false,
-      vary, mode: wip.transition === 'morph' && !vfMobile() ? 'morph' : 'fade', bg: bgm.slice(0, 3).map((x) => Number(x) / 255)
+      vary, mode: wip.transition === 'morph' && !vfMobile() ? 'morph' : 'fade', bg: bgm.slice(0, 3).map((x) => Number(x) / 255),
+      z: { s: 1, x: 0, y: 0 }
     };
+    vfZoomApply();
     versionFlowPlayButton(false);
     vfSliderReset();
     el.querySelector('.vflow-drawer .overlay-drawer-title').textContent = wip.title || '';
