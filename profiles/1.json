@@ -7,17 +7,16 @@
     "collection1",
     "collection2"
   ],
-  "spotlight": {
-    "path": "work:wip",
-    "days": 14,
-    "until": "2026-12-27T01:20:19.870Z"
-  },
   "works": [
     {
       "id": "wip",
       "title": "wiese an der sonne",
-      "text": "",
+      "text": "eine abweichung von den sonst realen sujets.",
       "versions": [
+        {
+          "src": "/profiles/1-v-28f9f7b1.jpg",
+          "date": "2026-12-28"
+        },
         {
           "src": "/profiles/1-v-89cfe972.jpg",
           "date": "2026-12-23"
@@ -46,7 +45,8 @@
           "src": "/profiles/1-v-8ce86333.jpg",
           "date": "2026-11-28"
         }
-      ]
+      ],
+      "transition": "morph"
     },
     {
       "id": "d7bef6",
