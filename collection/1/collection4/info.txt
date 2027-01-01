@@ -1,4 +1,5 @@
 title: HERBST / WINTER 2026
+subtitle: DEZEMBER 2026
 date: 14.12.2026
 description: die erste und grösste hürde dieser serie ist grundsätzlich das wetter. neue methodiken müssen erarbeitet werden, um dem wetter und dem limitiertem setup standhaft zu bleiben.
 

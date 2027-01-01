@@ -7932,18 +7932,6 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
           sub.textContent = info.subtitle;
           meta.appendChild(sub);
         }
-        if (coverWrapper) {
-          // Handy: Upload-Datum der Kollektion unten links am Bild, gegenueber dem Pfeil (ohne Eintrag in uploads.json: ihr Datum)
-          const up = Date.parse(uploadDates[wrapper.dataset.key] || '');
-          const when = isNaN(up) ? collectionWhen(info) : up;
-          if (when !== null && when !== undefined && !isNaN(when)) {
-            const d = new Date(when);
-            const day = document.createElement('span');
-            day.className = 'cover-date';
-            day.textContent = formatIsoDay(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
-            edges.appendChild(day);
-          }
-        }
         if (wrapper.dataset.artist) {
           const art = document.createElement('span');
           art.className = 'label-artist';
