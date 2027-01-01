@@ -141,7 +141,13 @@
       ],
       "cycle": true,
       "date": "2027-01-01",
-      "transition": "morph"
+      "transition": "morph",
+      "broll": [
+        {
+          "src": "/profiles/1-b-b227759f.jpg",
+          "title": ""
+        }
+      ]
     }
   ]
 }
