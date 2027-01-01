@@ -141,6 +141,8 @@
       ],
       "cycle": true,
       "date": "2027-01-01",
+      "support": "Öl",
+      "size": "15x15",
       "transition": "morph",
       "broll": [
         {
