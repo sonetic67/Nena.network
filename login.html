@@ -950,6 +950,11 @@
             <p class="hint" id="workWhere" style="margin-top:0"></p>
             <p class="hint">Stände ordnen, benennen, einzeln entfernen oder neue hinzufügen; dazu Titel, Text und Übergang.</p>
             <div id="workEditBox"></div>
+            <div id="workBrollOldBox" hidden>
+                <h2>B-Roll-Bilder</h2>
+                <p class="hint" style="margin-top:0">Name ändern (leer = keine Unterschrift), mit ↑ ordnen, mit ✕ entfernen. Entfernen passiert erst beim Speichern.</p>
+                <ul class="broll-list" id="workBrollOld"></ul>
+            </div>
             <div class="broll-box" data-broll="workEdit"></div>
             <p class="error" id="workError"></p>
             <div class="progress" id="workProgress"></div>
@@ -3767,6 +3772,52 @@
             $('editProgress').textContent = '';
         }
     }
+    // bisherige B-Roll eines Werks: Namen aendern, ordnen, entfernen (gespeichert beim "Speichern")
+    let workBrollOld = [];
+    function renderWorkBrollOld() {
+        const ul = $('workBrollOld');
+        ul.innerHTML = '';
+        workBrollOld.forEach((b, i) => {
+            const li = document.createElement('li');
+            const img = document.createElement('img');
+            img.alt = '';
+            img.loading = 'lazy';
+            img.src = `/_vercel/image?url=${encodeURIComponent(b.src)}&w=640&q=60`;
+            img.addEventListener('error', () => { if (!img.dataset.fallback) { img.dataset.fallback = '1'; img.src = enc(b.src); } });
+            const mid = document.createElement('div');
+            const field = document.createElement('input');
+            field.type = 'text';
+            field.maxLength = 60;
+            field.placeholder = 'Name (optional)';
+            field.setAttribute('aria-label', 'Name des B-Roll-Bildes');
+            field.value = b.title;
+            field.addEventListener('input', () => { b.title = field.value; });
+            mid.appendChild(field);
+            const buttons = document.createElement('div');
+            buttons.className = 'row-buttons';
+            const up = document.createElement('button');
+            up.type = 'button';
+            up.className = 'quiet';
+            up.textContent = '↑';
+            up.setAttribute('aria-label', 'Nach oben');
+            if (i === 0) { up.style.visibility = 'hidden'; up.tabIndex = -1; up.setAttribute('aria-hidden', 'true'); }
+            up.addEventListener('click', () => {
+                if (i === 0) return;
+                [workBrollOld[i - 1], workBrollOld[i]] = [workBrollOld[i], workBrollOld[i - 1]];
+                renderWorkBrollOld();
+            });
+            const del = document.createElement('button');
+            del.type = 'button';
+            del.className = 'quiet';
+            del.textContent = '✕';
+            del.setAttribute('aria-label', 'Entfernen');
+            del.addEventListener('click', () => { workBrollOld.splice(i, 1); renderWorkBrollOld(); });
+            buttons.append(up, del);
+            li.append(img, mid, buttons);
+            ul.appendChild(li);
+        });
+        $('workBrollOldBox').hidden = !workBrollOld.length && !workBrollOld.touched;
+    }
     async function openWorkEditor(t) {
         $('workError').textContent = '';
         $('workProgress').textContent = 'Wird geladen …';
@@ -3784,6 +3835,9 @@
         workJob = { t, backup: JSON.stringify(profile.works) };
         workBroll.reset();
         workBroll.setExisting((w.broll || []).length, w.brollTitle, w.brollText);
+        workBrollOld = (w.broll || []).map((b) => ({ src: `/${String(b.src).replace(/^\/+/, '')}`, title: /^(bild|image)\s*\d+$/i.test(b.title || '') ? '' : (b.title || '') }));
+        workBrollOld.touched = Boolean(workBrollOld.length);
+        renderWorkBrollOld();
         worksView = { box: 'workEditBox', only: t.id, progress: 'workProgress', error: 'workError' };
         renderWorks();
         $('workButton').disabled = false;
@@ -3813,10 +3867,10 @@
             const bad = profile.works.map((x) => String(x.size || '').trim()).find((z) => z && !/^(ca )?\d{1,4}(\.\d{1,2})?x\d{1,4}(\.\d{1,2})?$/i.test(z));
             if (bad) throw new Error('Grösse: bitte Zahlen in cm eingeben.');
             const payload = await worksPayload(profile.works, $('workProgress'));
-            if (workBroll.shown && wk) {
+            if ((workBroll.shown || workBrollOld.touched) && wk) {
                 const entry = payload.find((x) => x.id === wk.id);
                 const sent = await workBroll.send(1, workBroll.items.length);
-                const before = (wk.broll || []).map((b) => ({ src: `/${b.src.replace(/^\/+/, '')}`, title: b.title || '' }));
+                const before = workBrollOld.map((b) => ({ src: b.src, title: b.title.trim() }));
                 if (entry) Object.assign(entry, { broll: before.concat(sent), brollTitle: workBroll.title, brollText: workBroll.text });
             }
             $('workProgress').textContent = 'Wird gespeichert …';
@@ -4537,7 +4591,8 @@
             const input = document.createElement('input');
             input.type = 'text';
             input.maxLength = 60;
-            input.value = b.title;
+            b.auto = /^(bild|image)\s*\d+$/i.test(b.title);
+            input.value = b.auto ? '' : b.title; // automatische Namen ("Bild 1") zeigt die Seite nicht; leer lassen = kein Name
             input.placeholder = 'Titel (optional)';
             input.setAttribute('aria-label', 'Titel des B-Roll-Bildes');
             const buttons = document.createElement('div');
@@ -4650,7 +4705,7 @@
                     description: $('tlDesc').value,
                     ...(JSON.stringify([tlMetaForm.medium, tlMetaForm.support, tlMetaForm.size]) !== j.metaOriginal ? { medium: tlMetaForm.medium, support: tlMetaForm.support, size: tlMetaForm.size } : {}),
                     broll: j.broll.map((b) => ({
-                        file: b.file, title: b.input.value, changed: b.input.value.trim() !== b.title,
+                        file: b.file, title: b.input.value, changed: b.input.value.trim() !== (b.auto ? '' : b.title),
                         ...(b.removed ? { remove: true } : {}), ...(b.replaceWith && !b.removed ? { replace: b.replaceWith } : {})
                     }))
                 })

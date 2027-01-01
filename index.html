@@ -11023,6 +11023,9 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   }
 
   // "b1_28102026_skizze.jpg" -> Titel "Skizze", Datum "28. Oktober 2026"; sortiert nach der Nummer hinter "b"
+  // "Bild 1" / "Image 3": automatisch vergebener Name (nie vom Menschen eingetragen) - keine Unterschrift
+  function isAutoBrollName(t) { return /^(bild|image)\s*\d+$/i.test(String(t || '').trim()); }
+
   function brollEntries(paths) {
     if (!Array.isArray(paths)) return [];
     const num = (p) => parseInt((String(p).split('/').pop().match(/^b(\d+)/i) || [0, 0])[1], 10);
@@ -11037,7 +11040,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         path: rel,
         // B-Roll einer Kollektion liegt unter /collection/..., die vom Zeitstrahl unter /timeline/...
         src: /^collection\//.test(clean) ? `/${clean}` : `/timeline/${rel}`,
-        title: meta.title || meta.location || meta.dateText || 'B-Roll',
+        title: isAutoBrollName(meta.title) ? '' : (meta.title || meta.location || meta.dateText || 'B-Roll'),
         description: [meta.location && meta.title ? meta.location : '', meta.dateText].filter(Boolean).join(' · ')
       };
     });
@@ -12123,7 +12126,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     if (!list.length) return null;
     const images = list.map((b, i) => ({
       num: i + 1, path: b.src.slice(1), src: b.src, description: '', date: '',
-      title: (typeof b.title === 'string' && b.title.trim()) || `${LANG === 'en' ? 'Image' : 'Bild'} ${i + 1}`
+      title: (typeof b.title === 'string' && !isAutoBrollName(b.title) && b.title.trim()) || ''
     }));
     const blocks = [];
     if (typeof w.brollText === 'string' && w.brollText.trim()) blocks.push({ type: 'text', text: w.brollText.trim() });
