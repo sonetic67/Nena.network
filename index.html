@@ -2928,9 +2928,25 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
             line-height: 1.2;
         }
         #timelineStack .tl-title { opacity: 0.85; }
-        /* Zyklus-Schild und B-Roll-Symbol sitzen auf der Hoehe der ersten Titelzeile / des Kuenstlernamens, nicht in der Mitte */
-        #timelineStack .timeline-caption > .timeline-work-tag { align-self: baseline; }
-        #timelineStack .timeline-caption .broll-badge { align-self: flex-start; margin-top: -1px; }
+        /* Zeile unter dem Bild (Handy): Titel links in eigener Spalte, rechts Schild, B-Roll-Symbol und Name mit gleichem Abstand.
+           Die erste Titelzeile, Schild, Symbol und Name sind 10px hoch (Grossbuchstaben = Bandhoehe) und haben dieselbe Ober- und Unterkante. */
+        #timelineStack .timeline-caption { align-items: flex-start; gap: 12px; }
+        #timelineStack .tl-left { flex: 1 1 0; min-width: 0; }
+        #timelineStack .tl-title {
+            display: block; overflow: visible; -webkit-line-clamp: unset; line-clamp: unset;
+            font-size: 14px; line-height: 22px; overflow-wrap: break-word;
+        }
+        #timelineStack .tl-title::first-line { line-height: 10px; }
+        #timelineStack .tl-artist { font-size: 14px; line-height: 10px; height: 10px; margin: 0; }
+        #timelineStack .timeline-caption > .timeline-work-tag {
+            display: inline-flex; align-items: center; align-self: flex-start; flex-shrink: 0;
+            height: 10.5px; margin: -1px 0 0 auto; padding: 0 8px; box-sizing: border-box;
+            font-size: 7px; line-height: 1; letter-spacing: 0.12em; border-radius: 5px; white-space: nowrap;
+        }
+        #timelineStack .timeline-caption .broll-badge { align-self: flex-start; flex-shrink: 0; height: 10.5px; margin: -1px 0 0; gap: 2px; font-size: 8px; line-height: 10px; }
+        #timelineStack .timeline-caption .broll-badge svg { width: 12.2px; height: 12.2px; margin: -0.8px; flex-shrink: 0; } /* die Zeichnung fuellt die ganze 10.5px-Bandhoehe */
+        #timelineStack .timeline-caption > .tl-left + .broll-badge { margin-left: auto; }
+        #timelineStack .timeline-caption > .tl-left + .tl-artist { margin-left: auto; }
         #timelineStack .tl-artist { opacity: 0.55; }
 
         /* ===== REELS: ein Eintrag pro Bildschirm, rastet beim Scrollen ein (wie die Startseite).
@@ -11167,6 +11183,25 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     }
   }
 
+  // Titel unter dem Bild (Handy) auf hoechstens 2 Zeilen bringen, ohne dass ein Wort ueber seine Spalte ragt
+  function fitTimelineTitle(el) {
+    if (!el || !el.isConnected || !el.clientWidth) return;
+    el.style.letterSpacing = '';
+    el.style.fontSize = '';
+    el.style.overflowWrap = 'normal'; // zu lange Woerter sollen ueberstehen, damit man es messen kann
+    const lines = () => {
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      return new Set(Array.from(r.getClientRects()).map((x) => Math.round(x.top))).size;
+    };
+    const over = () => lines() > 2 || el.scrollWidth > el.clientWidth + 1;
+    let ls = 0.14;
+    for (let i = 0; i < 14 && over(); i += 1) { ls = Math.max(0, ls - 0.012); el.style.letterSpacing = `${ls.toFixed(3)}em`; }
+    let fs = 14;
+    for (let i = 0; i < 8 && over(); i += 1) { fs -= 0.5; el.style.fontSize = `${fs}px`; }
+    el.style.overflowWrap = '';
+  }
+
   // Baut die Timeline aus timelineAllItems neu auf (auch beim Wechsel des Kuenstler-Filters)
   function renderTimeline() {
     const timelineStack = document.getElementById('timelineStack');
@@ -11250,6 +11285,19 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         artistEl.textContent = artistName(item.artistCode);
         caption.appendChild(artistEl);
 
+        // Handy: der Titel darf nie mehr als 2 Zeilen brauchen und nie ueber das Schild ragen: zu lang = Buchstabenabstand enger (zuletzt Schrift kleiner)
+        if (TIMELINE_FEED) {
+          let lastW = -1;
+          if (typeof ResizeObserver !== 'undefined') {
+            new ResizeObserver(() => {
+              const w = Math.round(caption.getBoundingClientRect().width);
+              if (!w || w === lastW) return;
+              lastW = w;
+              fitTimelineTitle(titleEl);
+            }).observe(caption);
+          }
+          if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitTimelineTitle(titleEl));
+        }
         // Ordner-Event mit weiteren Bildern: kleiner Hinweis "+N" (waechst mit, waehrend weitere Bilder gefunden werden)
         const refreshTag = () => {
           if (!item.isCollection || item.images.length <= 1) return;
