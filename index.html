@@ -5027,6 +5027,19 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         letter-spacing: 0.14em;
         text-transform: uppercase;
     }
+    .vflow-more-meta {
+        margin: -0.8rem 0 0.6rem;
+        font-size: 0.7rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        color: var(--accent-red);
+    }
+    .vflow-more-date {
+        margin: 0 0 1.4rem;
+        font-size: 0.65rem;
+        letter-spacing: 0.14em;
+        color: var(--subtext-color);
+    }
     .vflow-more-title {
         margin: 0 0 1.2rem;
         font-size: 0.8rem;
@@ -12515,10 +12528,18 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     el.querySelector('.vflow-play').addEventListener('click', () => vfSliderOpen());
     el.querySelector('.vflow-go').addEventListener('click', () => { vfWake(); if (vf && vf.playing) versionFlowStop(); else versionFlowPlay(); });
     const drawer = el.querySelector('.vflow-drawer');
-    const toggleDrawer = (e) => { e.stopPropagation(); drawer.classList.toggle('expanded'); };
+    const toggleDrawer = (e) => {
+      e.stopPropagation();
+      if (drawer.classList.contains('info-below')) { // Infos stehen beim Scrollen: die Linie zeigt nur den Namen
+        drawer.classList.remove('expanded');
+        drawer.classList.toggle('show-title');
+        return;
+      }
+      drawer.classList.toggle('expanded');
+    };
     el.querySelector('.vflow-bar').addEventListener('click', toggleDrawer);
     drawer.addEventListener('click', toggleDrawer);
-    el.addEventListener('click', (e) => { if (!e.target.closest('.vflow-dock')) drawer.classList.remove('expanded'); });
+    el.addEventListener('click', (e) => { if (!e.target.closest('.vflow-dock')) drawer.classList.remove('expanded', 'show-title'); });
     ['pointermove', 'pointerdown', 'keydown', 'input', 'touchstart'].forEach((ev) => {
       el.querySelector('.vflow-fader').addEventListener(ev, vfWake, { passive: true });
       el.querySelector('.vflow-stage').addEventListener(ev, vfWake, { passive: true });
@@ -13054,6 +13075,38 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     more.innerHTML = '';
     const text = ''; // Titel, Medium/Groesse und Text stehen nur noch in der Box am roten Balken
     const br = wip.broll;
+    // Handy mit B-Roll: die Infos (Titel, Medium/Groesse, Datum, Text) stehen beim Scrollen vor den B-Roll-Bildern;
+    // die rote Linie zeigt dann nur den Namen. Ohne B-Roll zeigt die rote Linie alles.
+    const infoBelow = !!br && vfMobile();
+    el.querySelector('.vflow-drawer').classList.toggle('info-below', infoBelow);
+    if (infoBelow) {
+      if (wip.title) {
+        const h = document.createElement('h3');
+        h.className = 'vflow-more-name';
+        h.textContent = wip.title;
+        more.appendChild(h);
+      }
+      const ml = metaLine(wip.medium, wip.size, wip.support);
+      if (ml) {
+        const m = document.createElement('p');
+        m.className = 'vflow-more-meta';
+        m.textContent = ml;
+        more.appendChild(m);
+      }
+      const dl = formatIsoDay(wip.date);
+      if (dl) {
+        const d = document.createElement('p');
+        d.className = 'vflow-more-date';
+        d.textContent = dl;
+        more.appendChild(d);
+      }
+      if (wip.text) {
+        const p = document.createElement('p');
+        p.className = 'vflow-text';
+        p.textContent = wip.text;
+        more.appendChild(p);
+      }
+    }
     if (text) {
       const p = document.createElement('p');
       p.className = 'vflow-text';
@@ -13096,7 +13149,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     const has = more.childNodes.length > 0;
     more.hidden = !has;
     const btn = el.querySelector('.vflow-broll');
-    btn.hidden = !has || !br; // nur noch bei B-Roll ein Knopf oben (kein "Text" mehr)
+    btn.hidden = !has || !br || vfMobile(); // am Handy ohne Text oben rechts, gescrollt wird einfach; nur noch bei B-Roll ein Knopf oben (kein "Text" mehr)
     btn.querySelector('.vflow-broll-label').textContent = br ? `B-Roll · ${br.images.length}` : '';
     btn.title = br ? t('broll') : '';
   }
@@ -13173,8 +13226,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     vfSliderReset();
     el.querySelector('.vflow-drawer .overlay-drawer-title').textContent = wip.title || '';
     el.querySelector('.vflow-drawer .overlay-drawer-meta').textContent = metaLine(wip.medium, wip.size, wip.support);
-    el.querySelector('.vflow-drawer .overlay-drawer-desc').textContent = wip.text || [artist ? artistName(artist) : '', formatIsoDay(wip.date)].filter(Boolean).join(' · ');
-    el.querySelector('.vflow-drawer').classList.remove('expanded');
+    el.querySelector('.vflow-drawer .overlay-drawer-desc').textContent = (vfMobile() && wip.text && wip.date && !wip.broll) ? `${formatIsoDay(wip.date)}\n${wip.text}` : wip.text || [artist ? artistName(artist) : '', formatIsoDay(wip.date)].filter(Boolean).join(' · ');
+    el.querySelector('.vflow-drawer').classList.remove('expanded', 'show-title');
     versionFlowPaint(Math.max(0, n - 1 - (start || 0)));
     el.scrollTop = 0;
     el.classList.add('active');
