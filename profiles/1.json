@@ -120,6 +120,28 @@
       "cycle": true,
       "date": "2026-12-23",
       "transition": "morph"
+    },
+    {
+      "id": "48c5ed",
+      "title": "sauberer wohnzimmertisch",
+      "text": "ein weiterer schritt in der entwicklung des verzogenen impressionsstil",
+      "versions": [
+        {
+          "src": "/profiles/1-v-7da184b5.jpg",
+          "date": "2027-01-01"
+        },
+        {
+          "src": "/profiles/1-v-2c420cc8.jpg",
+          "date": "2027-01-01"
+        },
+        {
+          "src": "/profiles/1-v-c1384165.jpg",
+          "date": "2027-01-01"
+        }
+      ],
+      "cycle": true,
+      "date": "2027-01-01",
+      "transition": "morph"
     }
   ]
 }
