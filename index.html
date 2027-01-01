@@ -7498,10 +7498,40 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
 
   // Findet main.*, 1.*, 2.* ... in Reihenfolge und meldet jedes Bild sofort (onFound).
   // Mehrere Nummern werden vorausschauend parallel geprueft; Stopp an der ersten Luecke.
+  // Bilderliste der Collections (collection/images.json, von der GitHub-Action erzeugt): spart die vielen HEAD-Anfragen.
+  // Fehlt der Ordner oder die Liste: wie bisher suchen.
+  let discoverManifestPromise = null;
+  function discoverManifest() {
+    if (!discoverManifestPromise) {
+      discoverManifestPromise = fetch('/collection/images.json', { cache: 'no-cache' })
+        .then((r) => (r.ok ? r.json() : null)).catch(() => null)
+        .then((m) => (m && typeof m === 'object' ? m : null));
+    }
+    return discoverManifestPromise;
+  }
+
   async function discoverImages(base, exts, onFound, lookAhead = 4) {
     const probes = new Map();
+    let known = null; // { lowerKey: dateiname }
+    let maxKnown = 0;
+    if (/^\/collection\//.test(base)) {
+      const m = await discoverManifest();
+      const list = m && m[base.replace(/^\/collection\//, '')];
+      if (Array.isArray(list) && list.length) {
+        known = {};
+        list.forEach((f) => { const k = f.replace(/\.[^.]+$/, '').toLowerCase(); known[k] = f; if (/^\d+$/.test(k)) maxKnown = Math.max(maxKnown, Number(k)); });
+      }
+    }
     const probe = (key) => {
-      if (!probes.has(key)) probes.set(key, findImage(`${base}/${key}`, exts));
+      if (!probes.has(key)) {
+        let pr;
+        if (!known) pr = findImage(`${base}/${key}`, exts);
+        else if (known[key.toLowerCase()]) pr = Promise.resolve(`${base}/${known[key.toLowerCase()]}`);
+        else if (/^\d+$/.test(key) && Number(key) === maxKnown + 1) { // eben erst hochgeladen, noch nicht in der Liste: eine Nummer weiter pruefen
+          pr = findImage(`${base}/${key}`, exts.filter((e) => e === 'jpg' || e === 'jpeg' || e === 'JPG'));
+        } else pr = Promise.resolve(null);
+        probes.set(key, pr);
+      }
       return probes.get(key);
     };
 
