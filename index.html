@@ -3913,6 +3913,59 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         .artist-coll-head { display: block; }
         .artist-coll-text { display: none; }
     }
+    /* Handy: Collection wie in der geoeffneten Ansicht (Hauptbild halb, daneben Titel und Text) */
+    .artist-mob { display: none; }
+    @media (max-width: 900px) {
+        .has-mob > .artist-coll-head,
+        .has-mob > .grid-right,
+        .has-mob > .artist-hero-col,
+        .has-mob > .artist-coll-right { display: none !important; }
+        .artist-mob { display: block; min-width: 0; }
+        #artistMain .amob-top { display: flow-root; }
+        #artistMain .amob-hero {
+            float: left;
+            width: 50vw;
+            margin: 0 1.2rem 0.6rem calc(50% - 50vw);
+            cursor: pointer;
+        }
+        #artistMain .amob-hero img { display: block; width: 100%; height: auto; max-height: none; }
+        #artistMain .amob-head { margin-left: calc(50vw - 0.8rem); padding-top: 0.5rem; }
+        #artistMain .amob-title {
+            margin: 0;
+            width: max-content;
+            -webkit-text-size-adjust: 100%;
+            text-size-adjust: 100%;
+            color: var(--accent-red);
+            opacity: 0.85;
+            font-family: "Anton", Impact, "Arial Narrow", sans-serif;
+            font-size: 20px;
+            font-weight: 400;
+            letter-spacing: 0;
+            line-height: 1;
+            white-space: nowrap;
+            text-transform: uppercase;
+            transform-origin: left top;
+        }
+        #artistMain .amob-title .cover-title-line { display: block; width: max-content; white-space: nowrap; transform-origin: left top; }
+        #artistMain .amob-sub {
+            margin: 0.5rem 0 0.7rem;
+            color: var(--accent-red);
+            font-size: 0.6rem;
+            font-weight: 700;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+        }
+        #artistMain .amob-desc { font-size: 0.8rem; line-height: 1.6; white-space: pre-line; overflow-wrap: break-word; }
+        #artistMain .amob-grid {
+            gap: 0;
+            margin: 1rem calc(50% - 50vw - 1px) 0 calc(50% - 50vw);
+            clear: both;
+        }
+        #artistMain .amob-grid > .gallery-item {
+            border-right: 1px solid var(--divider-color);
+            border-bottom: 1px solid var(--divider-color);
+        }
+    }
     .artist-coll-title { display: flex; align-items: baseline; gap: 0.8rem; flex-wrap: wrap; margin-bottom: 0.5em; }
     .artist-coll-title .gallery-desc-title { margin-bottom: 0; }
     .artist-coll-title .label-subtitle { color: #888; font-size: 0.65rem; letter-spacing: 0.08em; text-transform: lowercase; }
@@ -9823,6 +9876,100 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     return box;
   }
 
+  // Handy (Kuenstlerseite): eine Collection wie in der geoeffneten Ansicht - Hauptbild in halber Breite links, daneben
+  // der gestreckte Titel, Monat und Text (laeuft unter dem Bild weiter), darunter die Bilder und die Lines
+  function buildArtistMob(w) {
+    const box = document.createElement('div');
+    box.className = 'artist-mob';
+    const top = document.createElement('div');
+    top.className = 'amob-top';
+    const hero = document.createElement('div');
+    hero.className = 'amob-hero';
+    const txt = document.createElement('div');
+    txt.className = 'amob-txt';
+    const title = document.createElement('h2');
+    title.className = 'amob-title';
+    const info0 = w._info || {};
+    title.textContent = String(info0.title || '').replace(/:\s*$/, '');
+    makeCollectionLink(title, w);
+    const head = document.createElement('div'); // steht rechts neben dem Bild (ein Block liegt sonst unter dem schwebenden Bild)
+    head.className = 'amob-head';
+    head.appendChild(title);
+    if (info0.subtitle) {
+      const sub = document.createElement('div');
+      sub.className = 'amob-sub';
+      sub.textContent = info0.subtitle;
+      head.appendChild(sub);
+    }
+    txt.appendChild(head);
+    if (info0.description) {
+      const d = document.createElement('div');
+      d.className = 'amob-desc';
+      d.textContent = info0.description;
+      txt.appendChild(d);
+    }
+    const grid = document.createElement('div');
+    grid.className = 'amob-grid event-grid';
+    top.append(hero, txt);
+    box.append(top, grid);
+
+    const fitTitle = () => {
+      if (!title.isConnected) return;
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const avail = Math.floor(document.documentElement.clientWidth * 0.5 - 3.2 * rem);
+      if (avail > 40) fitStretchedTitle(title, avail, 0, Math.max(16, Math.min(26, avail * 0.17)));
+    };
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTitle);
+    window.addEventListener('resize', fitTitle);
+    new ResizeObserver(() => { if (title.isConnected && title.dataset.fitW !== String(document.documentElement.clientWidth)) { title.dataset.fitW = String(document.documentElement.clientWidth); fitTitle(); } }).observe(box);
+
+    let count = -1;
+    box._fill = () => {
+      const images = w._images || [];
+      const info = w._info || {};
+      if (!images.length || images.length === count) return;
+      count = images.length;
+      const colList = columnImages(images);
+      hero.innerHTML = '';
+      const himg = document.createElement('img');
+      himg.alt = images[0].title || '';
+      setSizedSrc(himg, images[0].src, 'hero');
+      himg.addEventListener('load', () => himg.classList.add('is-loaded'));
+      himg.addEventListener('click', () => openLightbox(images[0].src, images[0].title, images[0].description, colList, 0));
+      hero.appendChild(himg);
+      grid.innerHTML = '';
+      const lineBlocks = new Map();
+      images.slice(1).forEach((im) => {
+        if (im.line !== undefined && info.lines && info.lines[im.line]) {
+          let block = lineBlocks.get(im.line);
+          if (!block) {
+            block = buildCollectionLine(info.lines[im.line]);
+            lineBlocks.set(im.line, block);
+            grid.appendChild(block);
+          }
+          block._addImage(im);
+          return;
+        }
+        const card = document.createElement('div');
+        card.className = 'gallery-item' + (im.wide ? ' wide-span' : '');
+        const frame = document.createElement('div');
+        frame.className = 'image-wrapper';
+        const img = document.createElement('img');
+        setSizedSrc(img, im.src, 'side');
+        img.alt = im.title || '';
+        img.loading = 'lazy';
+        frame.appendChild(img);
+        if (im.work) frame.appendChild(workBadge(im.work));
+        frame.addEventListener('click', () => openLightbox(im.src, im.title, im.description, colList, colList.indexOf(im)));
+        card.appendChild(frame);
+        grid.appendChild(card);
+      });
+      fitTitle();
+    };
+    box._fill();
+    return box;
+  }
+
   // Profil des Kuenstlers aus profiles/<nr>.json (im Upload-Bereich bearbeitet): { text, picture, order, spotlight }
   //   spotlight = { path, until }: angepinntes Werk oben auf der Seite, bis "until"
   const artistProfiles = new Map();
@@ -10053,9 +10200,11 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
           const tile = collTextBox(info, true, w);
           tile.className = 'artist-coll-text';      // nur am Desktop: erste Kachel, links oben
           addGridItem(grid, tile);
-          block.append(head, grid);
+          const mob = buildArtistMob(w);
+          block.classList.add('has-mob');
+          block.append(head, grid, mob);
           feed.appendChild(block);
-          main._sections.push({ grid, images, shown: 0 }); // das Hauptbild kommt als zweite Kachel (rechts oben)
+          main._sections.push({ grid, images, shown: 0, mob }); // das Hauptbild kommt als zweite Kachel (rechts oben)
           return;
         }
         const collection = document.createElement('section');
@@ -10117,9 +10266,11 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
           addGridItem(grid, tile);
         }
 
-        collection.append(heroCol, right);
+        const mob = buildArtistMob(w);
+        collection.classList.add('has-mob');
+        collection.append(heroCol, right, mob);
         feed.appendChild(collection);
-        main._sections.push({ grid, images, shown: 1 });
+        main._sections.push({ grid, images, shown: 1, mob });
       });
     }
 
@@ -10131,6 +10282,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         addGridItem(sec.grid, card);
       }
       sec.shown = Math.max(sec.shown, sec.images.length);
+      if (sec.mob) sec.mob._fill();
     });
 
     ensureArtistBackArrow();
