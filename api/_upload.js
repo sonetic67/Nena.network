@@ -343,6 +343,27 @@ function cleanLine(s, max) {
   return String(s || '').normalize('NFC').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
+// Medium (frei oder Aquarell / Öl / Skizze) und Groesse in cm: optional; ungueltig = leer
+function cleanMedium(s) {
+  return cleanLine(s, 30).replace(/[{}|<>]/g, '');
+}
+// "50x70", "ca 50x70", "ca. 12,5 x 9 cm" -> "50x70" / "ca 50x70" (Punkt als Komma); sonst ''
+function cleanSize(s) {
+  const m = String(s || '').match(/^\s*(ca\.?\s*)?(\d{1,4}(?:[.,]\d{1,2})?)\s*[x×]\s*(\d{1,4}(?:[.,]\d{1,2})?)\s*(?:cm)?\s*$/i);
+  if (!m) return '';
+  const n = (v) => v.replace(',', '.');
+  return `${m[1] ? 'ca ' : ''}${n(m[2])}x${n(m[3])}`;
+}
+
+// timeline/meta.json: { "<Eintrag>": { medium, size } } - Medium und Groesse der Zeitstrahl-Eintraege
+const META_PATH = 'timeline/meta.json';
+async function readTimelineMeta() {
+  try { return JSON.parse((await readRepoFile(META_PATH)) || '{}') || {}; } catch (e) { return {}; }
+}
+function metaFile(meta) {
+  return { path: META_PATH, content: `${JSON.stringify(meta, null, 2)}\n` };
+}
+
 // "2026-11-21" -> "21112026" (wie die anderen Timeline-Dateien)
 function fileDate(iso) {
   const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -489,6 +510,10 @@ module.exports = {
   cleanTitle,
   cleanText,
   cleanLine,
+  cleanMedium,
+  cleanSize,
+  readTimelineMeta,
+  metaFile,
   listDir,
   fileDate,
   github,

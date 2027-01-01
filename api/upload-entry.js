@@ -19,7 +19,7 @@
 // timeline.json bzw. uploads.json (ca. 1-2 Minuten).
 const {
   send, currentArtist, sameOrigin, overLimit, checkReceipt, cleanTitle, cleanText, cleanLine, fileDate, pathExists,
-  listDir, commitFiles, agreementOk, repoTree, ownImagePath
+  listDir, commitFiles, agreementOk, repoTree, ownImagePath, cleanMedium, cleanSize, readTimelineMeta, metaFile
 } = require('./_upload');
 const { readBody } = require('./_redis');
 
@@ -63,6 +63,15 @@ async function timelineEntry(body, artist) {
   const base = `timeline/${name}`;
   const broll = brollFiles(body, artist, base, body.description);
   const files = [{ path: `${base}.jpg`, sha: main.sha }, ...broll.files];
+  // Medium und Groesse (optional): timeline/meta.json
+  const medium = cleanMedium(body.medium);
+  const size = cleanSize(body.size);
+  if (String(body.size || '').trim() && !size) throw fail(400, 'Grösse bitte als Breite × Höhe in cm angeben');
+  if (medium || size) {
+    const meta = await readTimelineMeta();
+    meta[`${name}.jpg`] = { ...(medium ? { medium } : {}), ...(size ? { size } : {}) };
+    files.push(metaFile(meta));
+  }
 
   if (await pathExists(`${base}.jpg`) || await pathExists(base)) throw fail(409, 'Es gibt schon einen Eintrag mit diesem Datum und Titel');
   const [d, m, y] = [date.slice(0, 2), date.slice(2, 4), date.slice(4)];
@@ -119,6 +128,9 @@ async function collectionEntry(body, artist) {
   images.forEach((im, i) => {
     let caption = cleanLine(im.caption, 200);
     if (/^dc(\s|$)/i.test(caption)) caption = caption.replace(/^dc/i, 'DC'); // "dc " am Anfang hiesse "breites Bild"
+    const tm = cleanMedium(im.medium);
+    const ts = cleanSize(im.size);
+    if (caption && (tm || ts)) caption = `${caption} {${tm}${ts ? ` | ${ts}` : ''}}`;
     if (caption) lines.push(`${i === 0 ? 'main' : i}: ${caption}`);
   });
   files.push({ path: `${base}/info.txt`, content: `${lines.join('\n').trim()}\n` });

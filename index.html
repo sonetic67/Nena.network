@@ -1953,6 +1953,17 @@
         overflow-wrap: anywhere;
     }
 
+    /* Medium und Groesse: eine rote Zeile direkt unter dem Titel (leer = nichts) */
+    .overlay-drawer-meta {
+        margin-top: 0.3rem;
+        font-size: 0.7rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        line-height: 1.4;
+        color: color-mix(in srgb, var(--accent-red) 72%, #fff);
+    }
+    .overlay-drawer-meta:empty { display: none; }
+
     /* Beschreibung: weiches Aufklappen ueber die Zeilenhoehe */
     .overlay-drawer-body {
         display: grid;
@@ -2917,6 +2928,9 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
             line-height: 1.2;
         }
         #timelineStack .tl-title { opacity: 0.85; }
+        /* Zyklus-Schild und B-Roll-Symbol sitzen auf der Hoehe der ersten Titelzeile / des Kuenstlernamens, nicht in der Mitte */
+        #timelineStack .timeline-caption > .timeline-work-tag { align-self: baseline; }
+        #timelineStack .timeline-caption .broll-badge { align-self: flex-start; margin-top: -1px; }
         #timelineStack .tl-artist { opacity: 0.55; }
 
         /* ===== REELS: ein Eintrag pro Bildschirm, rastet beim Scrollen ein (wie die Startseite).
@@ -5586,6 +5600,7 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         <div class="lightbox-info-group">
             <div class="overlay-expandable-drawer" id="overlayDrawer" lang="de" onclick="toggleOverlayExpansion(event)">
                 <div class="overlay-drawer-title" id="drawerTitle"></div>
+                <div class="overlay-drawer-meta" id="drawerMeta"></div>
                 <div class="overlay-drawer-body"><div class="overlay-drawer-desc" id="drawerDesc"></div></div>
             </div>
             <div class="lightbox-red-line-trigger" onclick="toggleOverlayExpansion(event)" title="Details anzeigen" data-i18n-title="details"></div>
@@ -6549,6 +6564,38 @@ function ensureLightboxOriginal() {
     preloadImage(entry.src).then((ok) => { if (ok) lightboxShow(entry.src, token); });
 }
 
+// ===== MEDIUM UND GROESSE (optional): rote Zeile unter dem Titel =====
+// Quellen: timeline/meta.json (Zeitstrahl), {medium | groesse} am Ende einer Kollektions-Bildzeile, Werke in profiles/*.json
+const imageMeta = new Map(); // Bildadresse (ohne ?...) -> { medium, size }
+const metaKey = (s) => { const u = String(s || '').split('?')[0]; try { return decodeURIComponent(u); } catch (e) { return u; } };
+function setImageMeta(src, medium, size) {
+    medium = String(medium || '').trim(); size = String(size || '').trim();
+    if (src && (medium || size)) imageMeta.set(metaKey(src), { medium, size });
+}
+// "50x70" / "ca 50x70" / "ca. 12,5 x 9" -> "≈ 50 × 70 cm"
+function sizeText(size) {
+    const m = String(size || '').match(/^\s*(ca\.?\s*)?(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(?:cm)?\s*$/i);
+    if (!m) return String(size || '').trim();
+    const n = (v) => String(v).replace('.', ',').replace(/,0+$/, '');
+    return `${m[1] ? '≈ ' : ''}${n(m[2])} × ${n(m[3])} cm`;
+}
+function mediumText(medium) {
+    const v = String(medium || '').trim();
+    if (!v) return '';
+    const key = v.toLowerCase();
+    const en = { 'aquarell': 'Watercolour', 'öl': 'Oil', 'oel': 'Oil', 'skizze': 'Sketch' };
+    const de = { 'aquarell': 'Aquarell', 'öl': 'Öl', 'oel': 'Öl', 'skizze': 'Skizze' };
+    const table = (typeof LANG !== 'undefined' && LANG === 'en') ? en : de;
+    return table[key] || (v.charAt(0).toUpperCase() + v.slice(1));
+}
+function metaLine(medium, size) {
+    return [mediumText(medium), sizeText(size)].filter(Boolean).join(' · ');
+}
+function metaLineFor(src) {
+    const m = imageMeta.get(metaKey(src));
+    return m ? metaLine(m.medium, m.size) : '';
+}
+
 function showLightboxAt(index) {
     const entry = lightboxList[index];
     if (!entry) return;
@@ -6566,6 +6613,7 @@ function showLightboxAt(index) {
     updateImageTransform();
 
     drawerTitle.textContent = entry.title || '';
+    document.getElementById('drawerMeta').textContent = metaLineFor(entry.src);
     drawerDesc.textContent = entry.description || '';
     overlayDrawer.classList.remove('expanded', 'show-title');
     document.querySelector('.lightbox-info-group').classList.remove('suppress-hover');
@@ -6935,6 +6983,7 @@ function openLightbox(imageSrc, title, description, list, index) {
     updateImageTransform();
 
     drawerTitle.textContent = title || '';
+    document.getElementById('drawerMeta').textContent = metaLineFor(imageSrc);
     drawerDesc.textContent = description || '';
     overlayDrawer.classList.remove('expanded', 'show-title');
     document.querySelector('.lightbox-info-group').classList.remove('suppress-hover');
@@ -7186,16 +7235,10 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         if (e) e.stopPropagation();
         const group = document.querySelector('.lightbox-info-group');
 
-        // Touch: tap 1 = title, tap 2 = description, tap 3 = closed
+        // Touch: ein Tipp zeigt alles (Titel, Medium/Groesse, Beschreibung), ein Tipp woanders blendet es wieder aus
         if (window.matchMedia('(hover: none), (pointer: coarse)').matches) {
-            if (overlayDrawer.classList.contains('expanded')) {
-                overlayDrawer.classList.remove('expanded', 'show-title');
-            } else if (overlayDrawer.classList.contains('show-title')) {
-                overlayDrawer.classList.remove('show-title');
-                overlayDrawer.classList.add('expanded');
-            } else {
-                overlayDrawer.classList.add('show-title');
-            }
+            overlayDrawer.classList.remove('show-title');
+            overlayDrawer.classList.toggle('expanded');
             return;
         }
 
@@ -7213,6 +7256,11 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         const group = document.querySelector('.lightbox-info-group');
         if (group) group.addEventListener('mouseleave', () => group.classList.remove('suppress-hover'));
     })();
+    // Touch: ein Tipp ausserhalb der Info-Box schliesst sie wieder
+    document.addEventListener('pointerdown', (e) => {
+        if (!overlayDrawer.classList.contains('expanded') || e.target.closest('.lightbox-info-group')) return;
+        if (window.matchMedia('(hover: none), (pointer: coarse)').matches) overlayDrawer.classList.remove('expanded', 'show-title');
+    }, true);
 
     const rows = document.querySelectorAll('.timeline-row');
     const miniThumbs = document.querySelectorAll('.mini-thumb');
@@ -7687,26 +7735,39 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
                 return;
               }
 
-              let title = rawValue;
+              // Medium und Groesse am Zeilenende: "... {öl | ca 30x30}" (beides optional: "{öl}" oder "{| 30x30}")
+              let tagMedium = '';
+              let tagSize = '';
+              let parseValue = rawValue;
+              const tag = rawValue.match(/\s*\{([^{}]*)\}\s*$/);
+              if (tag) {
+                parseValue = rawValue.slice(0, tag.index).trim();
+                const bits = tag[1].split('|').map((x) => x.trim());
+                if (bits.length > 1) { tagMedium = bits[0]; tagSize = bits[1]; }
+                else if (/\d\s*[x×]\s*\d/i.test(bits[0])) tagSize = bits[0];
+                else tagMedium = bits[0];
+              }
+
+              let title = parseValue;
               let desc = info.description;
 
-              if (rawValue.includes(' — ')) {
-                const parts = rawValue.split(' — ');
+              if (parseValue.includes(' — ')) {
+                const parts = parseValue.split(' — ');
                 title = parts[0].trim();
                 desc = parts.slice(1).join(' — ').trim();
-              } else if (rawValue.includes(' - ')) {
+              } else if (parseValue.includes(' - ')) {
                 // einfacher Bindestrich mit Leerzeichen geht auch als Trenner
-                const parts = rawValue.split(' - ');
+                const parts = parseValue.split(' - ');
                 title = parts[0].trim();
                 desc = parts.slice(1).join(' - ').trim();
-              } else if (rawValue.includes('|')) {
-                const parts = rawValue.split('|');
+              } else if (parseValue.includes('|')) {
+                const parts = parseValue.split('|');
                 title = parts[0].trim();
                 desc = parts[1].trim();
               }
 
               // raw = nur der eigene Text dieser Zeile (ohne die allgemeine Beschreibung), z.B. fuer das Datum
-              info.captions[key] = { title, description: desc, wide, raw: rawValue };
+              info.captions[key] = { title, description: desc, wide, raw: rawValue, medium: tagMedium, size: tagSize };
               if (key === 'main') lastPictureKey = 0;
               else if (/^\d+$/.test(key)) lastPictureKey = parseInt(key, 10);
             }
@@ -7750,6 +7811,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       const numeric = key === 'main' ? 0 : parseInt(key, 10);
       const meta = linked ? { title: linked.title, description: linked.description, wide: !!(info.captions[key] && info.captions[key].wide) } : collectionImageMeta(info, key);
 
+      if (!linked) setImageMeta(path, meta.medium, meta.size);
       const entry = {
         src: path,
         title: meta.title,
@@ -11039,6 +11101,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       const candidateFiles = await response.json();
       await artistsReady;
       const brollMap = await brollMapOnce();
+      const tlMeta = await fetch('/timeline/meta.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
       await mediaVersionsReady; // Inhalts-Stand der Bilder fuer die Adressen
 
       // B-Roll-Dateien ("ORDNER/b1_....jpg") sind nie eigene Timeline-Eintraege. Steht so eine Datei
@@ -11072,9 +11135,13 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         if (resolved.type === 'file') {
           const meta = parseFilenameToMetadata(resolved.name);
           if (broll) { broll.artist = meta.artistCode || ''; broll.date = meta.dateText || ''; }
+          const tm = (tlMeta && (tlMeta[resolved.name] || tlMeta[String(entry).trim()])) || null;
+          if (tm) setImageMeta(`/timeline/${resolved.name}`, tm.medium, tm.size);
           return { src: `/timeline/${resolved.name}`, ...meta, broll, entry: resolved.name };
         }
         const ev = await buildTimelineEvent(resolved.name);
+        const tmf = (tlMeta && (tlMeta[resolved.name] || tlMeta[String(entry).trim()])) || null;
+        if (tmf && ev && ev.images && ev.images[0]) setImageMeta(ev.images[0].src, tmf.medium, tmf.size);
         if (ev && broll) {
           broll.artist = ev.artistCode || '';
           broll.date = ev.dateText || '';
@@ -11992,6 +12059,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       return {
         id: String(w.id), title: typeof w.title === 'string' ? w.title : '', text: typeof w.text === 'string' ? w.text : '', versions,
         collection: /^collection\d+$/.test(String(w.collection || '')) ? String(w.collection) : '',
+        medium: typeof w.medium === 'string' ? w.medium.trim() : '', size: typeof w.size === 'string' ? w.size.trim() : '',
         broll: workBrollSet(w), cycle, date, transition: 'morph' // alle Werke morphen beim Abspielen/Schieben (frueher nur, wenn im Editor gewaehlt)
       };
     }).filter(Boolean);
@@ -12335,7 +12403,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       + '<input type="range" class="vflow-range" min="0" max="1" step="0.001" value="0"><div class="vflow-fill"></div><svg class="vflow-bump" aria-hidden="true"></svg><div class="vflow-ticks"></div></div><span class="vflow-ctl"><button type="button" class="vflow-go"><svg viewBox="3 1 14 16" aria-hidden="true"><path d="M3 1 L17 9 L3 17 Z"></path></svg></button></span></div>'
       + '<div class="vflow-dock"><svg viewBox="0 0 32 65" aria-hidden="true"><polygon points="2,18.2 30,2 30,34.4 2,18.2"></polygon></svg>'
       + '<button type="button" class="vflow-play"></button><button type="button" class="vflow-bar" title="Details"></button>'
-      + '<div class="overlay-expandable-drawer vflow-drawer"><div class="overlay-drawer-title"></div><div class="overlay-drawer-body"><div class="overlay-drawer-desc"></div></div></div></div>'
+      + '<div class="overlay-expandable-drawer vflow-drawer"><div class="overlay-drawer-title"></div><div class="overlay-drawer-meta"></div><div class="overlay-drawer-body"><div class="overlay-drawer-desc"></div></div></div></div>'
       + '<i class="vflow-ray"></i></div></div>'
       + '<div class="vflow-more" hidden></div>'
       + '<button type="button" class="event-close-btn vflow-close"><span class="red-dot-btn"></span></button>';
@@ -12930,7 +12998,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   function versionFlowMore(el, wip) {
     const more = el.querySelector('.vflow-more');
     more.innerHTML = '';
-    const text = vfMobile() ? (wip.text || '').trim() : '';
+    const text = ''; // Titel, Medium/Groesse und Text stehen nur noch in der Box am roten Balken
     const br = wip.broll;
     if (text) {
       const p = document.createElement('p');
@@ -12972,12 +13040,6 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       });
     }
     const has = more.childNodes.length > 0;
-    if (has && wip.title && vfMobile()) { // Handy: zuerst der Name des Werks, dann der bisherige Text
-      const h = document.createElement('h2');
-      h.className = 'vflow-more-name';
-      h.textContent = wip.title;
-      more.insertBefore(h, more.firstChild);
-    }
     more.hidden = !has;
     const btn = el.querySelector('.vflow-broll');
     btn.hidden = !has || !br; // nur noch bei B-Roll ein Knopf oben (kein "Text" mehr)
@@ -13056,6 +13118,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     versionFlowPlayButton(false);
     vfSliderReset();
     el.querySelector('.vflow-drawer .overlay-drawer-title').textContent = wip.title || '';
+    el.querySelector('.vflow-drawer .overlay-drawer-meta').textContent = metaLine(wip.medium, wip.size);
     el.querySelector('.vflow-drawer .overlay-drawer-desc').textContent = wip.text || [artist ? artistName(artist) : '', formatIsoDay(wip.date)].filter(Boolean).join(' · ');
     el.querySelector('.vflow-drawer').classList.remove('expanded');
     versionFlowPaint(Math.max(0, n - 1 - (start || 0)));

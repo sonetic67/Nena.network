@@ -39,7 +39,7 @@
 // Alles in einem Commit; aeltere Fassungen bleiben in der Git-Geschichte.
 const {
   send, currentArtist, sameOrigin, overLimit, agreementOk, isAdmin, readRepoFile, repoTree, commitFiles, checkReceipt,
-  cleanLine, cleanText, cleanTitle, ownImagePath
+  cleanLine, cleanText, cleanTitle, ownImagePath, cleanMedium, cleanSize, readTimelineMeta, metaFile
 } = require('./_upload');
 const { readBody, pipeline } = require('./_redis');
 
@@ -87,6 +87,8 @@ async function deleteTimeline(body, artist, tree) {
   const files = found.paths.map((path) => ({ path, remove: true }));
   const profileFile = await profileFollowing(found.owner, (p) => (found.paths.includes(p.replace(/^\/+/, '')) ? null : p));
   if (profileFile) files.push(profileFile);
+  const metaNow = await readTimelineMeta();
+  if (metaNow[found.clean]) { delete metaNow[found.clean]; files.push(metaFile(metaNow)); }
   const commit = await commitFiles(files,
     `Loeschen: Zeitstrahl ${found.clean} (Kuenstler ${found.owner})`);
   return { status: 200, data: { ok: true, type: 'timeline', entry: found.clean, removed: found.paths.length, commit, check: { timeline: found.clean } } };
@@ -721,6 +723,24 @@ async function editTimelineText(body, artist, tree) {
     if (v.content !== undefined && path === `${folder}info.txt` && v.content === oldInfo) return;
     files.push({ path, ...v });
   });
+  // Medium und Groesse (optional): timeline/meta.json; folgt dem neuen Namen
+  const metaOld = await readTimelineMeta();
+  const oldKey = found.clean;
+  const newKey = `${newStem}${ext}`;
+  const cur = metaOld[oldKey] || {};
+  let nextMeta = { ...cur };
+  if (body.medium !== undefined) { const m = cleanMedium(body.medium); if (m) nextMeta.medium = m; else delete nextMeta.medium; }
+  if (body.size !== undefined) {
+    const z = cleanSize(body.size);
+    if (String(body.size).trim() && !z) return { status: 400, error: 'Grösse bitte als Breite × Höhe in cm angeben' };
+    if (z) nextMeta.size = z; else delete nextMeta.size;
+  }
+  const metaAfter = { ...metaOld };
+  delete metaAfter[oldKey];
+  if (nextMeta.medium || nextMeta.size) metaAfter[newKey] = nextMeta;
+  const metaChanged = JSON.stringify(metaAfter) !== JSON.stringify(metaOld);
+  if (metaChanged) files.push(metaFile(metaAfter));
+
   if (!files.length) return { status: 200, data: { ok: true, type: 'text', unchanged: true, check: { wait: 0 } } };
 
   // neuer Name: Profilbild / Spotlight, die auf dieses Bild (oder seine B-Roll) zeigen, gehen mit
@@ -740,6 +760,7 @@ async function editTimelineText(body, artist, tree) {
   const entry = `${newStem}${ext}`;
   const brollList = keep.map((b) => `${newStem}/${renamed.get(b.file)}`);
   const check = newStem !== stem ? { timelineHas: entry }
+    : files.every((f) => f.path === 'timeline/meta.json') ? { wait: 60 }
     : removedB.size || [...renamed].some(([from, to]) => from !== to) ? { broll: { entry, files: brollList } }
       : replacedB.size ? { wait: 90 }
       : info ? { path: `${newFolder}info.txt`, content: info } : { path: `${folder}info.txt`, gone: true };

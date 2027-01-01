@@ -306,6 +306,13 @@
     .spot-current.expired img { opacity: 0.4; }
     .spot-current p { margin: 0; font-size: 0.85rem; }
     .spot-current .spot-when { display: block; color: var(--sub); font-size: 0.75rem; margin-top: 0.2rem; }
+    /* Medium und Groesse (optional) */
+    .meta-box { margin-top: 0.4rem; }
+    .meta-chips { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.3rem 0 0.6rem; }
+    .meta-chips button { padding: 0.6rem 0.9rem; }
+    .meta-chips button[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
+    .meta-size { display: flex; align-items: center; gap: 0.5rem; margin: 0.3rem 0 0.4rem; }
+    .meta-size input[type="text"] { width: 5.2rem; text-align: center; }
     .spot-days { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-top: 1rem; }
     .spot-days-label { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--sub); margin-right: 0.3rem; }
     .spot-days button { padding: 0.6rem 0.9rem; }
@@ -680,6 +687,7 @@
             <label for="entryTitle">Titel</label>
             <input type="text" id="entryTitle" maxlength="60" autocomplete="off" required placeholder="z.B. Mann im Fenster">
             <p class="hint">Erlaubt: Buchstaben, Zahlen, Leerzeichen und . , ' ! ( ) -</p>
+            <div class="meta-box" id="entryMeta"></div>
 
             <div class="result-name" id="resultName" hidden></div>
 
@@ -777,6 +785,7 @@
                 <input type="text" id="wipFormName" maxlength="80" autocomplete="off" placeholder="z.B. Mann im Fenster">
                 <label for="wipFormText">Text (optional)</label>
                 <textarea id="wipFormText" maxlength="1200" style="min-height:4.5rem"></textarea>
+                <div class="meta-box" id="wipMeta"></div>
                 <label for="wipFormCollection">Auch in einer Kollektion zeigen (optional)</label>
                 <select id="wipFormCollection"></select>
                 <p class="hint" id="wipFormReplace"></p>
@@ -941,6 +950,7 @@
             <p class="hint" id="workWhere" style="margin-top:0"></p>
             <p class="hint">Stände ordnen, benennen, einzeln entfernen oder neue hinzufügen; dazu Titel, Text und Übergang.</p>
             <div id="workEditBox"></div>
+            <div class="broll-box" data-broll="workEdit"></div>
             <p class="error" id="workError"></p>
             <div class="progress" id="workProgress"></div>
             <div class="actions">
@@ -958,6 +968,7 @@
             <label for="tlTitle">Titel</label>
             <input type="text" id="tlTitle" maxlength="60" autocomplete="off">
             <p class="hint">Erlaubt: Buchstaben, Zahlen, Leerzeichen und . , ' ! ( ) -</p>
+            <div class="meta-box" id="tlMeta"></div>
             <div id="tlBrollPart">
                 <h2>B-Roll</h2>
                 <label for="tlHeading">Überschrift der B-Roll (optional)</label>
@@ -1141,6 +1152,7 @@
     let tlBroll = null;            // B-Roll-Felder der Formulare (makeBroll), beim Start angelegt
     let galBroll = null;
     let wipBroll = null;
+    let workBroll = null;
     let lastEntry = null;          // Antwort des letzten Speicherns (Pfad bzw. Profil), um zu sehen, wann es online ist
 
     const nameOf = (code) => artistNames[code] || `Künstler ${code}`;
@@ -1413,6 +1425,67 @@
     }
 
     // ---------- B-Roll: in jedem Upload-Fenster gleich (Zeitstrahl, Kollektion, Werk in Arbeit) ----------
+    // ---------- Medium und Groesse (optional): Chips Aquarell / Öl / Skizze, freies Feld, Breite x Hoehe in cm ----------
+    const MEDIUM_CHIPS = [['aquarell', 'Aquarell'], ['öl', 'Öl'], ['skizze', 'Skizze']];
+    function makeMeta(box, onChange) {
+        box.innerHTML = `<label>Medium (optional)</label>
+            <div class="meta-chips">${MEDIUM_CHIPS.map(([v, l]) => `<button type="button" class="quiet" data-v="${v}" aria-pressed="false">${l}</button>`).join('')}</div>
+            <input type="text" class="meta-free" maxlength="30" autocomplete="off" placeholder="oder frei, z.B. Acryl auf Leinwand" aria-label="Medium frei eingeben">
+            <label>Grösse in cm (optional)</label>
+            <div class="meta-size"><input type="text" class="meta-w" inputmode="decimal" autocomplete="off" aria-label="Breite in cm" placeholder="Breite">
+                <span>×</span><input type="text" class="meta-h" inputmode="decimal" autocomplete="off" aria-label="Höhe in cm" placeholder="Höhe"><span>cm</span></div>
+            <label class="check"><input type="checkbox" class="meta-ca"><span>ungefähr (≈ vor der Grösse)</span></label>`;
+        const chips = Array.from(box.querySelectorAll('.meta-chips button'));
+        const free = box.querySelector('.meta-free');
+        const w = box.querySelector('.meta-w');
+        const h = box.querySelector('.meta-h');
+        const ca = box.querySelector('.meta-ca');
+        let chip = '';
+        const fire = () => { if (onChange) onChange(); };
+        chips.forEach((b) => b.addEventListener('click', () => {
+            chip = chip === b.dataset.v ? '' : b.dataset.v;
+            chips.forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.v === chip)));
+            fire();
+        }));
+        [free, w, h].forEach((el) => el.addEventListener('input', fire));
+        ca.addEventListener('change', fire);
+        const num = (v) => String(v || '').trim().replace(',', '.');
+        const api_ = {
+            // das freie Feld gewinnt gegen den Chip
+            get medium() { return free.value.trim() || chip; },
+            get size() {
+                const a = num(w.value);
+                const b = num(h.value);
+                return a && b ? `${ca.checked ? 'ca ' : ''}${a}x${b}` : '';
+            },
+            set(medium, size) {
+                const m = String(medium || '').trim();
+                const known = MEDIUM_CHIPS.find(([v]) => v === m.toLowerCase());
+                chip = known ? known[0] : '';
+                free.value = known ? '' : m;
+                chips.forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.v === chip)));
+                const z = String(size || '').match(/^\s*(ca\.?\s*)?([\d.,]+)\s*x\s*([\d.,]+)\s*$/i);
+                w.value = z ? z[2].replace('.', ',') : '';
+                h.value = z ? z[3].replace('.', ',') : '';
+                ca.checked = Boolean(z && z[1]);
+            },
+            reset() { api_.set('', ''); },
+            problem() {
+                const a = num(w.value);
+                const b = num(h.value);
+                if (!a && !b) return '';
+                if (!a || !b) return 'Grösse: Breite und Höhe angeben (oder beides leer lassen).';
+                if (!/^\d{1,4}(\.\d{1,2})?$/.test(a) || !/^\d{1,4}(\.\d{1,2})?$/.test(b)) return 'Grösse: bitte Zahlen in cm eingeben.';
+                return '';
+            }
+        };
+        return api_;
+    }
+    let entryMeta = null;
+    let wipMeta = null;
+    let tlMetaForm = null;
+    let workMetaBox = null;
+
     // box = <div class="broll-box" data-broll="gal">; ohne Praefix heissen die Felder brollList, brollTitle ... (Zeitstrahl)
     function makeBroll(box, errorEl, progressEl, hint) {
         const p = box.dataset.broll || '';
@@ -1624,6 +1697,8 @@
         if (problem) { err.textContent = problem; return; }
         const brollProblem = tlBroll.problem();
         if (brollProblem) { err.textContent = brollProblem; return; }
+        const metaProblem = entryMeta.problem();
+        if (metaProblem) { err.textContent = metaProblem; return; }
 
         if (tlBroll.items.length) {
             try {
@@ -1649,6 +1724,8 @@
                     date: $('entryDate').value,
                     title,
                     main: { sha: main.sha, receipt: main.receipt },
+                    medium: entryMeta.medium,
+                    size: entryMeta.size,
                     broll: brollSent,
                     brollTitle: tlBroll.title,
                     description: tlBroll.text
@@ -1681,6 +1758,7 @@
         $('mainPick').hidden = false;
         $('resultName').hidden = true;
         tlBroll.reset();
+        entryMeta.reset();
     }
 
     // ---------- Reiter ----------
@@ -2372,7 +2450,13 @@
                 renderWorks();
             });
             actions.append(add, finish, del);
-            block.append(kind, title, text, collLabel, coll, playLabel, play);
+            const metaHost = document.createElement('div');
+            metaHost.className = 'meta-box';
+            const wm = makeMeta(metaHost, () => {
+                w.medium = wm.medium; w.size = wm.size; profile.worksChanged = true;
+            });
+            wm.set(w.medium, w.size);
+            block.append(kind, title, text, metaHost, collLabel, coll, playLabel, play);
             if (day) block.append(dayLabel, day);
             block.append(list, actions);
             box.appendChild(block);
@@ -2586,6 +2670,8 @@
             const one = { id: w.id, title: (w.title || '').trim(), text: (w.text || '').trim(), collection: w.collection || '', versions };
             if (w.cycle) Object.assign(one, { cycle: true, date: w.date || '' });
             if (w.transition === 'morph') one.transition = 'morph';
+            if (w.medium) one.medium = w.medium;
+            if (w.size) one.size = w.size;
             out.push(one);
         }
         return out;
@@ -3042,6 +3128,7 @@
         $('wipFormTransition').value = 'fade';
         $('wipFormError').textContent = '';
         resetSpotChoice($('wipForm'));
+        wipMeta.reset();
         wipBroll.reset();
         wipBrollFor = 'new';
         renderWipFormList();
@@ -3096,6 +3183,8 @@
         if (!isNew && !target) { err.textContent = 'Dieses Werk gibt es nicht mehr.'; return; }
         const brollProblem = wipBroll.problem();
         if (brollProblem) { err.textContent = brollProblem; return; }
+        const metaProblem = isNew ? wipMeta.problem() : '';
+        if (metaProblem) { err.textContent = metaProblem; return; }
         const days = spotChoice($('wipForm'));
         busy = true;
         $('wipFormButton').disabled = true;
@@ -3108,6 +3197,7 @@
             if (isNew) {
                 const work = { id, title: $('wipFormName').value.trim(), text: $('wipFormText').value.trim(),
                     collection: $('wipFormCollection').value, transition: $('wipFormTransition').value,
+                    medium: wipMeta.medium, size: wipMeta.size,
                     versions: isCycle ? wipFormVersions.slice().reverse() : wipFormVersions.slice() }; // gespeichert: letzter Stand zuerst
                 if (isCycle) Object.assign(work, { cycle: true, date: $('wipFormDate').value || todayIso() });
                 works.push(work);
@@ -3677,6 +3767,8 @@
         $('workProgress').textContent = '';
         if (!w) { $('workError').textContent = 'Das Werk gibt es nicht (mehr) – bitte neu laden.'; return; }
         workJob = { t, backup: JSON.stringify(profile.works) };
+        workBroll.reset();
+        workBroll.setExisting((w.broll || []).length, w.brollTitle, w.brollText);
         worksView = { box: 'workEditBox', only: t.id, progress: 'workProgress', error: 'workError' };
         renderWorks();
         $('workButton').disabled = false;
@@ -3700,9 +3792,26 @@
         $('workError').textContent = '';
         $('workProgress').textContent = 'Wird gespeichert …';
         try {
-            const check = await saveWorks(profile.works, $('workProgress'));
+            const problem = workBroll.problem();
+            if (problem) throw new Error(problem);
+            const wk = profile.works.find((x) => x.id === j.t.id);
+            const bad = profile.works.map((x) => String(x.size || '').trim()).find((z) => z && !/^(ca )?\d{1,4}(\.\d{1,2})?x\d{1,4}(\.\d{1,2})?$/i.test(z));
+            if (bad) throw new Error('Grösse: bitte Zahlen in cm eingeben.');
+            const payload = await worksPayload(profile.works, $('workProgress'));
+            if (workBroll.shown && wk) {
+                const entry = payload.find((x) => x.id === wk.id);
+                const sent = await workBroll.send(1, workBroll.items.length);
+                const before = (wk.broll || []).map((b) => ({ src: `/${b.src.replace(/^\/+/, '')}`, title: b.title || '' }));
+                if (entry) Object.assign(entry, { broll: before.concat(sent), brollTitle: workBroll.title, brollText: workBroll.text });
+            }
+            $('workProgress').textContent = 'Wird gespeichert …';
+            const res = await api('/api/upload-profile', { method: 'POST', body: JSON.stringify({ partial: true, works: payload }) });
+            lastEntry = res;
+            profileLoadedFor = null;
+            const check = res.profile ? { path: `profiles/${session.artist}.json`, content: JSON.stringify(res.profile, null, 2) } : { wait: 90 };
             closeSheet();
             endWorkEditor(false);
+            workBroll.reset();
             const job = { kind: 'work', id: j.t.id, el: j.t.el, holder: j.t.el };
             pending.add(`work:${j.t.id}`);
             toast('Gespeichert. Die Seite wird aktualisiert … (meist 1–2 Minuten)');
@@ -4360,6 +4469,7 @@
         $('tlTitle').disabled = !parts;
         $('tlHeading').value = '';
         $('tlDesc').value = '';
+        tlMetaForm.reset();
         $('tlBroll').innerHTML = '';
         $('tlError').textContent = '';
         $('tlProgress').textContent = 'Wird geladen …';
@@ -4370,6 +4480,13 @@
             const r = await fresh('/timeline/broll.json');
             const map = r.ok ? await r.json() : {};
             const files = Array.isArray(map[entry]) ? map[entry] : [];
+            try {
+                const rm = await fresh('/timeline/meta.json');
+                const mm = rm.ok ? await rm.json() : {};
+                const cur = mm[entry] || {};
+                tlMetaForm.set(cur.medium, cur.size);
+                tlJob.metaOriginal = JSON.stringify([tlMetaForm.medium, tlMetaForm.size]);
+            } catch (e) { tlJob.metaOriginal = JSON.stringify(['', '']); }
             let info = { heading: '', description: '' };
             if (files.length) {
                 const ri = await fresh(`/timeline/${enc(stem)}/info.txt`);
@@ -4482,6 +4599,8 @@
         if (!j || busy) return;
         $('tlError').textContent = '';
         if (!$('tlTitle').disabled && !$('tlTitle').value.trim()) { $('tlError').textContent = 'Bitte einen Titel eingeben.'; return; }
+        const metaProblem = tlMetaForm.problem();
+        if (metaProblem) { $('tlError').textContent = metaProblem; return; }
         const fields = [
             { key: 'brollTitle', label: 'Überschrift der B-Roll', el: $('tlHeading'), id: 'tlHeading' },
             { key: 'description', label: 'Beschreibung', el: $('tlDesc'), id: 'tlDesc' }
@@ -4514,6 +4633,7 @@
                     title: $('tlTitle').disabled ? undefined : $('tlTitle').value,
                     heading: $('tlHeading').value,
                     description: $('tlDesc').value,
+                    ...(JSON.stringify([tlMetaForm.medium, tlMetaForm.size]) !== j.metaOriginal ? { medium: tlMetaForm.medium, size: tlMetaForm.size } : {}),
                     broll: j.broll.map((b) => ({
                         file: b.file, title: b.input.value, changed: b.input.value.trim() !== b.title,
                         ...(b.removed ? { remove: true } : {}), ...(b.replaceWith && !b.removed ? { replace: b.replaceWith } : {})
@@ -5002,6 +5122,11 @@
     tlBroll = makeBroll($('brollSection'), $('uploadError'), $('progress'));
     galBroll = makeBroll(document.querySelector('#galleryForm .broll-box'), $('galError'), $('galProgress'),
         'Skizzen, Studien, Zwischenschritte zur Kollektion – erscheinen in der Bildansicht beim Hauptbild. Mit ↑ die Reihenfolge ändern.');
+    entryMeta = makeMeta($('entryMeta'));
+    wipMeta = makeMeta($('wipMeta'));
+    tlMetaForm = makeMeta($('tlMeta'));
+    workBroll = makeBroll(document.querySelector('#workView .broll-box'), $('workError'), $('workProgress'),
+        'Skizzen, Studien, Notizen zum Werk – erscheinen hinter den Ständen. Mit ↑ die Reihenfolge ändern.');
     wipBroll = makeBroll(document.querySelector('#wipForm .broll-box'), $('wipFormError'), $('wipFormProgress'),
         'Skizzen, Studien, Notizen zum Werk – erscheinen hinter den Ständen. Mit ↑ die Reihenfolge ändern.');
     $('loginForm').addEventListener('submit', submitLogin);
