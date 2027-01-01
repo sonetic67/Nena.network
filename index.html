@@ -7216,6 +7216,26 @@ overlayImage.addEventListener('touchend', (e) => {
     }
 }, { passive: false });
 
+// Wischen hoch/runter (naechstes/voriges Bild) auch im schwarzen Bereich neben dem Bild, z.B. bei Querformat
+(function () {
+    let sx = 0, sy = 0, on = false;
+    const blocked = (t) => !t.closest || t.closest('#overlayImage, .lightbox-info-group, .broll-btn, .overlay-nav, .overlay-close-btn, #brollPanel, button, a, input');
+    lightboxOverlay.addEventListener('touchstart', (e) => {
+        on = false;
+        if (!lightboxOverlay.classList.contains('active') || brollOpen || currentZoomScale > 1) return;
+        if (e.touches.length !== 1 || blocked(e.target)) return;
+        sx = e.touches[0].clientX; sy = e.touches[0].clientY; on = true;
+    }, { passive: true });
+    lightboxOverlay.addEventListener('touchend', (e) => {
+        if (!on || e.touches.length !== 0 || e.changedTouches.length !== 1) { on = false; return; }
+        on = false;
+        const dy = e.changedTouches[0].clientY - sy;
+        const dx = e.changedTouches[0].clientX - sx;
+        if (Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx) * 1.5) stepLightbox(dy < 0 ? 1 : -1);
+    }, { passive: true });
+    lightboxOverlay.addEventListener('touchcancel', () => { on = false; }, { passive: true });
+})();
+
 overlayImage.addEventListener('touchcancel', () => {
     pinchStartDistance = 0;
     touchPanActive = false;
