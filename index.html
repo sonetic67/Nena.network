@@ -6759,7 +6759,7 @@ function buildBrollPanel(set) {
 function prepareBrollPeek() {
     const set = currentBrollSet();
     const panel = document.getElementById('brollPanel');
-    lightboxOverlay.classList.toggle('has-broll', !!set);
+    lightboxOverlay.classList.toggle('has-broll', !!set && !window.matchMedia('(max-width: 900px)').matches);
     if (!set) {
         if (panel._set) { panel.innerHTML = ''; panel._set = null; }
         return;
@@ -6770,6 +6770,7 @@ function prepareBrollPeek() {
 function setBrollOpen(open) {
     const set = currentBrollSet();
     if (open && !set) open = false;
+    if (open && window.matchMedia('(max-width: 900px)').matches) { lightboxToBroll(); return; } // Handy: die scrollbare Vollbild-Ansicht statt des Seitenfensters
     if (open === brollOpen) return;
     brollOpen = open;
     const panel = document.getElementById('brollPanel');
@@ -6983,6 +6984,20 @@ function lightboxToWork(index) {
     OverlayHistory.swap('lightbox', 'versions', closeVersionFlow);
     closeLightbox();
     openVersionFlow(entry.work, entry.artistCode, 0, nav);
+}
+
+// Handy: Bild mit B-Roll -> dieselbe scrollbare Vollbild-Ansicht wie bei Zyklen, gleich beim B-Roll-Abschnitt
+function lightboxToBroll() {
+    const entry = lightboxList[lightboxIndex];
+    const set = currentBrollSet();
+    if (!entry || !set || typeof openVersionFlow !== 'function') return;
+    const m = imageMeta.get(metaKey(entry.src)) || {};
+    const wip = { title: entry.title || '', text: entry.description || '', versions: [{ src: entry.src, date: '' }],
+        medium: m.medium, size: m.size, support: m.support, broll: set, _scrollToBroll: true };
+    const nav = { list: lightboxList, index: lightboxIndex, follow: lightboxOnClose };
+    OverlayHistory.swap('lightbox', 'versions', closeVersionFlow);
+    closeLightbox();
+    openVersionFlow(wip, '', 0, nav);
 }
 
 function stepLightbox(delta, e) {
@@ -13133,6 +13148,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       p.textContent = text;
       more.appendChild(p);
     }
+    const brollFrom = more.childNodes.length;
     if (br) {
       if (br.title) {
         const h = document.createElement('h3');
@@ -13166,6 +13182,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
         more.appendChild(fig);
       });
     }
+    if (br && more.childNodes[brollFrom] && more.childNodes[brollFrom].setAttribute) more.childNodes[brollFrom].setAttribute('data-broll-start', '');
     const has = more.childNodes.length > 0;
     more.hidden = !has;
     const btn = el.querySelector('.vflow-broll');
@@ -13258,6 +13275,10 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       vfWake();
     }
     vfFit();
+    if (wip._scrollToBroll) requestAnimationFrame(() => { // vom Bild mit B-Roll: gleich beim B-Roll-Abschnitt
+      const st = el.querySelector('[data-broll-start]');
+      if (st) el.scrollTo({ top: Math.max(0, el.querySelector('.vflow-more').offsetTop + st.offsetTop - 24), behavior: 'auto' });
+    });
     imgs.forEach((im) => { if (!im.complete) im.addEventListener('load', vfFit, { once: true }); });
     { // zuerst der gezeigte Stand, dann die uebrigen eins nach dem anderen: erst sofort die kleine (meist schon geladene) Kopie, dann scharf
       const kind = vfMobile() ? 'hero' : 'full';
