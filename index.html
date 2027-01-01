@@ -6568,9 +6568,9 @@ function ensureLightboxOriginal() {
 // Quellen: timeline/meta.json (Zeitstrahl), {medium | groesse} am Ende einer Kollektions-Bildzeile, Werke in profiles/*.json
 const imageMeta = new Map(); // Bildadresse (ohne ?...) -> { medium, size }
 const metaKey = (s) => { const u = String(s || '').split('?')[0]; try { return decodeURIComponent(u); } catch (e) { return u; } };
-function setImageMeta(src, medium, size) {
-    medium = String(medium || '').trim(); size = String(size || '').trim();
-    if (src && (medium || size)) imageMeta.set(metaKey(src), { medium, size });
+function setImageMeta(src, medium, size, support) {
+    medium = String(medium || '').trim(); size = String(size || '').trim(); support = String(support || '').trim();
+    if (src && (medium || size || support)) imageMeta.set(metaKey(src), { medium, size, support });
 }
 // "50x70" / "ca 50x70" / "ca. 12,5 x 9" -> "≈ 50 × 70 cm"
 function sizeText(size) {
@@ -6588,12 +6588,25 @@ function mediumText(medium) {
     const table = (typeof LANG !== 'undefined' && LANG === 'en') ? en : de;
     return table[key] || (v.charAt(0).toUpperCase() + v.slice(1));
 }
-function metaLine(medium, size) {
-    return [mediumText(medium), sizeText(size)].filter(Boolean).join(' · ');
+function supportText(support) {
+    const v = String(support || '').trim();
+    if (!v) return '';
+    const en = { 'leinwand': 'canvas', 'papier': 'paper', 'karton': 'card' };
+    const isEn = typeof LANG !== 'undefined' && LANG === 'en';
+    if (isEn) return en[v.toLowerCase()] || v;
+    return v.charAt(0).toUpperCase() + v.slice(1); // Leinwand, Papier, Karton ...
+}
+// "Öl auf Leinwand · ≈ 50 × 70 cm" (alles optional; nur Traeger: "Leinwand")
+function metaLine(medium, size, support) {
+    const md = mediumText(medium);
+    const sp = supportText(support);
+    const isEn = typeof LANG !== 'undefined' && LANG === 'en';
+    const first = md && sp ? `${md} ${isEn ? 'on' : 'auf'} ${sp}` : (md || (sp ? sp.charAt(0).toUpperCase() + sp.slice(1) : ''));
+    return [first, sizeText(size)].filter(Boolean).join(' · ');
 }
 function metaLineFor(src) {
     const m = imageMeta.get(metaKey(src));
-    return m ? metaLine(m.medium, m.size) : '';
+    return m ? metaLine(m.medium, m.size, m.support) : '';
 }
 
 function showLightboxAt(index) {
@@ -7737,13 +7750,15 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
 
               // Medium und Groesse am Zeilenende: "... {öl | ca 30x30}" (beides optional: "{öl}" oder "{| 30x30}")
               let tagMedium = '';
+              let tagSupport = '';
               let tagSize = '';
               let parseValue = rawValue;
               const tag = rawValue.match(/\s*\{([^{}]*)\}\s*$/);
               if (tag) {
                 parseValue = rawValue.slice(0, tag.index).trim();
                 const bits = tag[1].split('|').map((x) => x.trim());
-                if (bits.length > 1) { tagMedium = bits[0]; tagSize = bits[1]; }
+                if (bits.length > 2) { tagMedium = bits[0]; tagSupport = bits[1]; tagSize = bits[2]; }
+                else if (bits.length > 1) { tagMedium = bits[0]; tagSize = bits[1]; }
                 else if (/\d\s*[x×]\s*\d/i.test(bits[0])) tagSize = bits[0];
                 else tagMedium = bits[0];
               }
@@ -7767,7 +7782,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
               }
 
               // raw = nur der eigene Text dieser Zeile (ohne die allgemeine Beschreibung), z.B. fuer das Datum
-              info.captions[key] = { title, description: desc, wide, raw: rawValue, medium: tagMedium, size: tagSize };
+              info.captions[key] = { title, description: desc, wide, raw: rawValue, medium: tagMedium, support: tagSupport, size: tagSize };
               if (key === 'main') lastPictureKey = 0;
               else if (/^\d+$/.test(key)) lastPictureKey = parseInt(key, 10);
             }
@@ -7811,7 +7826,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       const numeric = key === 'main' ? 0 : parseInt(key, 10);
       const meta = linked ? { title: linked.title, description: linked.description, wide: !!(info.captions[key] && info.captions[key].wide) } : collectionImageMeta(info, key);
 
-      if (!linked) setImageMeta(path, meta.medium, meta.size);
+      if (!linked) setImageMeta(path, meta.medium, meta.size, meta.support);
       const entry = {
         src: path,
         title: meta.title,
@@ -11136,12 +11151,12 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
           const meta = parseFilenameToMetadata(resolved.name);
           if (broll) { broll.artist = meta.artistCode || ''; broll.date = meta.dateText || ''; }
           const tm = (tlMeta && (tlMeta[resolved.name] || tlMeta[String(entry).trim()])) || null;
-          if (tm) setImageMeta(`/timeline/${resolved.name}`, tm.medium, tm.size);
+          if (tm) setImageMeta(`/timeline/${resolved.name}`, tm.medium, tm.size, tm.support);
           return { src: `/timeline/${resolved.name}`, ...meta, broll, entry: resolved.name };
         }
         const ev = await buildTimelineEvent(resolved.name);
         const tmf = (tlMeta && (tlMeta[resolved.name] || tlMeta[String(entry).trim()])) || null;
-        if (tmf && ev && ev.images && ev.images[0]) setImageMeta(ev.images[0].src, tmf.medium, tmf.size);
+        if (tmf && ev && ev.images && ev.images[0]) setImageMeta(ev.images[0].src, tmf.medium, tmf.size, tmf.support);
         if (ev && broll) {
           broll.artist = ev.artistCode || '';
           broll.date = ev.dateText || '';
@@ -12059,7 +12074,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       return {
         id: String(w.id), title: typeof w.title === 'string' ? w.title : '', text: typeof w.text === 'string' ? w.text : '', versions,
         collection: /^collection\d+$/.test(String(w.collection || '')) ? String(w.collection) : '',
-        medium: typeof w.medium === 'string' ? w.medium.trim() : '', size: typeof w.size === 'string' ? w.size.trim() : '',
+        medium: typeof w.medium === 'string' ? w.medium.trim() : '', support: typeof w.support === 'string' ? w.support.trim() : '', size: typeof w.size === 'string' ? w.size.trim() : '',
         broll: workBrollSet(w), cycle, date, transition: 'morph' // alle Werke morphen beim Abspielen/Schieben (frueher nur, wenn im Editor gewaehlt)
       };
     }).filter(Boolean);
@@ -13118,7 +13133,7 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     versionFlowPlayButton(false);
     vfSliderReset();
     el.querySelector('.vflow-drawer .overlay-drawer-title').textContent = wip.title || '';
-    el.querySelector('.vflow-drawer .overlay-drawer-meta').textContent = metaLine(wip.medium, wip.size);
+    el.querySelector('.vflow-drawer .overlay-drawer-meta').textContent = metaLine(wip.medium, wip.size, wip.support);
     el.querySelector('.vflow-drawer .overlay-drawer-desc').textContent = wip.text || [artist ? artistName(artist) : '', formatIsoDay(wip.date)].filter(Boolean).join(' · ');
     el.querySelector('.vflow-drawer').classList.remove('expanded');
     versionFlowPaint(Math.max(0, n - 1 - (start || 0)));

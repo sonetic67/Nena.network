@@ -2,11 +2,11 @@ title: THE SRI LANKA EXPERIENCE
 subtitle: SEPTEMBER 2026
 description: together with dylan, the artist travels through sri lanka, finding his passion for aquarelle painting. strong waves from arugam, beautiful sunsets from hiriketiya & pristine landscapes from ella are the inspiration for this collection.
 
-main: arugama — 5x9 / 23.09.2026
-1: ella balcony — 5x9 / 20.09.2026
-2: colombo — 5x9 / 04.10.2026
-3: companionship — 5x9 / 20.09.2026
-4: first love — 5x9 / 11.09.2026
-5: mirissa — 5x9 / 30.09.2026
-6: mirissa 2 — 15x10 / 30.09.2026
-7: vivid sky — 5x9 / 13.09.2026
+main: arugama — 23.09.2026 {aquarell | 5x9}
+1: ella balcony — 20.09.2026 {aquarell | 5x9}
+2: colombo — 04.10.2026 {aquarell | 5x9}
+3: companionship — 20.09.2026 {aquarell | 5x9}
+4: first love — 11.09.2026 {aquarell | 5x9}
+5: mirissa — 30.09.2026 {aquarell | 5x9}
+6: mirissa 2 — 30.09.2026 {aquarell | 15x10}
+7: vivid sky — 13.09.2026 {aquarell | 5x9}

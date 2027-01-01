@@ -347,6 +347,9 @@ function cleanLine(s, max) {
 function cleanMedium(s) {
   return cleanLine(s, 30).replace(/[{}|<>]/g, '');
 }
+function cleanSupport(s) {
+  return cleanLine(s, 30).replace(/[{}|<>]/g, '');
+}
 // "50x70", "ca 50x70", "ca. 12,5 x 9 cm" -> "50x70" / "ca 50x70" (Punkt als Komma); sonst ''
 function cleanSize(s) {
   const m = String(s || '').match(/^\s*(ca\.?\s*)?(\d{1,4}(?:[.,]\d{1,2})?)\s*[x×]\s*(\d{1,4}(?:[.,]\d{1,2})?)\s*(?:cm)?\s*$/i);
@@ -511,6 +514,7 @@ module.exports = {
   cleanText,
   cleanLine,
   cleanMedium,
+  cleanSupport,
   cleanSize,
   readTimelineMeta,
   metaFile,

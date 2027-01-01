@@ -38,7 +38,7 @@
 const {
   send, currentArtist, sameOrigin, overLimit, agreementOk, checkReceipt, cleanText, cleanLine, readRepoFile, repoPaths, commitFiles,
   isAdmin, repoTree
-  , cleanMedium, cleanSize, readTimelineMeta, metaFile
+  , cleanMedium, cleanSupport, cleanSize, readTimelineMeta, metaFile
 } = require('./_upload');
 const { readBody } = require('./_redis');
 
@@ -104,6 +104,7 @@ function cleanWork(w, artist, id) {
     out.date = ISO_DAY.test(String(w.date || '')) ? w.date : (versions.find((v) => v.date) || {}).date || '';
   }
   if (typeof w.medium === 'string' && w.medium) out.medium = w.medium;
+  if (typeof w.support === 'string' && w.support) out.support = w.support;
   if (typeof w.size === 'string' && w.size) out.size = w.size;
   if (w.transition === 'morph') out.transition = 'morph';
   if (/^collection\d+$/.test(String(w.collection || ''))) out.collection = String(w.collection);
@@ -300,7 +301,9 @@ module.exports = async function handler(req, res) {
           const wm = cleanMedium(w.medium);
           const ws = cleanSize(w.size);
           if (String(w.size || '').trim() && !ws) return send(res, 400, { error: 'Grösse bitte als Breite × Höhe in cm angeben' });
+          const wp = cleanSupport(w.support);
           if (wm) work.medium = wm;
+          if (wp) work.support = wp;
           if (ws) work.size = ws;
           if (w.transition === 'morph') work.transition = 'morph';
           if (collections.includes(String(w.collection || ''))) work.collection = String(w.collection); // nur eigene Kollektionen
@@ -370,6 +373,7 @@ module.exports = async function handler(req, res) {
       const mkey = main.replace(/^timeline\//, '');
       if (mj[mkey]) {
         if (mj[mkey].medium) work.medium = mj[mkey].medium;
+        if (mj[mkey].support) work.support = mj[mkey].support;
         if (mj[mkey].size) work.size = mj[mkey].size;
         delete mj[mkey];
         files.push(metaFile(mj));

@@ -1425,51 +1425,64 @@
     }
 
     // ---------- B-Roll: in jedem Upload-Fenster gleich (Zeitstrahl, Kollektion, Werk in Arbeit) ----------
-    // ---------- Medium und Groesse (optional): Chips Aquarell / Öl / Skizze, freies Feld, Breite x Hoehe in cm ----------
+    // ---------- Medium, Traeger und Groesse (optional): Chips + freies Feld, Breite x Hoehe in cm ----------
     const MEDIUM_CHIPS = [['aquarell', 'Aquarell'], ['öl', 'Öl'], ['skizze', 'Skizze']];
+    const SUPPORT_CHIPS = [['leinwand', 'Leinwand'], ['papier', 'Papier'], ['karton', 'Karton']];
     function makeMeta(box, onChange) {
-        box.innerHTML = `<label>Medium (optional)</label>
-            <div class="meta-chips">${MEDIUM_CHIPS.map(([v, l]) => `<button type="button" class="quiet" data-v="${v}" aria-pressed="false">${l}</button>`).join('')}</div>
-            <input type="text" class="meta-free" maxlength="30" autocomplete="off" placeholder="oder frei, z.B. Acryl auf Leinwand" aria-label="Medium frei eingeben">
+        const group = (title, chips, cls, placeholder) => `<label>${title}</label>
+            <div class="meta-chips" data-group="${cls}">${chips.map(([v, l]) => `<button type="button" class="quiet" data-v="${v}" aria-pressed="false">${l}</button>`).join('')}</div>
+            <input type="text" class="meta-free-${cls}" maxlength="30" autocomplete="off" placeholder="${placeholder}" aria-label="${title} frei eingeben">`;
+        box.innerHTML = `${group('Medium (optional)', MEDIUM_CHIPS, 'medium', 'oder frei, z.B. Acryl')}
+            ${group('Träger (optional)', SUPPORT_CHIPS, 'support', 'oder frei, z.B. Holz')}
             <label>Grösse in cm (optional)</label>
             <div class="meta-size"><input type="text" class="meta-w" inputmode="decimal" autocomplete="off" aria-label="Breite in cm" placeholder="Breite">
                 <span>×</span><input type="text" class="meta-h" inputmode="decimal" autocomplete="off" aria-label="Höhe in cm" placeholder="Höhe"><span>cm</span></div>
             <label class="check"><input type="checkbox" class="meta-ca"><span>ungefähr (≈ vor der Grösse)</span></label>`;
-        const chips = Array.from(box.querySelectorAll('.meta-chips button'));
-        const free = box.querySelector('.meta-free');
         const w = box.querySelector('.meta-w');
         const h = box.querySelector('.meta-h');
         const ca = box.querySelector('.meta-ca');
-        let chip = '';
         const fire = () => { if (onChange) onChange(); };
-        chips.forEach((b) => b.addEventListener('click', () => {
-            chip = chip === b.dataset.v ? '' : b.dataset.v;
-            chips.forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.v === chip)));
-            fire();
-        }));
-        [free, w, h].forEach((el) => el.addEventListener('input', fire));
+        // eine Gruppe: Chip antippen = waehlen / nochmal = abwaehlen; das freie Feld gewinnt gegen den Chip
+        const mk = (cls, list) => {
+            const chips = Array.from(box.querySelectorAll(`.meta-chips[data-group="${cls}"] button`));
+            const free = box.querySelector(`.meta-free-${cls}`);
+            let chip = '';
+            const paint = () => chips.forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.v === chip)));
+            chips.forEach((b) => b.addEventListener('click', () => { chip = chip === b.dataset.v ? '' : b.dataset.v; paint(); fire(); }));
+            free.addEventListener('input', fire);
+            return {
+                get value() { return free.value.trim() || chip; },
+                set(v) {
+                    const m = String(v || '').trim();
+                    const known = list.find(([k]) => k === m.toLowerCase());
+                    chip = known ? known[0] : '';
+                    free.value = known ? '' : m;
+                    paint();
+                }
+            };
+        };
+        const med = mk('medium', MEDIUM_CHIPS);
+        const sup = mk('support', SUPPORT_CHIPS);
+        [w, h].forEach((el) => el.addEventListener('input', fire));
         ca.addEventListener('change', fire);
         const num = (v) => String(v || '').trim().replace(',', '.');
         const api_ = {
-            // das freie Feld gewinnt gegen den Chip
-            get medium() { return free.value.trim() || chip; },
+            get medium() { return med.value; },
+            get support() { return sup.value; },
             get size() {
                 const a = num(w.value);
                 const b = num(h.value);
                 return a && b ? `${ca.checked ? 'ca ' : ''}${a}x${b}` : '';
             },
-            set(medium, size) {
-                const m = String(medium || '').trim();
-                const known = MEDIUM_CHIPS.find(([v]) => v === m.toLowerCase());
-                chip = known ? known[0] : '';
-                free.value = known ? '' : m;
-                chips.forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.v === chip)));
+            set(medium, size, support) {
+                med.set(medium);
+                sup.set(support);
                 const z = String(size || '').match(/^\s*(ca\.?\s*)?([\d.,]+)\s*x\s*([\d.,]+)\s*$/i);
                 w.value = z ? z[2].replace('.', ',') : '';
                 h.value = z ? z[3].replace('.', ',') : '';
                 ca.checked = Boolean(z && z[1]);
             },
-            reset() { api_.set('', ''); },
+            reset() { api_.set('', '', ''); },
             problem() {
                 const a = num(w.value);
                 const b = num(h.value);
@@ -1725,6 +1738,7 @@
                     title,
                     main: { sha: main.sha, receipt: main.receipt },
                     medium: entryMeta.medium,
+                    support: entryMeta.support,
                     size: entryMeta.size,
                     broll: brollSent,
                     brollTitle: tlBroll.title,
@@ -2453,9 +2467,9 @@
             const metaHost = document.createElement('div');
             metaHost.className = 'meta-box';
             const wm = makeMeta(metaHost, () => {
-                w.medium = wm.medium; w.size = wm.size; profile.worksChanged = true;
+                w.medium = wm.medium; w.support = wm.support; w.size = wm.size; profile.worksChanged = true;
             });
-            wm.set(w.medium, w.size);
+            wm.set(w.medium, w.size, w.support);
             block.append(kind, title, text, metaHost, collLabel, coll, playLabel, play);
             if (day) block.append(dayLabel, day);
             block.append(list, actions);
@@ -2671,6 +2685,7 @@
             if (w.cycle) Object.assign(one, { cycle: true, date: w.date || '' });
             if (w.transition === 'morph') one.transition = 'morph';
             if (w.medium) one.medium = w.medium;
+            if (w.support) one.support = w.support;
             if (w.size) one.size = w.size;
             out.push(one);
         }
@@ -3197,7 +3212,7 @@
             if (isNew) {
                 const work = { id, title: $('wipFormName').value.trim(), text: $('wipFormText').value.trim(),
                     collection: $('wipFormCollection').value, transition: $('wipFormTransition').value,
-                    medium: wipMeta.medium, size: wipMeta.size,
+                    medium: wipMeta.medium, support: wipMeta.support, size: wipMeta.size,
                     versions: isCycle ? wipFormVersions.slice().reverse() : wipFormVersions.slice() }; // gespeichert: letzter Stand zuerst
                 if (isCycle) Object.assign(work, { cycle: true, date: $('wipFormDate').value || todayIso() });
                 works.push(work);
@@ -4484,9 +4499,9 @@
                 const rm = await fresh('/timeline/meta.json');
                 const mm = rm.ok ? await rm.json() : {};
                 const cur = mm[entry] || {};
-                tlMetaForm.set(cur.medium, cur.size);
-                tlJob.metaOriginal = JSON.stringify([tlMetaForm.medium, tlMetaForm.size]);
-            } catch (e) { tlJob.metaOriginal = JSON.stringify(['', '']); }
+                tlMetaForm.set(cur.medium, cur.size, cur.support);
+                tlJob.metaOriginal = JSON.stringify([tlMetaForm.medium, tlMetaForm.support, tlMetaForm.size]);
+            } catch (e) { tlJob.metaOriginal = JSON.stringify(['', '', '']); }
             let info = { heading: '', description: '' };
             if (files.length) {
                 const ri = await fresh(`/timeline/${enc(stem)}/info.txt`);
@@ -4633,7 +4648,7 @@
                     title: $('tlTitle').disabled ? undefined : $('tlTitle').value,
                     heading: $('tlHeading').value,
                     description: $('tlDesc').value,
-                    ...(JSON.stringify([tlMetaForm.medium, tlMetaForm.size]) !== j.metaOriginal ? { medium: tlMetaForm.medium, size: tlMetaForm.size } : {}),
+                    ...(JSON.stringify([tlMetaForm.medium, tlMetaForm.support, tlMetaForm.size]) !== j.metaOriginal ? { medium: tlMetaForm.medium, support: tlMetaForm.support, size: tlMetaForm.size } : {}),
                     broll: j.broll.map((b) => ({
                         file: b.file, title: b.input.value, changed: b.input.value.trim() !== b.title,
                         ...(b.removed ? { remove: true } : {}), ...(b.replaceWith && !b.removed ? { replace: b.replaceWith } : {})

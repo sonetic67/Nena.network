@@ -3,11 +3,11 @@ subtitle: OKTOBER 2026
 description: the artist captures moments of the beautiful kingdom of thailand. immersing himself in the culture and everyday life,
 he enjoys drawing sunsets, beaches and parks while he is traveling through the land of smiles.
 
-main: may kaidee — 18x12.5 / 12.10.2026
-1: lumphini 1 — 18x12.5 / 10.10.2026
-2: lumphini 2 — 18x12.5 / 11.10.2026
-3: koh kood — 18x12.5 / 25.10.2026
-4: beach — 12.5x9 / 23.10.2026
-5: tree of life — 18x12.5 / 25.10.2026
-6: twin palms — 18x12.5 / 28.10.2026
-7: pattaya
+main: may kaidee — 12.10.2026 {aquarell | 18x12.5}
+1: lumphini 1 — 10.10.2026 {aquarell | 18x12.5}
+2: lumphini 2 — 11.10.2026 {aquarell | 18x12.5}
+3: koh kood — 25.10.2026 {aquarell | 18x12.5}
+4: beach — 23.10.2026 {aquarell | 12.5x9}
+5: tree of life — 25.10.2026 {aquarell | 18x12.5}
+6: twin palms — 28.10.2026 {aquarell | 18x12.5}
+7: pattaya {aquarell}

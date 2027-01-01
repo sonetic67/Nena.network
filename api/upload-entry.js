@@ -19,7 +19,7 @@
 // timeline.json bzw. uploads.json (ca. 1-2 Minuten).
 const {
   send, currentArtist, sameOrigin, overLimit, checkReceipt, cleanTitle, cleanText, cleanLine, fileDate, pathExists,
-  listDir, commitFiles, agreementOk, repoTree, ownImagePath, cleanMedium, cleanSize, readTimelineMeta, metaFile
+  listDir, commitFiles, agreementOk, repoTree, ownImagePath, cleanMedium, cleanSupport, cleanSize, readTimelineMeta, metaFile
 } = require('./_upload');
 const { readBody } = require('./_redis');
 
@@ -65,11 +65,12 @@ async function timelineEntry(body, artist) {
   const files = [{ path: `${base}.jpg`, sha: main.sha }, ...broll.files];
   // Medium und Groesse (optional): timeline/meta.json
   const medium = cleanMedium(body.medium);
+  const support = cleanSupport(body.support);
   const size = cleanSize(body.size);
   if (String(body.size || '').trim() && !size) throw fail(400, 'Grösse bitte als Breite × Höhe in cm angeben');
-  if (medium || size) {
+  if (medium || size || support) {
     const meta = await readTimelineMeta();
-    meta[`${name}.jpg`] = { ...(medium ? { medium } : {}), ...(size ? { size } : {}) };
+    meta[`${name}.jpg`] = { ...(medium ? { medium } : {}), ...(support ? { support } : {}), ...(size ? { size } : {}) };
     files.push(metaFile(meta));
   }
 
@@ -129,8 +130,9 @@ async function collectionEntry(body, artist) {
     let caption = cleanLine(im.caption, 200);
     if (/^dc(\s|$)/i.test(caption)) caption = caption.replace(/^dc/i, 'DC'); // "dc " am Anfang hiesse "breites Bild"
     const tm = cleanMedium(im.medium);
+    const tp = cleanSupport(im.support);
     const ts = cleanSize(im.size);
-    if (caption && (tm || ts)) caption = `${caption} {${tm}${ts ? ` | ${ts}` : ''}}`;
+    if (caption && (tm || ts || tp)) caption = `${caption} {${tm}${tp ? ` | ${tp}` : ''}${ts ? ` | ${ts}` : (tp ? ' | ' : '')}}`.replace(/\{ \| ([^|}]+)\}/, '{| $1}');
     if (caption) lines.push(`${i === 0 ? 'main' : i}: ${caption}`);
   });
   files.push({ path: `${base}/info.txt`, content: `${lines.join('\n').trim()}\n` });

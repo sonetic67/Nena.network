@@ -39,7 +39,7 @@
 // Alles in einem Commit; aeltere Fassungen bleiben in der Git-Geschichte.
 const {
   send, currentArtist, sameOrigin, overLimit, agreementOk, isAdmin, readRepoFile, repoTree, commitFiles, checkReceipt,
-  cleanLine, cleanText, cleanTitle, ownImagePath, cleanMedium, cleanSize, readTimelineMeta, metaFile
+  cleanLine, cleanText, cleanTitle, ownImagePath, cleanMedium, cleanSupport, cleanSize, readTimelineMeta, metaFile
 } = require('./_upload');
 const { readBody, pipeline } = require('./_redis');
 
@@ -730,6 +730,7 @@ async function editTimelineText(body, artist, tree) {
   const cur = metaOld[oldKey] || {};
   let nextMeta = { ...cur };
   if (body.medium !== undefined) { const m = cleanMedium(body.medium); if (m) nextMeta.medium = m; else delete nextMeta.medium; }
+  if (body.support !== undefined) { const m = cleanSupport(body.support); if (m) nextMeta.support = m; else delete nextMeta.support; }
   if (body.size !== undefined) {
     const z = cleanSize(body.size);
     if (String(body.size).trim() && !z) return { status: 400, error: 'Grösse bitte als Breite × Höhe in cm angeben' };
@@ -737,7 +738,7 @@ async function editTimelineText(body, artist, tree) {
   }
   const metaAfter = { ...metaOld };
   delete metaAfter[oldKey];
-  if (nextMeta.medium || nextMeta.size) metaAfter[newKey] = nextMeta;
+  if (nextMeta.medium || nextMeta.size || nextMeta.support) metaAfter[newKey] = nextMeta;
   const metaChanged = JSON.stringify(metaAfter) !== JSON.stringify(metaOld);
   if (metaChanged) files.push(metaFile(metaAfter));
 
