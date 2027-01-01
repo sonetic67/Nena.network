@@ -141,8 +141,9 @@
       ],
       "cycle": true,
       "date": "2027-01-01",
-      "support": "Öl",
-      "size": "15x15",
+      "medium": "öl",
+      "support": "leinwand",
+      "size": "ca 15x15",
       "transition": "morph",
       "broll": [
         {
