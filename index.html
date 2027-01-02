@@ -5001,7 +5001,9 @@ body.is-scrolled .nav-wrapper .flyout-menu a:hover {
         position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
         opacity: 0; pointer-events: none; z-index: 15; transition: opacity .2s;
     }
-    .vflow-stage.is-zoomed { cursor: grab; }
+    .vflow-stage.is-zoomed { cursor: grab; touch-action: none; }
+    .vflow.ui-hidden .vflow-close, .vflow.ui-hidden .vflow-prev, .vflow.ui-hidden .vflow-next,
+    .vflow.ui-hidden .vflow-dock, .vflow.ui-hidden .vflow-fader, .vflow.ui-hidden .vflow-broll { opacity: 0 !important; pointer-events: none !important; transition: opacity .2s; }
     .vflow-stage.is-panning { cursor: grabbing; }
     /* Morphen: der Uebergang wird hier gezeichnet, ueber den Bildern */
     .vflow-canvas {
@@ -12781,8 +12783,52 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
       if (vfMobile() || !vf) return;
       if (vf.z.s > 1) { vf.z.s = 1; vfZoomApply(); } else vfZoomAt(e.clientX, e.clientY, 2.5);
     });
+    // Handy: zwei Finger zoomen, ein Finger verschiebt das gezoomte Bild, ein Tipp darauf holt die Bedienung zurueck
+    let tpan = null, tpinch = null;
+    const tdist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    const tpanStart = (t) => { tpan = { x: t.clientX, y: t.clientY, ox: vf.z.x, oy: vf.z.y, moved: 0 }; };
+    stage.addEventListener('touchstart', (e) => {
+      if (!vf || !vfMobile()) return;
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        if (drag) { const moved = drag.moved; drag = null; if (moved) versionFlowGo(Math.round(vf.value)); }
+        tpan = null;
+        tpinch = { d: tdist(e.touches) || 1 };
+      } else if (e.touches.length === 1 && vf.z.s > 1.01) {
+        e.preventDefault();
+        tpanStart(e.touches[0]);
+      }
+    }, { passive: false });
+    stage.addEventListener('touchmove', (e) => {
+      if (!vf || !vfMobile()) return;
+      if (tpinch && e.touches.length === 2) {
+        e.preventDefault();
+        const d = tdist(e.touches) || 1;
+        const cx = (e.touches[0].clientX + e.touches[1].clientX) / 2, cy = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        vfShownByTap = false;
+        vfZoomAt(cx, cy, d / tpinch.d);
+        tpinch.d = d;
+      } else if (tpan && e.touches.length === 1 && vf.z.s > 1.01) {
+        e.preventDefault();
+        const t = e.touches[0];
+        vf.z.x = tpan.ox + t.clientX - tpan.x;
+        vf.z.y = tpan.oy + t.clientY - tpan.y;
+        tpan.moved = Math.max(tpan.moved, Math.hypot(t.clientX - tpan.x, t.clientY - tpan.y));
+        vfZoomApply();
+      }
+    }, { passive: false });
+    const tend = (e) => {
+      if (!vf) return;
+      if (tpan && e.touches.length === 0 && tpan.moved < 8 && vf.z.s > 1.01) { vfShownByTap = true; vfUiSync(); }
+      if (e.touches.length < 2) tpinch = null;
+      if (e.touches.length === 1 && vf.z.s > 1.01) { tpanStart(e.touches[0]); tpan.moved = 99; } // Rest eines Pinch: kein Tipp
+      else if (e.touches.length === 0) tpan = null;
+    };
+    stage.addEventListener('touchend', tend, { passive: true });
+    stage.addEventListener('touchcancel', tend, { passive: true });
     stage.addEventListener('pointerdown', (e) => {
       if (!vf) return;
+      if (vfMobile() && vf.z.s > 1.01) return; // gezoomt am Handy: kein Stand-Ziehen
       if (!vfMobile() && vf.z.s > 1.01) { // gezoomt: Ziehen verschiebt das Bild
         pan = { x: e.clientX, y: e.clientY, ox: vf.z.x, oy: vf.z.y };
         stage.classList.add('is-panning');
@@ -12852,6 +12898,13 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
   // Stellung v (0 = aeltester Stand, n-1 = neuester): jedes Bild so sichtbar, wie nah v an ihm ist.
   // Morphen: zwischen zwei Staenden zeichnet der Canvas den Fliess-Uebergang darueber.
   // ===== ZOOM IM VOLLBILD (Desktop: Mausrad, Ziehen, Doppelklick) =====
+  // Handy: gezoomt blenden sich Punkt, Linie, Pfeile und Schieber aus; ein Tipp aufs Bild holt sie zurueck (wie in der normalen Bildansicht)
+  let vfShownByTap = false;
+  function vfUiSync() {
+    if (!versionFlowEl) return;
+    const hide = vfMobile() && !!vf && vf.z.s > 1.01 && !vfShownByTap;
+    versionFlowEl.classList.toggle('ui-hidden', hide);
+  }
   function vfZoomApply() {
     const stage = versionFlowEl && versionFlowEl.querySelector('.vflow-stage');
     if (!stage || !vf) return;
@@ -12862,6 +12915,8 @@ overlayImage.addEventListener('pointercancel', stopImageDragging);
     if (z.s <= 1.01) { z.s = 1; z.x = 0; z.y = 0; }
     stage.style.transform = z.s > 1 ? `translate(${z.x}px, ${z.y}px) scale(${z.s})` : '';
     stage.classList.toggle('is-zoomed', z.s > 1);
+    if (z.s <= 1.01) vfShownByTap = false;
+    vfUiSync();
     vfZoomHi();
   }
   function vfZoomAt(clientX, clientY, factor) {
